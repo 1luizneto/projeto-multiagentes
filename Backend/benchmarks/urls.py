@@ -1,12 +1,14 @@
-from django.urls import path
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
 from . import views
 
 app_name = "prompts"
-urlpatterns = [
-    path("", views.TextPromptListView.as_view(), name='textprompt_list'),
-    path('<int:pk>/', views.TextPromptDetailView.as_view(), name='textprompt_detail'),
-    path('novo/', views.TextPromptCreateView.as_view(), name='textprompt_create'),
-    path('<int:pk>/editar/', views.TextPromptUpdateView.as_view(), name='textprompt_update'),
-    path('<int:pk>/excluir/', views.TextPromptDeleteView.as_view(), name='textprompt_delete'),
 
+# Utilizando roteadores para gerar automaticamente os caminhos padrão do CRUD
+router = DefaultRouter()
+# A rota exige o ID do benchmark pai para encapsular as ações de seus respectivos prompts
+router.register(r'benchmark/(?P<benchmark_pk>\d+)/prompts', views.TextPromptViewSet, basename='prompt')
+
+urlpatterns = [
+    path('', include(router.urls)),
 ]
