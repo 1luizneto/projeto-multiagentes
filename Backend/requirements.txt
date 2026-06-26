@@ -1,0 +1,5 @@
+django==6.0.6
+djangorestframework==3.16.0
+pytest==8.4.0
+pytest-django==4.11.1
+python-json-logger==3.3.0
