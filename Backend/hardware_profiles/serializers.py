@@ -5,6 +5,13 @@ from rest_framework import serializers
 from .models import HardwareProfile
 
 
+class HostHardwareSerializer(serializers.Serializer):
+    vcpus = serializers.IntegerField(read_only=True)
+    ram_total_mb = serializers.IntegerField(read_only=True)
+    ram_reserve_mb = serializers.IntegerField(read_only=True)
+    ram_usable_mb = serializers.IntegerField(read_only=True)
+
+
 class HardwareProfileSerializer(serializers.ModelSerializer):
     ram_value = serializers.IntegerField(write_only=True)
     ram_unit = serializers.ChoiceField(choices=["MB", "GB"], write_only=True)
