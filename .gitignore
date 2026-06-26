@@ -21,6 +21,6 @@ results/
 # Ambiente
 .env
 .env.local
-
+venv
 # Django
 db.sqlite3

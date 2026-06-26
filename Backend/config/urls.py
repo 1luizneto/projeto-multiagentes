@@ -15,8 +15,9 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
-
+from django.urls import path,include
+from benchmarks.views import TextPromptDetailView, TextPromptListView, TextPromptDeleteView,TextPromptUpdateView, TextPromptCreateView
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('prompts/', include("benchmarks.urls"))
 ]

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Salvar Prompt</title>
+</head>
+<body>
+    <h1>{% if object %}Editar{% else %}Cadastrar{% endif %} Text Prompt</h1>
+    
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        
+        <button type="submit">Salvar</button>
+        <a href="{% url 'textprompt_list' %}">Cancelar</a>
+    </form>
+</body>
+</html>
+Use o código com cuidado.3. Detalhes (textprompt_detail.html)Exibe de forma organizada todas as informações estruturadas de um único prompt selecionado.html<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Detalhes do Prompt</title>
+</head>
+<body>
+    <h1>Prompt: {{ prompt.rotulo }}</h1>
+    
+    <p><strong>Texto/Contexto:</strong></p>
+    <pre>{{ prompt.texto }}</pre>
+
+    <p><strong>Resposta Esperada (Ground-truth):</strong></p>
+    <pre>{% if prompt.resposta_esperada %}{{ prompt.resposta_esperada }}{% else %}<i>Não informada</i>{% endif %}</pre>
+
+    <p><strong>Configuração do Benchmark:</strong> {{ prompt.configuracao }}</p>
+
+    <hr>
+    <a href="{% url 'textprompt_update' prompt.pk %}">✏️ Editar este prompt</a> | 
+    <a href="{% url 'textprompt_list' %}">Voltar para a lista</a>
+</body>
+</html>
