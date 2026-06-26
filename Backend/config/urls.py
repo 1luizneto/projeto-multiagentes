@@ -19,5 +19,6 @@ from django.urls import path,include
 from benchmarks.views import TextPromptDetailView, TextPromptListView, TextPromptDeleteView,TextPromptUpdateView, TextPromptCreateView
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path("api/v1/hardware-profiles/", include("hardware_profiles.urls")),
     path('prompts/', include("benchmarks.urls"))
 ]

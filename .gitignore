@@ -24,3 +24,9 @@ results/
 venv
 # Django
 db.sqlite3
+
+#Claude
+.claude/
+.specify/
+CLAUDE.md
+
