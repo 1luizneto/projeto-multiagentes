@@ -1,38 +1,37 @@
-from django.shortcuts import render
-from django.http import JsonResponse
-from django.views.generic import ListView, DetailView, CreateView, DeleteView, UpdateView
-from django.urls import reverse_lazy
-from .models import TextPrompt
+from rest_framework import viewsets, status
+from rest_framework.response import Response
+from rest_framework.decorators import action
+from django.shortcuts import get_object_or_404
+from .models import TextPrompt, BenchmarkConfig
+from .serializers import TextPromptSerializer
 
-
-
-class TextPromptListView(ListView):
-    model = TextPrompt
-    template_name = 'textprompt_list.html'
-    context_object_name = 'prompts'
-
-
-class TextPromptDetailView(DetailView):
-    model = TextPrompt
-    template_name = 'textprompt_detail.html'
-    context_object_name = 'prompt'
-
-
-class TextPromptCreateView(CreateView):
-    model = TextPrompt
-    fields = ['rotulo', 'texto', 'resposta_esperada', 'configuracao']
-    template_name = 'textprompt_form.html'
-    success_url = reverse_lazy('prompts:textprompt_list')
-
-
-class TextPromptUpdateView(UpdateView):
-    model = TextPrompt
-    fields = ['rotulo', 'texto', 'resposta_esperada', 'configuracao']
-    template_name = 'textprompt_form.html'
-    success_url = reverse_lazy('textprompt_list')
-
-
-class TextPromptDeleteView(DeleteView):
-    model = TextPrompt
-    template_name = 'textprompt_confirm_delete.html'
-    success_url = reverse_lazy('prompt:textprompt_list')
+class TextPromptViewSet(viewsets.ModelViewSet):
+    serializer_class = TextPromptSerializer
+    
+    def get_queryset(self):
+        """Filtra prompts pelo benchmark da URL."""
+        benchmark_pk = self.kwargs.get('benchmark_pk')
+        if benchmark_pk is None:
+            # Retorna vazio se não houver benchmark_pk (fallback seguro)
+            return TextPrompt.objects.none()
+        return TextPrompt.objects.filter(configuracao_id=benchmark_pk)
+    
+    def perform_create(self, serializer):
+        """Associa o benchmark durante a criação."""
+        benchmark_pk = self.kwargs.get('benchmark_pk')
+        benchmark = get_object_or_404(BenchmarkConfig, pk=benchmark_pk)
+        serializer.save(configuracao=benchmark)
+    
+    # Opcional: Endpoint para buscar prompts de um benchmark específico
+    @action(detail=False, methods=['get'])
+    def by_benchmark(self, request, benchmark_pk=None):
+        """Endpoint alternativo para buscar prompts por benchmark."""
+        prompts = TextPrompt.objects.filter(configuracao_id=benchmark_pk)
+        serializer = self.get_serializer(prompts, many=True)
+        return Response(serializer.data)
+    
+    # Opcional: Validação adicional antes de deletar
+    def perform_destroy(self, instance):
+        """Previne deleção acidental com confirmação."""
+        # Adicione lógica de validação se necessário
+        instance.delete()

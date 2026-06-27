@@ -38,11 +38,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-<<<<<<< HEAD
-    'benchmarks'
-=======
+    'benchmarks',
     'hardware_profiles',
->>>>>>> a0fa74d29b682358122dcc21dd6c11705ceba707
 ]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
