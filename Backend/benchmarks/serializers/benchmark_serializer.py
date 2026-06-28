@@ -62,7 +62,7 @@ class BenchmarkSerializer(serializers.ModelSerializer):
             if prompt_type == "MULTIMODAL":
                 raw_base64 = p_data.pop("image_base64", "")
                 MultimodalPrompt.objects.create(
-                    benchmark=benchmark,
+                    benchmark_config=benchmark,
                     image_base64=raw_base64,
                     image_size=len(raw_base64),
                     **p_data,
