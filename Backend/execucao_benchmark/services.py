@@ -1,0 +1,124 @@
+import docker
+import time
+import logging
+from dataclasses import dataclass
+from contextlib import contextmanager
+from docker.errors import DockerException
+
+logger = logging.getLogger("docker_runner")
+
+@dataclass
+class HardwareSimples:
+
+    cpu: float          # exemplo: 0.5 = metade de um core
+    memoria_mb: int     # exemplo: 256 MB
+    permite_swap: bool = False
+
+@dataclass
+class ResultadoExecucao:
+    container_id: str
+    codigo_saida: int | None
+    morreu_por_falta_de_memoria: bool
+    logs: str
+    tempo_execucao: float
+
+
+# VERIFICAR SE DOCKER FUNCIONA
+
+def docker_esta_rodando():
+    try:
+        client = docker.from_env()
+        client.ping()
+        return True
+    except DockerException:
+        return False
+
+class ExecutorDeContainer:
+
+    def __init__(self):
+        if not docker_esta_rodando():
+            raise Exception("Docker não está rodando no seu PC")
+        self.client = docker.from_env()
+
+    # CRIA E GERENCIA CONTAINER
+   
+    @contextmanager
+    def rodar_container(self, imagem, perfil, comando=None):
+
+        container = None
+        inicio = time.time()
+
+        try:
+            # cria container com limite de CPU e RAM
+            container = self.client.containers.run(
+                image=imagem,
+                command=comando,
+                detach=True,
+
+                # CPU (limite)
+                nano_cpus=int(perfil.cpu * 1_000_000_000),
+
+                # memória (limite)
+                mem_limit=f"{perfil.memoria_mb}m",
+
+                # swap (ou bloqueia se False)
+                memswap_limit=f"{perfil.memoria_mb * 2}m"
+                if perfil.permite_swap else f"{perfil.memoria_mb}m",
+            )
+
+            # entrega o container pra quem chamou
+            yield container
+
+        finally:
+            # SEMPRE executa isso no final
+            if container:
+                try:
+                    container.reload()
+
+                    if container.status == "running":
+                        container.stop()
+
+                    container.remove(force=True)
+
+                except Exception as e:
+                    logger.warning(f"Erro ao limpar container: {e}")
+
+                logger.info("Container finalizado")
+
+    # LÊ SE MORREU POR MEMÓRIA
+   
+    def verificou_oom(self, container):
+        container.reload()
+        return container.attrs["State"].get("OOMKilled", False)
+    
+    def esperar_e_coletar(self, container, perfil, inicio):
+
+        resultado = container.wait()
+        container.reload()
+
+        logs = container.logs().decode(errors="ignore")
+
+        oom = container.attrs["State"].get("OOMKilled", False)
+
+        return ResultadoExecucao(
+            container_id=container.id,
+            codigo_saida=resultado.get("StatusCode"),
+            morreu_por_falta_de_memoria=oom,
+            logs=logs,
+            tempo_execucao=time.time() - inicio
+        )
+
+
+def executar_tarefa(imagem, perfil, comando=None):
+
+    executor = ExecutorDeContainer()
+
+    with executor.rodar_container(imagem, perfil, comando) as container:
+
+        resultado = executor.esperar_e_coletar(
+            container,
+            perfil,
+            time.time()
+        )
+
+    return resultado
