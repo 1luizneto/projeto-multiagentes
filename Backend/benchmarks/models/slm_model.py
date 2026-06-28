@@ -25,7 +25,7 @@ class SlmModel(models.Model):
     model_type = models.CharField(
         max_length=20, choices=ModelType.choices, default=ModelType.TEXT
     )
-    supported_formats = models.JSONField(default=list)
+    supported_formats = models.JSONField(default=list, blank =True)
 
     class Meta:
         verbose_name = "Modelo SLM"

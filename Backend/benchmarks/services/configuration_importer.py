@@ -90,7 +90,7 @@ class ConfigurationImporter:
             if prompt_type == "MULTIMODAL":
                 raw_base64 = pr_data.get("image_base64", "")
                 MultimodalPrompt.objects.create(
-                    benchmark=benchmark,
+                    benchmark_config=benchmark,
                     label=pr_data["label"],
                     text=pr_data["text"],
                     expected_response=pr_data.get("expected_response"),
@@ -101,7 +101,7 @@ class ConfigurationImporter:
                 )
             else:
                 TextPrompt.objects.create(
-                    benchmark=benchmark,
+                    benchmark_config=benchmark,
                     label=pr_data["label"],
                     text=pr_data["text"],
                     expected_response=pr_data.get("expected_response"),

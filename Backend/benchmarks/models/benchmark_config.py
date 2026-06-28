@@ -31,7 +31,7 @@ class BenchmarkConfig(models.Model):
 
     slm_models = models.ManyToManyField(SlmModel, related_name="benchmarks")
     generation_parameters = models.OneToOneField(
-        GenerationParameters, on_delete=models.PROTECT, default=True, null = True
+        GenerationParameters, on_delete=models.PROTECT
     )
     snapshot = models.OneToOneField(
         BenchmarkConfiguration,
