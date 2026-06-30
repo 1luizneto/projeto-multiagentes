@@ -99,6 +99,90 @@ class HardwareProfileListCreateView(generics.ListCreateAPIView):
             raise
 
 
+class HardwareProfileRetrieveUpdateView(generics.RetrieveUpdateAPIView):
+    queryset = HardwareProfile.objects.all()
+    serializer_class = HardwareProfileSerializer
+
+    def perform_update(self, serializer):
+        profile = serializer.instance
+
+        requested_vcpus = serializer.validated_data.get("vcpus", profile.vcpus)
+        rv = serializer.validated_data.get("ram_value")
+        ru = serializer.validated_data.get("ram_unit")
+        requested_ram_mb = (rv * 1024 if ru == "GB" else rv) if rv is not None and ru is not None else profile.ram_mb
+
+        try:
+            host = get_host_hardware()
+        except HardwareDetectionError as exc:
+            logger.error(
+                "update_profile",
+                extra={
+                    "component": "hardware_profiles",
+                    "operation": "update_profile",
+                    "profile_id": profile.pk,
+                    "old_name": profile.name,
+                    "requested_name": serializer.validated_data.get("name", profile.name),
+                    "old_vcpus": profile.vcpus,
+                    "requested_vcpus": requested_vcpus,
+                    "old_ram_mb": profile.ram_mb,
+                    "requested_ram_mb": requested_ram_mb,
+                    "result": "error",
+                    "reason": str(exc.detail),
+                },
+            )
+            raise
+
+        errors = {}
+        if requested_vcpus > host["vcpus"]:
+            errors["vcpus"] = [
+                f"Excede a capacidade do host. Disponível: {host['vcpus']} vCPUs."
+            ]
+        if requested_ram_mb > host["ram_usable_mb"]:
+            errors["ram_value"] = [
+                f"Excede a RAM utilizável do host. Disponível: {host['ram_usable_mb']} MB."
+            ]
+
+        if errors:
+            logger.warning(
+                "update_profile",
+                extra={
+                    "component": "hardware_profiles",
+                    "operation": "update_profile",
+                    "profile_id": profile.pk,
+                    "old_name": profile.name,
+                    "new_name": serializer.validated_data.get("name", profile.name),
+                    "old_vcpus": profile.vcpus,
+                    "new_vcpus": requested_vcpus,
+                    "old_ram_mb": profile.ram_mb,
+                    "new_ram_mb": requested_ram_mb,
+                    "host_vcpus": host["vcpus"],
+                    "host_ram_usable_mb": host["ram_usable_mb"],
+                    "result": "error",
+                    "reason": "exceeds_host_capacity",
+                },
+            )
+            raise ValidationError(errors)
+
+        instance = serializer.save()
+        logger.info(
+            "update_profile",
+            extra={
+                "component": "hardware_profiles",
+                "operation": "update_profile",
+                "profile_id": profile.pk,
+                "old_name": profile.name,
+                "new_name": instance.name,
+                "old_vcpus": profile.vcpus,
+                "new_vcpus": instance.vcpus,
+                "old_ram_mb": profile.ram_mb,
+                "new_ram_mb": instance.ram_mb,
+                "host_vcpus": host["vcpus"],
+                "host_ram_usable_mb": host["ram_usable_mb"],
+                "result": "success",
+            },
+        )
+
+
 class HostInfoView(APIView):
     def get(self, request):
         try:

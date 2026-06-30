@@ -21,6 +21,7 @@ class HardwareProfileSerializer(serializers.ModelSerializer):
         model = HardwareProfile
         fields = ["id", "name", "vcpus", "ram_value", "ram_unit", "ram_display", "created_at"]
         read_only_fields = ["id", "ram_display", "created_at"]
+        extra_kwargs = {"name": {"validators": []}}
 
     def get_ram_display(self, obj):
         return obj.ram_display
@@ -31,7 +32,10 @@ class HardwareProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Nome deve conter apenas letras minúsculas, números e hífens."
             )
-        if HardwareProfile.objects.filter(name=value).exists():
+        qs = HardwareProfile.objects.filter(name=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
             raise serializers.ValidationError("Já existe um perfil com este nome.")
         return value
 
@@ -49,8 +53,24 @@ class HardwareProfileSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate(self, attrs):
+        has_value = "ram_value" in attrs
+        has_unit = "ram_unit" in attrs
+        if has_value != has_unit:
+            raise serializers.ValidationError(
+                {"ram_value": "ram_value e ram_unit devem ser enviados juntos."}
+            )
+        return attrs
+
     def create(self, validated_data):
         ram_value = validated_data.pop("ram_value")
         ram_unit = validated_data.pop("ram_unit")
         ram_mb = ram_value * 1024 if ram_unit == "GB" else ram_value
         return HardwareProfile.objects.create(ram_mb=ram_mb, **validated_data)
+
+    def update(self, instance, validated_data):
+        ram_value = validated_data.pop("ram_value", None)
+        ram_unit = validated_data.pop("ram_unit", None)
+        if ram_value is not None and ram_unit is not None:
+            validated_data["ram_mb"] = ram_value * 1024 if ram_unit == "GB" else ram_value
+        return super().update(instance, validated_data)
