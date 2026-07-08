@@ -1,0 +1,157 @@
+import math
+import statistics
+from typing import Any
+
+
+class AnalyticsService:
+    @staticmethod
+    def calculate_mean_time(times: list[float]) -> float:
+        valid_times = [t for t in times if t is not None and t > 0]
+        if not valid_times:
+            return 0.0
+        return round(statistics.mean(valid_times), 4)
+
+    @staticmethod
+    def calculate_standard_deviation(values: list[float]) -> float:
+        valid_values = [v for v in values if v is not None]
+        if len(valid_values) < 2:
+            return 0.0
+        return round(statistics.stdev(valid_values), 4)
+
+    @staticmethod
+    def calculate_confidence_interval(
+        values: list[float], z_score: float = 1.96
+    ) -> dict[str, float]:
+        """Calcula o intervalo de confiança de 95% para a média."""
+        valid_values = [v for v in values if v is not None]
+        n = len(valid_values)
+        if n < 2:
+            mean_val = valid_values[0] if n == 1 else 0.0
+            return {
+                "lower_bound": mean_val,
+                "upper_bound": mean_val,
+                "margin_of_error": 0.0,
+            }
+
+        mean_val = statistics.mean(valid_values)
+        stdev_val = statistics.stdev(valid_values)
+        margin = z_score * (stdev_val / math.sqrt(n))
+
+        return {
+            "lower_bound": round(mean_val - margin, 4),
+            "upper_bound": round(mean_val + margin, 4),
+            "margin_of_error": round(margin, 4),
+        }
+
+    @staticmethod
+    def calculate_tokens_per_second(
+        tokens: int | None, time_seconds: float | None
+    ) -> float:
+        if not tokens or not time_seconds or time_seconds <= 0:
+            return 0.0
+        return round(tokens / time_seconds, 2)
+
+    @staticmethod
+    def analyze_response_quality(
+        generated: str | None, expected: str | None
+    ) -> dict[str, Any]:
+        if not generated:
+            return {
+                "exact_match": False,
+                "contains_expected": False,
+                "jaccard_similarity": 0.0,
+            }
+
+        gen_clean = generated.strip().lower()
+
+        if not expected or not expected.strip():
+            return {
+                "exact_match": None,
+                "contains_expected": None,
+                "jaccard_similarity": None,
+                "generated_length": len(gen_clean),
+            }
+
+        exp_clean = expected.strip().lower()
+        gen_words = set(gen_clean.split())
+        exp_words = set(exp_clean.split())
+
+        intersection = gen_words.intersection(exp_words)
+        union = gen_words.union(exp_words)
+        jaccard = len(intersection) / len(union) if union else 0.0
+
+        return {
+            "exact_match": gen_clean == exp_clean,
+            "contains_expected": exp_clean in gen_clean,
+            "jaccard_similarity": round(jaccard, 4),
+        }
+
+    @classmethod
+    def calculate_statistics(cls, executions: list[Any]) -> dict[str, Any]:
+        if not executions:
+            return {"error": "Nenhuma execução fornecida para análise."}
+
+        total_runs = len(executions)
+        successful_runs = []
+
+        for e in executions:
+            status = (
+                getattr(e, "status", None)
+                if not isinstance(e, dict)
+                else e.get("status")
+            )
+            if status == "COMPLETED":
+                successful_runs.append(e)
+
+        times = []
+        tps_list = []
+
+        for e in successful_runs:
+            t = (
+                getattr(e, "response_time", None)
+                if not isinstance(e, dict)
+                else e.get("response_time")
+            )
+            tok = (
+                getattr(e, "generated_tokens", None)
+                if not isinstance(e, dict)
+                else e.get("generated_tokens")
+            )
+            if t and t > 0:
+                times.append(t)
+                if tok:
+                    tps_list.append(tok / t)
+
+        p95_time = 0.0
+        if len(times) >= 2:
+            sorted_times = sorted(times)
+            idx = int(math.ceil(0.95 * len(sorted_times))) - 1
+            p95_time = sorted_times[max(0, min(idx, len(sorted_times) - 1))]
+        elif times:
+            p95_time = times[0]
+
+        return {
+            "sample_size": total_runs,
+            "successful_executions": len(successful_runs),
+            "success_rate": (
+                round((len(successful_runs) / total_runs) * 100, 2)
+                if total_runs > 0
+                else 0.0
+            ),
+            "latency_seconds": {
+                "mean": cls.calculate_mean_time(times),
+                "std_dev": cls.calculate_standard_deviation(times),
+                "min": round(min(times), 4) if times else 0.0,
+                "max": round(max(times), 4) if times else 0.0,
+                "p95": round(p95_time, 4),
+                "confidence_interval_95": cls.calculate_confidence_interval(
+                    times
+                ),
+            },
+            "throughput_tps": {
+                "mean": (
+                    round(statistics.mean(tps_list), 2) if tps_list else 0.0
+                ),
+                "max": round(max(tps_list), 2) if tps_list else 0.0,
+            },
+        }

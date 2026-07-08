@@ -38,7 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'benchmarks',
+    'benchmarks.apps.BenchmarksConfig',
     'hardware_profiles',
 ]
 
