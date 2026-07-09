@@ -99,9 +99,43 @@ class HardwareProfileListCreateView(generics.ListCreateAPIView):
             raise
 
 
-class HardwareProfileRetrieveUpdateView(generics.RetrieveUpdateAPIView):
+class HardwareProfileDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = HardwareProfile.objects.all()
     serializer_class = HardwareProfileSerializer
+
+    def destroy(self, request, *args, **kwargs):
+        if request.query_params.get("confirm") != "true":
+            logger.warning(
+                "delete_profile",
+                extra={
+                    "component": "hardware_profiles",
+                    "operation": "delete_profile",
+                    "profile_id": kwargs.get("pk"),
+                    "confirm_provided": False,
+                    "result": "error",
+                    "reason": "confirmation_required",
+                },
+            )
+            return Response(
+                {"detail": "Confirmação obrigatória: envie o parâmetro confirm=true para excluir este perfil."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        instance = self.get_object()
+        profile_id, profile_name = instance.pk, instance.name
+        self.perform_destroy(instance)
+        logger.info(
+            "delete_profile",
+            extra={
+                "component": "hardware_profiles",
+                "operation": "delete_profile",
+                "profile_id": profile_id,
+                "profile_name": profile_name,
+                "confirm_provided": True,
+                "result": "success",
+            },
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def perform_update(self, serializer):
         profile = serializer.instance
