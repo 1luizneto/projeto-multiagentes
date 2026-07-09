@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'benchmarks.apps.BenchmarksConfig',
     'hardware_profiles',
+    'execucao_benchmark',
 ]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

@@ -1,23 +1,10 @@
 from django.db import models
-
-# Create your models here.
-from django.db import models
-
-class HardwareProfile(models.Model):
-    name = models.CharField(max_length=100);
-    cpus = models.FloatField(help_text="Equivalente de cpus, por ex: 0.5, 1, 2")
-    memory_mb = models.PositiveBigIntegerField(help_text='Memoria em MB')
-    allow_swap = models.BooleanField(default=False, 
-                                     help_text='não mermite um OOM (chamado out of memory), caso o modelo nao suporte o nivem baixo de memoria')
-    
-    def __str__(self) -> str:
-        return f'nome: {self.name}, cpus: {self.cpus}, memoria: {self.memory_mb}'
-
+from hardware_profiles.models import HardwareProfile
 
 
 class ExecutionLog(models.Model):
 
-    profile = models.ForeignKey(HardwareProfile, on_delete=models.CASCADE, related_name="logs")
+    profile = models.ForeignKey(HardwareProfile, on_delete=models.CASCADE, related_name="execution_logs")
     image = models.CharField(max_length=255)
     container_id = models.CharField(max_length=128)
     exit_code = models.IntegerField(null=True, blank=True)

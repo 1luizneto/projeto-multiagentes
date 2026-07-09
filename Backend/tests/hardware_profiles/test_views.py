@@ -226,6 +226,294 @@ class TestCreateHardwareProfileHardwareValidation:
         mock_hw.assert_not_called()
 
 
+DETAIL_URL = "/api/v1/hardware-profiles/{}/"
+PATCH_HW = "hardware_profiles.views.get_host_hardware"
+
+
+@pytest.mark.django_db
+class TestRetrieveHardwareProfile:
+    def test_get_detail_returns_200(self, api_client, make_profile):
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        response = api_client.get(DETAIL_URL.format(profile.pk))
+        assert response.status_code == 200
+
+    def test_get_detail_fields(self, api_client, make_profile):
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        data = api_client.get(DETAIL_URL.format(profile.pk)).json()
+        assert data["name"] == "2cpu-2gb"
+        assert data["vcpus"] == 2
+        assert data["ram_display"] == "2 GB"
+        assert "id" in data
+        assert "created_at" in data
+
+    def test_get_nonexistent_returns_404(self, api_client):
+        response = api_client.get(DETAIL_URL.format(9999))
+        assert response.status_code == 404
+
+
+@pytest.mark.django_db
+class TestUpdateHardwareProfile:
+    def test_put_updates_all_fields_returns_200(self, api_client, make_profile):
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.put(
+                DETAIL_URL.format(profile.pk),
+                {"name": "2cpu-4gb", "vcpus": 2, "ram_value": 4, "ram_unit": "GB"},
+                format="json",
+            )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "2cpu-4gb"
+        assert data["vcpus"] == 2
+        assert data["ram_display"] == "4 GB"
+        assert "id" in data
+        assert "created_at" in data
+
+    def test_put_persists_changes(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            api_client.put(
+                DETAIL_URL.format(profile.pk),
+                {"name": "4cpu-4gb", "vcpus": 4, "ram_value": 4, "ram_unit": "GB"},
+                format="json",
+            )
+        updated = HardwareProfile.objects.get(pk=profile.pk)
+        assert updated.name == "4cpu-4gb"
+        assert updated.vcpus == 4
+        assert updated.ram_mb == 4096
+
+    def test_patch_only_vcpus_keeps_other_fields(self, api_client, make_profile):
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"vcpus": 4},
+                format="json",
+            )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["vcpus"] == 4
+        assert data["name"] == "2cpu-2gb"
+        assert data["ram_display"] == "2 GB"
+
+    def test_patch_only_name_keeps_vcpus_and_ram(self, api_client, make_profile):
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"name": "renamed-profile"},
+                format="json",
+            )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "renamed-profile"
+        assert data["vcpus"] == 2
+        assert data["ram_display"] == "2 GB"
+
+    def test_patch_ram_updates_correctly(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="2cpu-2gb", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"ram_value": 512, "ram_unit": "MB"},
+                format="json",
+            )
+        assert response.status_code == 200
+        updated = HardwareProfile.objects.get(pk=profile.pk)
+        assert updated.ram_mb == 512
+
+    def test_put_nonexistent_returns_404(self, api_client):
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.put(
+                DETAIL_URL.format(9999),
+                {"name": "ghost", "vcpus": 1, "ram_value": 512, "ram_unit": "MB"},
+                format="json",
+            )
+        assert response.status_code == 404
+
+    def test_patch_empty_payload_returns_200_noop(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.patch(DETAIL_URL.format(profile.pk), {}, format="json")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "my-profile"
+        assert data["vcpus"] == 2
+        assert data["ram_display"] == "2 GB"
+        profile.refresh_from_db()
+        assert profile.name == "my-profile"
+        assert profile.vcpus == 2
+        assert profile.ram_mb == 2048
+
+
+@pytest.mark.django_db
+class TestUpdateHardwareProfileValidation:
+    def test_put_duplicate_name_other_profile_returns_400(self, api_client, make_profile):
+        make_profile(name="existing-profile", vcpus=2, ram_mb=2048)
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.put(
+                DETAIL_URL.format(profile.pk),
+                {"name": "existing-profile", "vcpus": 2, "ram_value": 2, "ram_unit": "GB"},
+                format="json",
+            )
+        assert response.status_code == 400
+        assert "name" in response.json()
+
+    def test_patch_same_name_as_self_returns_200(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"name": "my-profile"},
+                format="json",
+            )
+        assert response.status_code == 200
+
+    def test_put_invalid_name_uppercase_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        response = api_client.put(
+            DETAIL_URL.format(profile.pk),
+            {"name": "MyProfile", "vcpus": 2, "ram_value": 2, "ram_unit": "GB"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "name" in response.json()
+
+    def test_put_invalid_name_with_space_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        response = api_client.put(
+            DETAIL_URL.format(profile.pk),
+            {"name": "my profile", "vcpus": 2, "ram_value": 2, "ram_unit": "GB"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "name" in response.json()
+
+    def test_put_invalid_name_starts_with_hyphen_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        response = api_client.put(
+            DETAIL_URL.format(profile.pk),
+            {"name": "-myprofile", "vcpus": 2, "ram_value": 2, "ram_unit": "GB"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "name" in response.json()
+
+    def test_put_vcpus_zero_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        response = api_client.put(
+            DETAIL_URL.format(profile.pk),
+            {"name": "my-profile", "vcpus": 0, "ram_value": 2, "ram_unit": "GB"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "vcpus" in response.json()
+
+    def test_put_vcpus_negative_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        response = api_client.put(
+            DETAIL_URL.format(profile.pk),
+            {"name": "my-profile", "vcpus": -1, "ram_value": 2, "ram_unit": "GB"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "vcpus" in response.json()
+
+    def test_patch_vcpus_exceeds_host_returns_400_with_message(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"vcpus": 9999},
+                format="json",
+            )
+        assert response.status_code == 400
+        assert "vcpus" in response.json()
+        assert "4" in str(response.json()["vcpus"])
+        profile.refresh_from_db()
+        assert profile.vcpus == 2
+
+    def test_patch_ram_exceeds_host_returns_400_with_message(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"ram_value": 99999, "ram_unit": "MB"},
+                format="json",
+            )
+        assert response.status_code == 400
+        assert "ram_value" in response.json()
+        assert "7373" in str(response.json()["ram_value"])
+        profile.refresh_from_db()
+        assert profile.ram_mb == 2048
+
+    def test_put_hardware_detection_fails_returns_503(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, side_effect=HardwareDetectionError()):
+            response = api_client.put(
+                DETAIL_URL.format(profile.pk),
+                {"name": "my-profile", "vcpus": 2, "ram_value": 2, "ram_unit": "GB"},
+                format="json",
+            )
+        assert response.status_code == 503
+        profile.refresh_from_db()
+        assert profile.vcpus == 2
+
+    def test_patch_ram_value_without_unit_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"ram_value": 4096},
+                format="json",
+            )
+        assert response.status_code == 400
+
+    def test_patch_ram_unit_without_value_returns_400(self, api_client, make_profile):
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        with patch(PATCH_HW, return_value=mock_host()):
+            response = api_client.patch(
+                DETAIL_URL.format(profile.pk),
+                {"ram_unit": "GB"},
+                format="json",
+            )
+        assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestUpdatePreservesExecutionLogs:
+    def test_editing_profile_does_not_affect_execution_logs(self, api_client, make_profile):
+        from execucao_benchmark.models import ExecutionLog
+        profile = make_profile(name="my-profile", vcpus=2, ram_mb=2048)
+        log = ExecutionLog.objects.create(
+            profile=profile,
+            image="alpine:latest",
+            container_id="abc123def456",
+            exit_code=0,
+            oom_killed=False,
+            duration_seconds=1.5,
+            logs="hello world",
+        )
+        with patch(PATCH_HW, return_value=mock_host(vcpus=4, ram_usable_mb=7373)):
+            response = api_client.put(
+                DETAIL_URL.format(profile.pk),
+                {"name": "renamed-profile", "vcpus": 4, "ram_value": 4, "ram_unit": "GB"},
+                format="json",
+            )
+        assert response.status_code == 200
+        log.refresh_from_db()
+        assert log.profile_id == profile.pk
+        assert log.image == "alpine:latest"
+        assert log.exit_code == 0
+
+
 @pytest.mark.django_db
 class TestHostInfoView:
     def test_get_host_info_returns_200(self, api_client):

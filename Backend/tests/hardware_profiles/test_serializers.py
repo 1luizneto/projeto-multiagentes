@@ -124,3 +124,39 @@ class TestHardwareProfileSerializer:
         assert s.is_valid(), s.errors
         profile = s.save()
         assert profile.ram_mb == 256
+
+    # --- Update (PATCH/PUT) ---
+
+    def test_update_ram_gb_converts_to_mb(self):
+        from hardware_profiles.models import HardwareProfile
+        profile = HardwareProfile.objects.create(name="orig-profile", vcpus=2, ram_mb=2048)
+        s = HardwareProfileSerializer(instance=profile, data=self._valid_data(name="orig-profile", ram_value=4, ram_unit="GB"))
+        assert s.is_valid(), s.errors
+        updated = s.save()
+        assert updated.ram_mb == 4096
+
+    def test_update_ram_mb_stored_directly(self):
+        from hardware_profiles.models import HardwareProfile
+        profile = HardwareProfile.objects.create(name="orig-profile", vcpus=2, ram_mb=2048)
+        s = HardwareProfileSerializer(instance=profile, data=self._valid_data(name="orig-profile", ram_value=512, ram_unit="MB"))
+        assert s.is_valid(), s.errors
+        updated = s.save()
+        assert updated.ram_mb == 512
+
+    def test_update_same_name_does_not_fail_uniqueness(self):
+        from hardware_profiles.models import HardwareProfile
+        profile = HardwareProfile.objects.create(name="same-name", vcpus=2, ram_mb=2048)
+        s = HardwareProfileSerializer(instance=profile, data=self._valid_data(name="same-name"))
+        assert s.is_valid(), s.errors
+
+    def test_patch_ram_value_without_unit_is_invalid(self):
+        from hardware_profiles.models import HardwareProfile
+        profile = HardwareProfile.objects.create(name="orig-profile", vcpus=2, ram_mb=2048)
+        s = HardwareProfileSerializer(instance=profile, data={"ram_value": 4096}, partial=True)
+        assert not s.is_valid()
+
+    def test_patch_ram_unit_without_value_is_invalid(self):
+        from hardware_profiles.models import HardwareProfile
+        profile = HardwareProfile.objects.create(name="orig-profile", vcpus=2, ram_mb=2048)
+        s = HardwareProfileSerializer(instance=profile, data={"ram_unit": "GB"}, partial=True)
+        assert not s.is_valid()
