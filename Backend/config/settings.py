@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'benchmarks.apps.BenchmarksConfig',
     'hardware_profiles',
     'execucao_benchmark',
+    'ollama_metrics'
 ]
 
 REST_FRAMEWORK = {
