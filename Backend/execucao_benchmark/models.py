@@ -4,7 +4,7 @@ from hardware_profiles.models import HardwareProfile
 
 class ExecutionLog(models.Model):
 
-    profile = models.ForeignKey(HardwareProfile, on_delete=models.CASCADE, related_name="execution_logs")
+    profile = models.ForeignKey(HardwareProfile, on_delete=models.SET_NULL, null=True, related_name="execution_logs")
     image = models.CharField(max_length=255)
     container_id = models.CharField(max_length=128)
     exit_code = models.IntegerField(null=True, blank=True)

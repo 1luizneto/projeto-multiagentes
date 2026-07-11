@@ -23,7 +23,7 @@ class HardwareProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "ram_display", "created_at"]
         extra_kwargs = {"name": {"validators": []}}
 
-    def get_ram_display(self, obj):
+    def get_ram_display(self, obj) -> str:
         return obj.ram_display
 
     def validate_name(self, value):

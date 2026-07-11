@@ -515,6 +515,103 @@ class TestUpdatePreservesExecutionLogs:
 
 
 @pytest.mark.django_db
+class TestDeleteHardwareProfile:
+    def test_delete_with_confirm_true_returns_204(self, api_client, make_profile):
+        profile = make_profile(name="to-delete")
+        response = api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+        assert response.status_code == 204
+
+    def test_delete_removes_profile_from_listing(self, api_client, make_profile):
+        profile = make_profile(name="to-delete")
+        api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+        names = [p["name"] for p in api_client.get(URL).json()]
+        assert "to-delete" not in names
+
+    def test_delete_without_confirm_returns_400_and_keeps_profile(self, api_client, make_profile):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="keep-me")
+        response = api_client.delete(DETAIL_URL.format(profile.pk))
+        assert response.status_code == 400
+        assert response.json() == {
+            "detail": "Confirmação obrigatória: envie o parâmetro confirm=true para excluir este perfil."
+        }
+        assert HardwareProfile.objects.filter(pk=profile.pk).exists()
+
+    @pytest.mark.parametrize("confirm_value", ["yes", "1", "false", "TRUE"])
+    def test_delete_with_invalid_confirm_value_returns_400(self, api_client, make_profile, confirm_value):
+        from hardware_profiles.models import HardwareProfile
+        profile = make_profile(name="keep-me")
+        response = api_client.delete(DETAIL_URL.format(profile.pk) + f"?confirm={confirm_value}")
+        assert response.status_code == 400
+        assert HardwareProfile.objects.filter(pk=profile.pk).exists()
+
+    def test_delete_nonexistent_profile_returns_404(self, api_client):
+        response = api_client.delete(DETAIL_URL.format(9999) + "?confirm=true")
+        assert response.status_code == 404
+
+    def test_delete_same_profile_twice_returns_404_on_second_call(self, api_client, make_profile):
+        profile = make_profile(name="to-delete")
+        first = api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+        second = api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+        assert first.status_code == 204
+        assert second.status_code == 404
+
+    def test_delete_logs_structured_success(self, api_client, make_profile):
+        profile = make_profile(name="to-delete")
+        with patch("hardware_profiles.views.logger") as mock_logger:
+            api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+        mock_logger.info.assert_any_call(
+            "delete_profile",
+            extra={
+                "component": "hardware_profiles",
+                "operation": "delete_profile",
+                "profile_id": profile.pk,
+                "profile_name": "to-delete",
+                "confirm_provided": True,
+                "result": "success",
+            },
+        )
+
+    def test_delete_logs_structured_rejection(self, api_client, make_profile):
+        profile = make_profile(name="keep-me")
+        with patch("hardware_profiles.views.logger") as mock_logger:
+            api_client.delete(DETAIL_URL.format(profile.pk))
+        mock_logger.warning.assert_called_once()
+        call_extra = mock_logger.warning.call_args[1]["extra"]
+        assert call_extra["operation"] == "delete_profile"
+        assert call_extra["result"] == "error"
+        assert call_extra["reason"] == "confirmation_required"
+
+
+@pytest.mark.django_db
+class TestDeletePreservesExecutionLogs:
+    def test_delete_preserves_execution_log_and_nulls_profile(self, api_client, make_profile):
+        from execucao_benchmark.models import ExecutionLog
+
+        profile = make_profile(name="used-profile")
+        log = ExecutionLog.objects.create(
+            profile=profile,
+            image="alpine:latest",
+            container_id="abc123def456",
+            exit_code=0,
+            oom_killed=False,
+            duration_seconds=1.5,
+            logs="hello world",
+        )
+
+        response = api_client.delete(DETAIL_URL.format(profile.pk) + "?confirm=true")
+
+        assert response.status_code == 204
+        log.refresh_from_db()
+        assert log.profile_id is None
+        assert log.image == "alpine:latest"
+        assert log.container_id == "abc123def456"
+        assert log.exit_code == 0
+        assert log.duration_seconds == 1.5
+        assert log.logs == "hello world"
+
+
+@pytest.mark.django_db
 class TestHostInfoView:
     def test_get_host_info_returns_200(self, api_client):
         with patch(
