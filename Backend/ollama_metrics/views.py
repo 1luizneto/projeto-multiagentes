@@ -1,12 +1,9 @@
-from django.shortcuts import render
-
-# Create your views here.
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import OllamaMetric
-from .serializers import OllamaMetricSerializer
+from .models import OllamaMetric, ResourceUsageSample
+from .serializers import OllamaMetricSerializer, ResourceUsageSampleSerializer
 
 
 class OllamaMetricViewSet(viewsets.ReadOnlyModelViewSet):
@@ -33,6 +30,10 @@ class OllamaMetricViewSet(viewsets.ReadOnlyModelViewSet):
         if execution_log_id:
             qs = qs.filter(execution_log_id=execution_log_id)
 
+        execution_id = self.request.query_params.get("execution_id")
+        if execution_id:
+            qs = qs.filter(execution_id=execution_id)
+
         return qs
 
     @action(detail=False, methods=["get"], url_path="resumo-por-modelo")
@@ -54,3 +55,26 @@ class OllamaMetricViewSet(viewsets.ReadOnlyModelViewSet):
             .order_by("model_name")
         )
         return Response(list(resumo))
+
+
+class ResourceUsageSampleViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Endpoints somente-leitura para consultar RAM pico / CPU% médio
+    coletados durante cada inferência (US-15).
+    """
+
+    queryset = ResourceUsageSample.objects.all()
+    serializer_class = ResourceUsageSampleSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+
+        execution_id = self.request.query_params.get("execution_id")
+        if execution_id:
+            qs = qs.filter(execution_id=execution_id)
+
+        model_name = self.request.query_params.get("model_name")
+        if model_name:
+            qs = qs.filter(model_name=model_name)
+
+        return qs

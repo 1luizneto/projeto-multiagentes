@@ -1,8 +1,19 @@
 import logging
+import os
+import threading
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
-from .models import OllamaMetric
+import psutil
+
+from .models import OllamaMetric, ResourceUsageSample
+
+try:
+    import docker
+except ImportError:  # docker é opcional pro fallback via psutil funcionar
+    docker = None
 
 logger = logging.getLogger("ollama_metrics")
 
@@ -84,10 +95,17 @@ def registrar_repeticao(
     model_name: str,
     repetition_number: int,
     execution_log=None,
+    execution_id: Optional[str] = None,
 ) -> OllamaMetric:
     """
-    Critério de aceite: cada repetição é registrada individualmente
+    Registra UMA repetição individual de chamada ao Ollama.
 
+    Critério de aceite: cada repetição é registrada individualmente
+    (não só o agregado) -> por isso essa função cria um OllamaMetric
+    por chamada, e quem quiser o agregado calcula depois em cima disso.
+
+    `execution_id` é o id da benchmarks.Execution (célula = model+prompt),
+    usado pra cruzar com ResourceUsageSample (US-15) pela mesma chave.
     """
     if resposta_ollama is None:
         logger.warning(
@@ -101,6 +119,7 @@ def registrar_repeticao(
 
     metric = OllamaMetric.objects.create(
         execution_log=execution_log,
+        execution_id=execution_id,
         model_name=model_name,
         repetition_number=repetition_number,
         total_duration_ns=campos["total_duration"],
@@ -130,7 +149,8 @@ def registrar_repeticoes_em_lote(
     execution_log=None,
 ) -> list[OllamaMetric]:
     """
-    Registra várias repetições de uma vez
+    Registra várias repetições de uma vez (ex: as N repostas de um
+    benchmark rodado várias vezes para o mesmo modelo).
     """
     return [
         registrar_repeticao(
@@ -141,3 +161,268 @@ def registrar_repeticoes_em_lote(
         )
         for i, resposta in enumerate(respostas, start=1)
     ]
+
+
+# =====================================================================
+# US-15 — Coleta de RAM pico e CPU% durante a inferência
+# =====================================================================
+
+DEFAULT_SAMPLE_INTERVAL_SECONDS = 0.2  # 200ms: rápido o bastante pra pegar picos curtos
+
+# Nome ou ID do container Docker do Ollama, se ele rodar containerizado.
+# Se não for definido, o sampler cai automaticamente para psutil no host.
+OLLAMA_CONTAINER_REF = os.environ.get("OLLAMA_CONTAINER_NAME")
+
+OLLAMA_PROCESS_NAME_HINT = "ollama"
+
+
+@dataclass
+class AmostraRecurso:
+    timestamp: float
+    cpu_percent: Optional[float]
+    ram_mb: Optional[float]
+
+
+@dataclass
+class ResultadoAmostragem:
+    peak_ram_mb: Optional[float]
+    avg_cpu_percent: Optional[float]
+    sample_count: int
+    sampling_method: str
+    samples: list[dict[str, Any]]
+
+
+class ResourceSampler:
+    """
+    Amostra RAM e CPU% em um loop, numa thread separada, durante o tempo
+    de vida de uma inferência.
+
+    Estratégia de coleta, em ordem de preferência:
+      1. `docker stats` do container do Ollama, se OLLAMA_CONTAINER_NAME
+         (env var) estiver configurado e o container existir.
+      2. `psutil`, medindo o(s) processo(s) do host cujo nome contenha
+         "ollama".
+      3. Se nada for encontrado, não quebra o benchmark — só retorna um
+         resultado vazio (sampling_method="unavailable").
+    """
+
+    def __init__(
+        self,
+        interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+        container_ref: Optional[str] = None,
+    ):
+        self.interval = interval_seconds
+        self.container_ref = container_ref or OLLAMA_CONTAINER_REF
+
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._samples: list[AmostraRecurso] = []
+        self._sampling_method = ResourceUsageSample.SamplingMethod.UNAVAILABLE
+        self._docker_container = None
+        self._psutil_processes: list[psutil.Process] = []
+
+    def start(self) -> None:
+        self._samples = []
+        self._stop_event.clear()
+        self._sampling_method = self._resolve_target()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> ResultadoAmostragem:
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=self.interval * 5)
+
+        ram_values = [s.ram_mb for s in self._samples if s.ram_mb is not None]
+        cpu_values = [s.cpu_percent for s in self._samples if s.cpu_percent is not None]
+
+        return ResultadoAmostragem(
+            peak_ram_mb=max(ram_values) if ram_values else None,
+            avg_cpu_percent=(sum(cpu_values) / len(cpu_values)) if cpu_values else None,
+            sample_count=len(self._samples),
+            sampling_method=self._sampling_method,
+            samples=[{"t": s.timestamp, "cpu": s.cpu_percent, "ram_mb": s.ram_mb} for s in self._samples],
+        )
+
+    # --- resolução de qual fonte de métricas usar ---
+
+    def _resolve_target(self) -> str:
+        if docker is not None and self.container_ref:
+            try:
+                client = docker.from_env()
+                self._docker_container = client.containers.get(self.container_ref)
+                return ResourceUsageSample.SamplingMethod.DOCKER_STATS
+            except Exception as e:
+                logger.warning(
+                    "Não foi possível localizar o container '%s' do Ollama (%s). "
+                    "Caindo para amostragem via psutil no host.",
+                    self.container_ref,
+                    e,
+                )
+
+        try:
+            self._psutil_processes = [
+                p
+                for p in psutil.process_iter(["name"])
+                if p.info.get("name") and OLLAMA_PROCESS_NAME_HINT in p.info["name"].lower()
+            ]
+            if self._psutil_processes:
+                # a primeira chamada de cpu_percent sempre retorna 0.0;
+                # essa chamada "prime" evita que a primeira amostra real venha zerada.
+                for p in self._psutil_processes:
+                    try:
+                        p.cpu_percent(None)
+                    except psutil.Error:
+                        pass
+                return ResourceUsageSample.SamplingMethod.PSUTIL_HOST
+        except Exception as e:
+            logger.warning("Falha ao localizar o processo do Ollama via psutil: %s", e)
+
+        logger.warning(
+            "Nenhuma fonte de métricas de recursos disponível (nem Docker, nem processo local do Ollama)."
+        )
+        return ResourceUsageSample.SamplingMethod.UNAVAILABLE
+
+    # --- loop de amostragem ---
+
+    def _loop(self) -> None:
+        while not self._stop_event.is_set():
+            amostra = self._coletar_uma()
+            if amostra is not None:
+                self._samples.append(amostra)
+            self._stop_event.wait(self.interval)
+
+    def _coletar_uma(self) -> Optional[AmostraRecurso]:
+        agora = time.time()
+        if self._sampling_method == ResourceUsageSample.SamplingMethod.DOCKER_STATS:
+            return self._amostrar_docker(agora)
+        if self._sampling_method == ResourceUsageSample.SamplingMethod.PSUTIL_HOST:
+            return self._amostrar_psutil(agora)
+        return None
+
+    def _amostrar_docker(self, agora: float) -> Optional[AmostraRecurso]:
+        try:
+            stats = self._docker_container.stats(stream=False)
+            mem_usage = stats.get("memory_stats", {}).get("usage")
+            ram_mb = mem_usage / (1024 * 1024) if mem_usage is not None else None
+            cpu_percent = self._calcular_cpu_percent_docker(stats)
+            return AmostraRecurso(timestamp=agora, cpu_percent=cpu_percent, ram_mb=ram_mb)
+        except Exception as e:
+            logger.warning("Erro lendo docker stats do container do Ollama: %s", e)
+            return None
+
+    @staticmethod
+    def _calcular_cpu_percent_docker(stats: dict) -> Optional[float]:
+        """CPU% no mesmo formato que o `docker stats` mostra na CLI."""
+        try:
+            cpu_stats = stats["cpu_stats"]
+            precpu_stats = stats["precpu_stats"]
+            cpu_delta = cpu_stats["cpu_usage"]["total_usage"] - precpu_stats["cpu_usage"]["total_usage"]
+            system_delta = cpu_stats["system_cpu_usage"] - precpu_stats["system_cpu_usage"]
+            online_cpus = cpu_stats.get("online_cpus") or len(
+                cpu_stats["cpu_usage"].get("percpu_usage") or [1]
+            )
+            if system_delta > 0 and cpu_delta > 0:
+                return (cpu_delta / system_delta) * online_cpus * 100.0
+        except (KeyError, ZeroDivisionError, TypeError):
+            pass
+        return None
+
+    def _amostrar_psutil(self, agora: float) -> Optional[AmostraRecurso]:
+        total_ram_mb = 0.0
+        total_cpu = 0.0
+        encontrou_algum = False
+
+        for p in list(self._psutil_processes):
+            try:
+                total_ram_mb += p.memory_info().rss / (1024 * 1024)
+                total_cpu += p.cpu_percent(None)
+                encontrou_algum = True
+            except psutil.NoSuchProcess:
+                self._psutil_processes.remove(p)
+            except psutil.Error as e:
+                logger.warning("Erro lendo métricas de processo via psutil: %s", e)
+
+        if not encontrou_algum:
+            return None
+
+        return AmostraRecurso(timestamp=agora, cpu_percent=total_cpu, ram_mb=total_ram_mb)
+
+
+def medir_recursos_durante(
+    func: Callable[..., Any],
+    *args,
+    interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+    container_ref: Optional[str] = None,
+    **kwargs,
+) -> tuple[Any, ResultadoAmostragem]:
+    """
+    Executa `func(*args, **kwargs)` enquanto amostra RAM/CPU em paralelo.
+
+    Uso típico (dentro do _process_task do BenchmarkExecutor):
+
+        resultado_ollama, amostragem = medir_recursos_durante(
+            self.ollama.generate_response,
+            model_name=task["model_name"],
+            prompt=task["prompt_text"],
+            options=options,
+        )
+
+    Retorna (resultado_da_func, ResultadoAmostragem). Se `func` levantar
+    uma exceção, a amostragem é finalizada e a exceção é repropagada
+    normalmente (quem chamou continua tratando retries como antes).
+    """
+    sampler = ResourceSampler(interval_seconds=interval_seconds, container_ref=container_ref)
+    sampler.start()
+    try:
+        resultado_func = func(*args, **kwargs)
+    finally:
+        resultado_amostragem = sampler.stop()
+    return resultado_func, resultado_amostragem
+
+
+@contextmanager
+def amostrar_recursos(
+    interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+    container_ref: Optional[str] = None,
+):
+    """
+    Alternativa em formato context manager, pra quando o código que roda
+    a inferência não é uma função isolada e sim um bloco:
+
+        with amostrar_recursos() as sampler:
+            resposta = self.ollama.generate_response(...)
+        resultado = sampler.resultado  # disponível após o `with`
+    """
+    sampler = ResourceSampler(interval_seconds=interval_seconds, container_ref=container_ref)
+    sampler.start()
+    sampler.resultado = None
+    try:
+        yield sampler
+    finally:
+        sampler.resultado = sampler.stop()
+
+
+def registrar_amostragem_recursos(
+    resultado: ResultadoAmostragem,
+    execution_id: Optional[str] = None,
+    model_name: str = "",
+    repetition_number: Optional[int] = None,
+    interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+    save_raw_samples: bool = False,
+) -> ResourceUsageSample:
+    """
+    Persiste o resultado de uma amostragem, associado à célula (execution_id)
+    e à repetição corretas (critério de aceite da US-15).
+    """
+    return ResourceUsageSample.objects.create(
+        execution_id=execution_id,
+        model_name=model_name,
+        repetition_number=repetition_number,
+        peak_ram_mb=resultado.peak_ram_mb,
+        avg_cpu_percent=resultado.avg_cpu_percent,
+        sample_count=resultado.sample_count,
+        sampling_interval_ms=int(interval_seconds * 1000),
+        sampling_method=resultado.sampling_method,
+        raw_samples=resultado.samples if save_raw_samples else None,
+    )
