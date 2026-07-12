@@ -3,7 +3,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 from django.db import transaction
-
+from ollama_metrics.services import medir_recursos_durante, registrar_amostragem_recursos
 from benchmarks.models import (
     BenchmarkConfig,
     BenchmarkStatus,
@@ -13,7 +13,7 @@ from benchmarks.models import (
 )
 from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
-
+from ollama_metrics.services import registrar_repeticao
 logger = logging.getLogger(__name__)
 
 
@@ -213,6 +213,7 @@ class BenchmarkExecutor:
         is_mm = hasattr(exec_obj.prompt, "multimodalprompt")
         return {
             "exec_id": str(exec_obj.id),
+            "attempt_number": exec_obj.attempt_number,
             "model_name": exec_obj.model.get_exact_version(),
             "model_type": exec_obj.model.model_type,
             "prompt_text": exec_obj.prompt.text,
@@ -259,7 +260,8 @@ class BenchmarkExecutor:
             try:
                 start_t = time.perf_counter()
                 if task["is_multimodal"]:
-                    res = self.ollama.multimodal_chat(
+                    res, amostragem = medir_recursos_durante(
+                        self.ollama.multimodal_chat,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
                         images_base64=[task["image_base64"]],
@@ -267,12 +269,26 @@ class BenchmarkExecutor:
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
-                    res = self.ollama.generate_response(
-                        model_name=task["model_name"],
-                        prompt=task["prompt_text"],
-                        options=options,
-                    )
-                    raw_text = res.get("response", "")
+                    res, amostragem = medir_recursos_durante(
+                    self.ollama.generate_response,
+                    model_name=task["model_name"],
+                    prompt=task["prompt_text"],
+                    options=options,
+                )
+                raw_text = res.get("response", "")
+
+                registrar_amostragem_recursos(
+                amostragem,
+                execution_id=exec_id,
+                model_name=task["model_name"],
+                repetition_number=task["attempt_number"],
+                )
+                registrar_repeticao(          # <-- NOVO
+                res,
+                model_name=task["model_name"],
+                repetition_number=task["attempt_number"],
+                execution_id=exec_id,
+                )
 
                 elapsed = time.perf_counter() - start_t
                 tokens = (
