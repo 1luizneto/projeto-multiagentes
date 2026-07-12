@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Confirmar Exclusão</title>
+</head>
+<body>
+    <h1>Tem certeza que deseja deletar o prompt "{{ object.rotulo }}"?</h1>
+    <p>Esta ação não poderá ser desfeita.</p>
+
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" style="color: red;">Sim, deletar</button>
+        <a href="{% url 'textprompt_list' %}">Cancelar</a>
+    </form>
+</body>
+</html>

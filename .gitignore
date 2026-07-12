@@ -21,6 +21,13 @@ results/
 # Ambiente
 .env
 .env.local
-
+venv
 # Django
 db.sqlite3
+
+#Claude
+.claude/
+.specify/
+CLAUDE.md
+Backlog Edge AI (1).pdf
+

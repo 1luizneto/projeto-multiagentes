@@ -1,0 +1,49 @@
+import uuid
+from django.db import models
+
+from .benchmark_config import BenchmarkConfig
+from .slm_model import SlmModel
+from .text_prompt_model import TextPrompt
+
+
+class ExecutionStatus(models.TextChoices):
+    PENDING = "PENDING", "Pendente"
+    RUNNING = "RUNNING", "Em Execução"
+    COMPLETED = "COMPLETED", "Concluído"
+    FAILED = "FAILED", "Falha"
+    CANCELLED = "CANCELLED", "Cancelado"
+    TIMEOUT = "TIMEOUT", "Timeout"
+
+
+class Execution(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    benchmark = models.ForeignKey(
+        BenchmarkConfig,
+        on_delete=models.CASCADE,
+        related_name="executions",
+    )
+    model = models.ForeignKey(SlmModel, on_delete=models.PROTECT)
+    prompt = models.ForeignKey(TextPrompt, on_delete=models.PROTECT)
+    attempt_number = models.IntegerField()
+    generated_response = models.TextField(null=True, blank=True)
+    response_time = models.FloatField(
+        null=True, blank=True, help_text="Tempo de resposta em segundos"
+    )
+    generated_tokens = models.IntegerField(null=True, blank=True)
+    metrics = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=20,
+        choices=ExecutionStatus.choices,
+        default=ExecutionStatus.PENDING,
+    )
+    error = models.TextField(null=True, blank=True)
+    detailed_log = models.TextField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Execução"
+        verbose_name_plural = "Execuções"
+        ordering = ["created_at", "attempt_number"]
+
+    def __str__(self):
+        return f"{self.benchmark.name} [Tentativa {self.attempt_number}]"
