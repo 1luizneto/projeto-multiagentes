@@ -1,4 +1,5 @@
 from typing import Any
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from benchmarks.models import (
@@ -10,6 +11,7 @@ from benchmarks.models import (
     SlmModel,
     TextPrompt,
 )
+from hardware_profiles.models import HardwareProfile
 
 
 class ConfigurationValidator:
@@ -41,6 +43,25 @@ class ConfigurationValidator:
                         " (versão exata ausente ou download pendente)."
                     )
                 })
+
+    @staticmethod
+    def validate_hardware_profiles(profiles: list[HardwareProfile] | Any) -> None:
+        count = len(profiles) if isinstance(profiles, list) else profiles.count()
+        max_profiles = settings.MAX_HARDWARE_PROFILES_PER_BENCHMARK
+        if count < 1:
+            raise ValidationError({
+                "hardware_profiles": (
+                    "É obrigatório associar ao menos 1 perfil de hardware ao"
+                    " benchmark."
+                )
+            })
+        if count > max_profiles:
+            raise ValidationError({
+                "hardware_profiles": (
+                    f"O benchmark deve possuir entre 1 e {max_profiles} perfis"
+                    f" de hardware. Associados: {count}."
+                )
+            })
 
     @staticmethod
     def validate_executions_number(number_of_executions: int) -> list[str]:
@@ -127,6 +148,7 @@ class ConfigurationValidator:
         prompts = list(benchmark.prompts.all())
 
         cls.validate_selected_models(models)
+        cls.validate_hardware_profiles(list(benchmark.hardware_profiles.all()))
         cls.validate_prompts(prompts)
         cls.validate_images(prompts)
         cls.validate_parameters(benchmark.generation_parameters)

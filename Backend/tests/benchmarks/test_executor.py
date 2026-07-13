@@ -14,11 +14,12 @@ from benchmarks.models import (
     TextPrompt,
 )
 from benchmarks.services import BenchmarkExecutor, ExecutionStrategy
+from hardware_profiles.models import HardwareProfile
 
 
 @pytest.fixture
 def executor_setup(db):
-    """Fixture que prepara o terreno com 1 Modelo Textual, 1 Prompt e 2 Execuções exigidas."""
+    """Fixture que prepara o terreno com 1 Modelo Textual, 1 Perfil de Hardware, 1 Prompt e 2 Execuções exigidas."""
     params = GenerationParameters.objects.create(temperature=0.7)
     benchmark = BenchmarkConfig.objects.create(
         name="Motor Test", number_of_executions=2, generation_parameters=params
@@ -27,6 +28,8 @@ def executor_setup(db):
         name="llama3", tag="latest", exact_version="sha256:111", model_type=ModelType.TEXT, family = "ollama", size = "7B"
     )
     benchmark.slm_models.add(model)
+    profile = HardwareProfile.objects.create(name="2cpu-2gb-test", vcpus=2, ram_mb=2048)
+    benchmark.hardware_profiles.add(profile)
     TextPrompt.objects.create(
         benchmark_config=benchmark, label="q1", text="Olá mundo", expected_response="Olá"
     )
