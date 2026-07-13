@@ -58,6 +58,10 @@ SPECTACULAR_SETTINGS = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# US-10: limite máximo de perfis de hardware associáveis a um único benchmark.
+# Parâmetro configurável (não hardcoded no validador) para facilitar ajuste futuro.
+MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -152,6 +156,16 @@ LOGGING = {
     },
     "loggers": {
         "hardware_profiles": {
+            "handlers": ["console_json"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "benchmarks": {
+            "handlers": ["console_json"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "execucao_benchmark": {
             "handlers": ["console_json"],
             "level": "INFO",
             "propagate": False,

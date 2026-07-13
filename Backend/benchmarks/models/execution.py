@@ -23,6 +23,13 @@ class Execution(models.Model):
         related_name="executions",
     )
     model = models.ForeignKey(SlmModel, on_delete=models.PROTECT)
+    hardware_profile = models.ForeignKey(
+        "hardware_profiles.HardwareProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="executions",
+    )
     prompt = models.ForeignKey(TextPrompt, on_delete=models.PROTECT)
     attempt_number = models.IntegerField()
     generated_response = models.TextField(null=True, blank=True)

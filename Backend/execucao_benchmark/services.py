@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from contextlib import contextmanager
 from docker.errors import DockerException
 
-logger = logging.getLogger("docker_runner")
+logger = logging.getLogger(__name__)
 
 @dataclass
 class HardwareSimples:
@@ -85,8 +85,63 @@ class ExecutorDeContainer:
 
                 logger.info("Container finalizado")
 
+    # CONTAINER DE LONGA DURAÇÃO (US-10): não espera saída, fica de pé
+    # recebendo requisições (ex.: servidor Ollama restrito por perfil) até
+    # ser explicitamente encerrado pelo `with`. Diferente de `rodar_container`,
+    # que é para jobs one-shot que rodam um comando e terminam sozinhos.
+
+    @contextmanager
+    def iniciar_servico_restrito(self, imagem, perfil, portas, volumes=None, comando=None):
+
+        container = None
+
+        try:
+            container = self.client.containers.run(
+                image=imagem,
+                command=comando,
+                detach=True,
+
+                nano_cpus=int(perfil.cpu * 1_000_000_000),
+
+                mem_limit=f"{perfil.memoria_mb}m",
+
+                memswap_limit=f"{perfil.memoria_mb * 2}m"
+                if perfil.permite_swap else f"{perfil.memoria_mb}m",
+
+                ports=portas,
+                volumes=volumes,
+            )
+
+            container.reload()
+
+            yield container
+
+        finally:
+            if container:
+                try:
+                    container.reload()
+
+                    if container.status == "running":
+                        container.stop()
+
+                    container.remove(force=True)
+
+                except Exception as e:
+                    logger.warning(f"Erro ao limpar container de serviço restrito: {e}")
+
+                logger.info("Container de serviço restrito finalizado")
+
+    def obter_porta_publicada(self, container, porta_interna="11434/tcp"):
+        container.reload()
+        portas = container.attrs["NetworkSettings"]["Ports"].get(porta_interna)
+        if not portas:
+            raise RuntimeError(
+                f"Porta {porta_interna} não foi publicada para o container {container.id[:12]}."
+            )
+        return portas[0]["HostPort"]
+
     # LÊ SE MORREU POR MEMÓRIA
-   
+
     def verificou_oom(self, container):
         container.reload()
         return container.attrs["State"].get("OOMKilled", False)
