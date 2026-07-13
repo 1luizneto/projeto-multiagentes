@@ -36,7 +36,14 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
             progress_data = executor.execute_all(benchmark, strategy=strategy)
             return Response(progress_data, status=status.HTTP_200_OK)
         except RuntimeError as e:
-            return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
+            message = str(e)
+            if "perfil de hardware" in message:
+                return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
+            if "Docker indisponível" in message:
+                return Response(
+                    {"error": message}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+            return Response({"error": message}, status=status.HTTP_409_CONFLICT)
         except Exception as e:
             return Response(
                 {"error": f"Falha na execução: {str(e)}"},
