@@ -329,3 +329,25 @@ class TestBenchmarkExecutorHardwareProfiles:
         executor = BenchmarkExecutor()
         with pytest.raises(RuntimeError, match="indisponível"):
             executor.execute_all(executor_setup)
+
+
+@pytest.mark.django_db
+class TestBenchmarkExecutorProgressWithProfiles:
+    def test_get_progress_reflects_matrix_with_profiles(self, two_profile_setup):
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        # two_profile_setup: 2 modelos * 2 perfis * 1 prompt * 1 execução = 4 células
+        assert two_profile_setup.executions.count() == 4
+
+        # Marca metade como concluída manualmente, simulando execução parcial
+        half = list(two_profile_setup.executions.all()[:2])
+        for execution in half:
+            execution.status = ExecutionStatus.COMPLETED
+            execution.save()
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["total_executions"] == 4
+        assert progress["completed"] == 2
+        assert progress["percentage"] == 50.0

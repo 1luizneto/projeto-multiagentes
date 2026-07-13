@@ -93,7 +93,7 @@ description: "Task list for US-10 — Iniciar Execução de Benchmark"
 
 ### Testes — US3
 
-- [ ] T021 [US3] Em `Backend/tests/benchmarks/test_executor.py`: `test_get_progress_reflects_matrix_with_profiles` — benchmark com 2 modelos, 2 perfis, 1 prompt, N=2 (total=8); processar metade das células manualmente (`Execution.objects.filter(...)[:4].update(status=COMPLETED)`); chamar `get_progress(benchmark)`; assertar `total_executions == 8`, `completed == 4`, `percentage == 50.0`
+- [X] T021 [US3] Em `Backend/tests/benchmarks/test_executor.py`: `test_get_progress_reflects_matrix_with_profiles` — benchmark com 2 modelos, 2 perfis, 1 prompt, N=2 (total=8); processar metade das células manualmente (`Execution.objects.filter(...)[:4].update(status=COMPLETED)`); chamar `get_progress(benchmark)`; assertar `total_executions == 8`, `completed == 4`, `percentage == 50.0`
 
 **Checkpoint**: Progresso reportado corretamente reflete a matriz com perfis, sem mudança de código de produção. Rodar `pytest tests/benchmarks/test_executor.py -v`.
 
