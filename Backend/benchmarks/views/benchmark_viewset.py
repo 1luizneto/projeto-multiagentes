@@ -39,7 +39,7 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
             message = str(e)
             if "perfil de hardware" in message:
                 return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
-            if "Docker indisponível" in message:
+            if "indisponível" in message:
                 return Response(
                     {"error": message}, status=status.HTTP_503_SERVICE_UNAVAILABLE
                 )

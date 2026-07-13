@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import pytest
 from django.test import override_settings
@@ -6,7 +7,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from benchmarks.models import GenerationParameters, SlmModel, ModelType
+from benchmarks.models import BenchmarkConfig, GenerationParameters, SlmModel, ModelType, TextPrompt
 from hardware_profiles.models import HardwareProfile
 
 
@@ -96,3 +97,45 @@ class TestBenchmarkHardwareProfiles:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "hardware_profiles" in response.data
+
+
+@pytest.mark.django_db
+class TestExecuteEndpointHardwareProfileErrors:
+    def test_execute_without_profile_returns_400(self, api_client, db):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Sem Perfil Via API", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:semperfil",
+            model_type=ModelType.TEXT, family="ollama", size="7B", is_downloaded=True,
+        )
+        benchmark.slm_models.add(model)
+        TextPrompt.objects.create(benchmark_config=benchmark, label="q1", text="oi")
+
+        url = reverse("benchmark-execute", kwargs={"pk": benchmark.id})
+        response = api_client.post(url, data={}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "perfil de hardware" in response.data["error"]
+
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execute_with_docker_unavailable_returns_503(
+        self, mock_docker_running, api_client, profile_setup
+    ):
+        mock_docker_running.return_value = False
+
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Docker Indisponível Via API",
+            number_of_executions=1,
+            generation_parameters=params,
+        )
+        benchmark.slm_models.add(profile_setup["model"])
+        benchmark.hardware_profiles.add(profile_setup["profiles"][0])
+        TextPrompt.objects.create(benchmark_config=benchmark, label="q1", text="oi")
+
+        url = reverse("benchmark-execute", kwargs={"pk": benchmark.id})
+        response = api_client.post(url, data={}, format="json")
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE

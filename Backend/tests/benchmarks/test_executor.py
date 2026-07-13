@@ -139,11 +139,193 @@ class TestBenchmarkExecutor:
     def test_cancel_benchmark(self, executor_setup):
         executor = BenchmarkExecutor()
         executor.prepare_executions(executor_setup)
-        
+
         # Act
         executor.cancel_benchmark(executor_setup)
-        
+
         # Assert
         executor_setup.refresh_from_db()
         assert executor_setup.status == BenchmarkStatus.CANCELLED
         assert all(e.status == ExecutionStatus.CANCELLED for e in executor_setup.executions.all())
+
+
+@pytest.fixture
+def two_profile_setup(db):
+    """2 Modelos, 2 Perfis de Hardware, 1 Prompt, N=1 (matriz 2x2x1x1 = 4 células)."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Multi Perfil Test", number_of_executions=1, generation_parameters=params
+    )
+    model_a = SlmModel.objects.create(
+        name="llama3", tag="latest", exact_version="sha256:aaa", model_type=ModelType.TEXT, family="ollama", size="7B"
+    )
+    model_b = SlmModel.objects.create(
+        name="phi3", tag="latest", exact_version="sha256:bbb", model_type=ModelType.TEXT, family="ollama", size="3B"
+    )
+    benchmark.slm_models.add(model_a, model_b)
+    profile_1 = HardwareProfile.objects.create(name="perfil-1", vcpus=2, ram_mb=2048)
+    profile_2 = HardwareProfile.objects.create(name="perfil-2", vcpus=4, ram_mb=4096)
+    benchmark.hardware_profiles.add(profile_1, profile_2)
+    TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q1", text="Olá mundo", expected_response="Olá"
+    )
+    return benchmark
+
+
+def _mock_container_cm(container_mock):
+    """Constrói um mock de context manager, como o retorno de iniciar_servico_restrito."""
+    cm = MagicMock()
+    cm.__enter__.return_value = container_mock
+    cm.__exit__.return_value = False
+    return cm
+
+
+@pytest.mark.django_db
+class TestBenchmarkExecutorHardwareProfiles:
+    def test_prepare_executions_creates_full_matrix_with_profiles(self, two_profile_setup):
+        executor = BenchmarkExecutor()
+
+        created_count = executor.prepare_executions(two_profile_setup)
+
+        # 2 modelos * 2 perfis * 1 prompt * 1 execução = 4
+        assert created_count == 4
+        assert two_profile_setup.executions.count() == 4
+        profile_ids_used = set(
+            two_profile_setup.executions.values_list("hardware_profile_id", flat=True)
+        )
+        assert profile_ids_used == set(
+            two_profile_setup.hardware_profiles.values_list("id", flat=True)
+        )
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execute_all_forces_sequential_when_profiles_present(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+
+        # strategy PARALLEL_4 é solicitada, mas deve ser ignorada por completo
+        progress = executor.execute_all(two_profile_setup, strategy="PARALLEL_4")
+
+        assert progress["percentage"] == 100.0
+        # Um container por perfil (2 perfis) — nunca simultâneos, pois
+        # `iniciar_servico_restrito` só é chamado de novo depois do `with`
+        # anterior já ter saído (mock context manager síncrono).
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_oom_failure_has_no_retry_and_restarts_container(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+        mock_executor_instance.verificou_oom.return_value = True
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Primeira chamada (célula 1) falha -> vira OOM; segunda (célula 2) sucede
+        mock_ollama_instance.generate_response.side_effect = [
+            Exception("conexão perdida - servidor morreu"),
+            {"response": "ok", "eval_count": 7},
+        ]
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        executions = list(executor_setup.executions.order_by("attempt_number"))
+        assert len(executions) == 2
+
+        failed = [e for e in executions if e.status == ExecutionStatus.FAILED]
+        completed = [e for e in executions if e.status == ExecutionStatus.COMPLETED]
+        assert len(failed) == 1
+        assert len(completed) == 1
+        assert "(OOM)" in failed[0].error
+
+        # Sem retry: só 1 chamada ao client para a célula que falhou + 1 para a que sucedeu
+        assert mock_ollama_instance.generate_response.call_count == 2
+        # Container reiniciado: iniciar_servico_restrito chamado 2 vezes
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_ollama_service_targets_profile_container_port(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "32768"
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 1
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        mock_ollama_class.assert_any_call(host="http://localhost:32768")
+
+    def test_execute_all_without_profile_raises_clear_error(self, db):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Sem Perfil", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:noprofile",
+            model_type=ModelType.TEXT, family="ollama", size="7B",
+        )
+        benchmark.slm_models.add(model)
+        TextPrompt.objects.create(
+            benchmark_config=benchmark, label="q1", text="oi"
+        )
+
+        executor = BenchmarkExecutor()
+        with pytest.raises(RuntimeError, match="perfil de hardware"):
+            executor.execute_all(benchmark)
+
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execute_all_with_docker_unavailable_raises_clear_error(
+        self, mock_docker_running, executor_setup
+    ):
+        mock_docker_running.return_value = False
+
+        executor = BenchmarkExecutor()
+        with pytest.raises(RuntimeError, match="indisponível"):
+            executor.execute_all(executor_setup)
