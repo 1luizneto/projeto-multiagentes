@@ -78,12 +78,16 @@ class TestBenchmarkExecutor:
     @patch("benchmarks.services.ollama_service.Client")
     def test_multimodal_soft_skip_for_text_model(self, mock_client_class, executor_setup):
         # Adicionar um prompt multimodal pulável a um modelo estritamente textual
+        tiny_png_base64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
+            "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        )
         MultimodalPrompt.objects.create(
             benchmark_config=executor_setup,
             label="img1",
             text="Analise",
-            image_base64="fake",
-            image_size=4,
+            image_base64=tiny_png_base64,
+            image_size=len(tiny_png_base64),
             can_be_skipped=True
         )
 
@@ -301,6 +305,41 @@ class TestBenchmarkExecutorHardwareProfiles:
         executor.execute_all(executor_setup)
 
         mock_ollama_class.assert_any_call(host="http://localhost:32768")
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_results_persist_after_container_teardown(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        cm = _mock_container_cm(container_1)
+        mock_executor_instance.iniciar_servico_restrito.return_value = cm
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "resposta final", "eval_count": 9
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        # O container "saiu" do context manager (teardown ocorreu)
+        cm.__exit__.assert_called()
+
+        # Os resultados continuam íntegros consultando direto do banco
+        persisted = list(Execution.objects.filter(benchmark=executor_setup))
+        assert len(persisted) == 2
+        for execution in persisted:
+            assert execution.status == ExecutionStatus.COMPLETED
+            assert execution.generated_response == "resposta final"
+            assert execution.generated_tokens == 9
+            assert execution.hardware_profile is not None
 
     def test_execute_all_without_profile_raises_clear_error(self, db):
         params = GenerationParameters.objects.create(temperature=0.5)

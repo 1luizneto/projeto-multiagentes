@@ -107,12 +107,12 @@ description: "Task list for US-10 — Iniciar Execução de Benchmark"
 
 ### Implementação — US4
 
-- [ ] T022 [US4] Em `Backend/benchmarks/serializers/execution_serializer.py`: adicionar `hardware_profile_name = serializers.CharField(source="hardware_profile.name", read_only=True, default=None)` (mesmo padrão de `model_name`/`prompt_label`); adicionar `"hardware_profile"` (já existe como campo de model, só precisa entrar em `Meta.fields`) e `"hardware_profile_name"` em `Meta.fields`
+- [X] T022 [US4] Em `Backend/benchmarks/serializers/execution_serializer.py`: adicionar `hardware_profile_name = serializers.CharField(source="hardware_profile.name", read_only=True, default=None)` (mesmo padrão de `model_name`/`prompt_label`); adicionar `"hardware_profile"` (já existe como campo de model, só precisa entrar em `Meta.fields`) e `"hardware_profile_name"` em `Meta.fields`
 
 ### Testes — US4
 
-- [ ] T023 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py` (ou arquivo equivalente já existente): `test_execution_serializer_includes_hardware_profile` — serializar uma `Execution` com `hardware_profile` preenchido, assertar que `hardware_profile` (id) e `hardware_profile_name` aparecem na saída
-- [ ] T024 [P] [US4] Em `Backend/tests/benchmarks/test_executor.py`: `test_results_persist_after_container_teardown` — executar um benchmark completo (mocks), garantir que `iniciar_servico_restrito` foi encerrado (context manager saiu) para todos os perfis, então consultar `Execution.objects.filter(benchmark=benchmark)` diretamente do banco e assertar que todos os campos (`generated_response`, `response_time`, `hardware_profile`, etc.) continuam íntegros
+- [X] T023 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py` (ou arquivo equivalente já existente): `test_execution_serializer_includes_hardware_profile` — serializar uma `Execution` com `hardware_profile` preenchido, assertar que `hardware_profile` (id) e `hardware_profile_name` aparecem na saída
+- [X] T024 [P] [US4] Em `Backend/tests/benchmarks/test_executor.py`: `test_results_persist_after_container_teardown` — executar um benchmark completo (mocks), garantir que `iniciar_servico_restrito` foi encerrado (context manager saiu) para todos os perfis, então consultar `Execution.objects.filter(benchmark=benchmark)` diretamente do banco e assertar que todos os campos (`generated_response`, `response_time`, `hardware_profile`, etc.) continuam íntegros
 
 **Checkpoint**: Resultados individuais rastreáveis por perfil via API, persistência sobrevive ao ciclo de vida dos containers. Rodar `pytest tests/benchmarks/ -v`.
 
@@ -120,9 +120,9 @@ description: "Task list for US-10 — Iniciar Execução de Benchmark"
 
 ## Phase Final: Polish & Cross-Cutting Concerns
 
-- [ ] T025 [P] Validar logging estruturado (Princípio III da constituição): em `benchmark_executor.py` e `execucao_benchmark/services.py`, confirmar que início/fim de processamento de cada perfil, cada célula, e cada evento de OOM são logados via `logger.info`/`logger.warning` com contexto (`benchmark_id`, `hardware_profile_id`, `execution_id`) — usando os loggers `"benchmarks"`/`"execucao_benchmark"` configurados em T001
-- [ ] T026 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py -v` — todos os testes (existentes + novos desta US) devem passar sem regressões
-- [ ] T027 Validar os 8 cenários de `specs/010-iniciar-execucao-benchmark/quickstart.md` manualmente, com Docker e Ollama rodando no host
+- [X] T025 [P] Validar logging estruturado (Princípio III da constituição): em `benchmark_executor.py` e `execucao_benchmark/services.py`, confirmar que início/fim de processamento de cada perfil, cada célula, e cada evento de OOM são logados via `logger.info`/`logger.warning` com contexto (`benchmark_id`, `hardware_profile_id`, `execution_id`) — usando os loggers `"benchmarks"`/`"execucao_benchmark"` configurados em T001
+- [X] T026 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py -v` — todos os testes (existentes + novos desta US) devem passar sem regressões
+- [X] T027 Validar os 8 cenários de `specs/010-iniciar-execucao-benchmark/quickstart.md` manualmente, com Docker e Ollama rodando no host
 
 ---
 

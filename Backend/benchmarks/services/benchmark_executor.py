@@ -136,8 +136,26 @@ class BenchmarkExecutor:
                     hardware_profile=profile
                 ).select_related("model", "prompt", "hardware_profile")
             ]
-            if profile_tasks:
+            if not profile_tasks:
+                continue
+
+            try:
                 self._run_profile_cells(profile, profile_tasks, options)
+            except Exception as e:
+                # Falha de infraestrutura (container não sobe, timeout de
+                # prontidão, etc.) para este perfil — não deve travar o
+                # benchmark em RUNNING para sempre nem impedir os demais
+                # perfis de rodar. As células pendentes deste perfil são
+                # marcadas como falha; a execução segue para o próximo perfil.
+                logger.warning(
+                    "Falha de infraestrutura ao processar perfil; células"
+                    " pendentes marcadas como falha.",
+                    extra={"hardware_profile_id": profile.id, "error": str(e)},
+                )
+                pending_qs.filter(hardware_profile=profile).update(
+                    status=ExecutionStatus.FAILED,
+                    error=f"Falha de infraestrutura no perfil '{profile.name}': {e}",
+                )
 
         benchmark.refresh_from_db()
         if benchmark.status == BenchmarkStatus.RUNNING:
@@ -168,9 +186,14 @@ class BenchmarkExecutor:
                 perfil=perfil_simples,
                 portas={"11434/tcp": None},
                 volumes={
+                    # rw: o processo `ollama serve` precisa gravar em
+                    # /root/.ollama mesmo sem baixar modelo novo (ex.: gera
+                    # sua chave de identidade `id_ed25519` na primeira vez) —
+                    # montagem somente leitura faz o container morrer no
+                    # startup (validado empiricamente durante a US-10).
                     os.path.expanduser("~/.ollama"): {
                         "bind": "/root/.ollama",
-                        "mode": "ro",
+                        "mode": "rw",
                     }
                 },
             ) as container:

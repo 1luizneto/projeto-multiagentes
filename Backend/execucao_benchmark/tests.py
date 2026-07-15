@@ -125,7 +125,8 @@ def test_obter_porta_publicada_sem_porta_levanta_erro():
     mock_container.attrs = {"NetworkSettings": {"Ports": {}}}
 
     with patch('execucao_benchmark.services.docker_esta_rodando') as mock_docker_check, \
-         patch('execucao_benchmark.services.docker.from_env') as mock_from_env:
+         patch('execucao_benchmark.services.docker.from_env') as mock_from_env, \
+         patch('execucao_benchmark.services.time.sleep') as mock_sleep:
         mock_docker_check.return_value = True
         mock_from_env.return_value = Mock()
 
@@ -133,6 +134,40 @@ def test_obter_porta_publicada_sem_porta_levanta_erro():
 
         with pytest.raises(RuntimeError):
             executor.obter_porta_publicada(mock_container)
+
+        # Retentativas ocorreram (4 sleeps entre as 5 tentativas), sem
+        # esperar o tempo real (time.sleep mockado)
+        assert mock_sleep.call_count == 4
+
+
+def test_obter_porta_publicada_retenta_ate_porta_aparecer():
+    """Simula a condição de corrida real (Docker Desktop ainda subindo a
+    stack de rede): porta ausente nas 2 primeiras tentativas, presente na 3ª."""
+    mock_container = Mock()
+    mock_container.id = "corrida123"
+    attrs_sem_porta = {"NetworkSettings": {"Ports": {}}}
+    attrs_com_porta = {
+        "NetworkSettings": {"Ports": {"11434/tcp": [{"HostPort": "9999"}]}}
+    }
+
+    attrs_sequence = [attrs_sem_porta, attrs_sem_porta, attrs_com_porta]
+
+    def reload_side_effect():
+        mock_container.attrs = attrs_sequence.pop(0)
+
+    mock_container.reload.side_effect = reload_side_effect
+    mock_container.attrs = attrs_sem_porta
+
+    with patch('execucao_benchmark.services.docker_esta_rodando') as mock_docker_check, \
+         patch('execucao_benchmark.services.docker.from_env') as mock_from_env, \
+         patch('execucao_benchmark.services.time.sleep'):
+        mock_docker_check.return_value = True
+        mock_from_env.return_value = Mock()
+
+        executor = ExecutorDeContainer()
+        porta = executor.obter_porta_publicada(mock_container)
+
+        assert porta == "9999"
 
 
 def test_executar_container_e_coletar_resultado_com_sucesso():

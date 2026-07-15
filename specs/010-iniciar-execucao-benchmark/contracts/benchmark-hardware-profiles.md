@@ -6,7 +6,7 @@ Esta US estende endpoints já existentes (`BenchmarkViewSet`, `benchmarks/urls.p
 
 ---
 
-## POST /api/v1/benchmarks/benchmark/ (estendido)
+## POST /api/v1/benchmarks/benchmarks/ (estendido)
 
 Cria uma configuração de benchmark. Passa a aceitar `hardware_profiles`, seguindo o mesmo padrão já usado por `slm_models`.
 
@@ -44,13 +44,13 @@ Cria uma configuração de benchmark. Passa a aceitar `hardware_profiles`, segui
 
 ---
 
-## PATCH /api/v1/benchmarks/benchmark/{id}/ (estendido)
+## PATCH /api/v1/benchmarks/benchmarks/{id}/ (estendido)
 
 Mesmas regras de validação de `hardware_profiles` aplicadas na atualização.
 
 ---
 
-## POST /api/v1/benchmarks/benchmark/{id}/executar/ (comportamento estendido)
+## POST /api/v1/benchmarks/benchmarks/{id}/executar/ (comportamento estendido)
 
 Inicia a execução. Assinatura da requisição não muda (`{"strategy": "SEQUENTIAL" | "PARALLEL_2" | ...}`, opcional), mas o comportamento muda quando há perfis associados:
 
@@ -69,7 +69,7 @@ Inicia a execução. Assinatura da requisição não muda (`{"strategy": "SEQUEN
 
 ---
 
-## GET /api/v1/benchmarks/benchmark/{id}/resultados/ (sem mudança de payload)
+## GET /api/v1/benchmarks/benchmarks/{id}/resultados/ (sem mudança de payload)
 
 Continua retornando apenas estatísticas agregadas (`analytics`: latência, throughput, taxa de sucesso) — não muda nesta US. Não é onde FR-007 é satisfeito.
 

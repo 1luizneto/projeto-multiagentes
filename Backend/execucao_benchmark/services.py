@@ -131,14 +131,23 @@ class ExecutorDeContainer:
 
                 logger.info("Container de serviço restrito finalizado")
 
-    def obter_porta_publicada(self, container, porta_interna="11434/tcp"):
-        container.reload()
-        portas = container.attrs["NetworkSettings"]["Ports"].get(porta_interna)
-        if not portas:
-            raise RuntimeError(
-                f"Porta {porta_interna} não foi publicada para o container {container.id[:12]}."
-            )
-        return portas[0]["HostPort"]
+    def obter_porta_publicada(self, container, porta_interna="11434/tcp", tentativas=5, intervalo_segundos=0.5):
+        # Pequena retentativa: logo após o container subir, a stack de rede
+        # do Docker (especialmente no Docker Desktop recém-iniciado) pode
+        # levar um instante pra atribuir a porta publicada — validado
+        # empiricamente durante a US-10 (condição de corrida real, não
+        # hipotética).
+        for tentativa in range(tentativas):
+            container.reload()
+            portas = container.attrs["NetworkSettings"]["Ports"].get(porta_interna)
+            if portas:
+                return portas[0]["HostPort"]
+            if tentativa < tentativas - 1:
+                time.sleep(intervalo_segundos)
+
+        raise RuntimeError(
+            f"Porta {porta_interna} não foi publicada para o container {container.id[:12]}."
+        )
 
     # LÊ SE MORREU POR MEMÓRIA
 

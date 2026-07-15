@@ -18,8 +18,9 @@ As ambiguidades de produto (escopo, execução sequencial, limite de perfis, ret
 
 ## Decisão 3: Modelos dentro do container (montagem vs. novo download)
 
-- **Decision**: Montar o diretório de modelos do host (`~/.ollama`, mesmo local usado pelo Ollama nativo/US-05) como volume somente leitura dentro do container Ollama restrito, para que os modelos já baixados fiquem disponíveis sem novo `ollama pull`.
+- **Decision**: Montar o diretório de modelos do host (`~/.ollama`, mesmo local usado pelo Ollama nativo/US-05) como volume **read-write** dentro do container Ollama restrito, para que os modelos já baixados fiquem disponíveis sem novo `ollama pull`.
 - **Rationale**: Evita dependência de rede durante a execução do benchmark (alinhado ao Princípio I, Localidade Total dos Dados) e evita o custo de re-baixar modelos potencialmente grandes (GBs) toda vez que um container de perfil é criado.
+- **Correção pós-validação end-to-end (2026-07-13)**: a decisão original especificava montagem **somente leitura** (`ro`), partindo da premissa de que o container só precisaria *ler* modelos já baixados. Validação manual real (subindo o container `ollama/ollama` de fato) mostrou que isso está errado: `ollama serve` precisa **escrever** em `/root/.ollama` mesmo sem baixar nenhum modelo novo — na primeira execução ele gera ali sua chave de identidade (`id_ed25519`). Com `ro`, o container morre imediatamente no startup (`Error: open /root/.ollama/id_ed25519: read-only file system`), e a inferência nunca chega a rodar. A montagem foi corrigida para `rw`. Isso não reabre a preocupação de rede (Princípio I) — o container continua sem acesso à internet; só passou a poder escrever no mesmo diretório local que já monta.
 - **Alternatives considered**: Fazer `ollama pull` de dentro do container a cada execução — rejeitado por dependência de rede evitável e tempo de execução inflado sem necessidade, já que o modelo já foi baixado e validado na US-05.
 
 ## Decisão 4: Falha do processo Ollama por OOM em uma célula específica

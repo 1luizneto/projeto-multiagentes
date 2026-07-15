@@ -14,6 +14,7 @@ from benchmarks.models import (
     SlmModel,
     TextPrompt,
 )
+from hardware_profiles.models import HardwareProfile
 
 
 @pytest.fixture
@@ -28,15 +29,19 @@ def base_setup(db):
         name="API Bench", number_of_executions=2, generation_parameters=params
     )
     model = SlmModel.objects.create(
-        name="llama3", tag="latest", exact_version="sha256:api123", model_type=ModelType.TEXT, family = "ollama", size = "7B"
+        name="llama3", tag="latest", exact_version="sha256:api123", model_type=ModelType.TEXT, family = "ollama", size = "7B",
+        is_downloaded=True,
     )
     benchmark.slm_models.add(model)
+    profile = HardwareProfile.objects.create(name="api-bench-profile", vcpus=2, ram_mb=2048)
+    benchmark.hardware_profiles.add(profile)
     prompt = TextPrompt.objects.create(
         benchmark_config=benchmark, label="q1", text="Teste API", expected_response="OK"
     )
     execution = Execution.objects.create(
         benchmark=benchmark,
         model=model,
+        hardware_profile=profile,
         prompt=prompt,
         attempt_number=1,
         status=ExecutionStatus.PENDING,
@@ -44,6 +49,7 @@ def base_setup(db):
     return {
         "benchmark": benchmark,
         "model": model,
+        "profile": profile,
         "prompt": prompt,
         "execution": execution,
     }
@@ -56,17 +62,22 @@ class TestBenchmarkAPI:
         mock_list_models.return_value = []
         
         url = reverse("benchmark-list")
-        payload = { 
+        tiny_png_base64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
+            "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        )
+        payload = {
             "name": "Novo Benchmark API",
             "description": "Teste de criação via DRF",
             "number_of_executions": 5,
             "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
             "generation_parameters": {
                 "temperature": 0.3,
                 "num_ctx": 1024
             },
             "prompts": [
-                {"label": "img1", "text": "Descreva", "type": "MULTIMODAL", "image_base64": "fake", "can_be_skipped": True},
+                {"label": "img1", "text": "Descreva", "type": "MULTIMODAL", "image_base64": tiny_png_base64, "can_be_skipped": True},
                 {"label": "txt1", "text": "Responda", "type": "TEXT"}
             ]
         }
