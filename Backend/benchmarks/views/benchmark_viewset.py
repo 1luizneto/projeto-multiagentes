@@ -1,3 +1,9 @@
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiResponse,
+    extend_schema,
+)
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -6,11 +12,83 @@ from benchmarks.models import BenchmarkConfig
 from benchmarks.serializers import BenchmarkSerializer
 from benchmarks.services import BenchmarkExecutor, ConfigurationValidator
 
+CREATE_VALIDATION_ERROR_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description=(
+        "Dados inválidos: modelos/perfis fora dos limites permitidos, prompts ausentes, "
+        "ou parâmetros de geração inválidos."
+    ),
+    examples=[
+        OpenApiExample(
+            "Nenhum perfil de hardware associado (US-10)",
+            value={"hardware_profiles": ["O benchmark deve possuir entre 1 e 5 perfis de hardware associados."]},
+        ),
+        OpenApiExample(
+            "Mais perfis do que o limite configurado (US-10)",
+            value={"hardware_profiles": ["O benchmark deve possuir entre 1 e 5 perfis de hardware associados."]},
+        ),
+        OpenApiExample(
+            "Fora do limite de modelos (US-05)",
+            value={"slm_models": ["O benchmark deve possuir entre 1 e 3 modelos alocados."]},
+        ),
+    ],
+)
+
+MISSING_PROFILE_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Nenhum perfil de hardware associado ao benchmark — a execução não é iniciada.",
+    examples=[
+        OpenApiExample(
+            "Perfil obrigatório",
+            value={"error": "É necessário associar ao menos um perfil de hardware antes de iniciar a execução."},
+        )
+    ],
+)
+
+DOCKER_UNAVAILABLE_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description=(
+        "O Docker não está disponível no host no momento da execução — necessário para restringir "
+        "CPU/RAM por perfil (US-10/US-11). Nenhuma célula chega a ser criada/disparada."
+    ),
+    examples=[
+        OpenApiExample(
+            "Docker indisponível",
+            value={"error": "Ambiente de restrição de hardware (Docker) indisponível — não é possível iniciar a execução."},
+        )
+    ],
+)
+
+ALREADY_RUNNING_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="O benchmark já está em execução.",
+    examples=[
+        OpenApiExample("Já em execução", value={"error": "Este benchmark já se encontra em execução."})
+    ],
+)
+
+EXECUTION_FAILURE_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Falha inesperada durante a execução (ex.: erro não tratado no orquestrador).",
+    examples=[OpenApiExample("Falha inesperada", value={"error": "Falha na execução: <detalhe>"})],
+)
+
 
 class BenchmarkViewSet(viewsets.ModelViewSet):
     queryset = BenchmarkConfig.objects.all()
     serializer_class = BenchmarkSerializer
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Criar configuração de benchmark",
+        description=(
+            "Cria uma configuração de benchmark: modelos SLM (1-3, US-05), perfis de hardware "
+            "(1-5, configurável via `MAX_HARDWARE_PROFILES_PER_BENCHMARK`, US-10), prompts, "
+            "parâmetros de geração e número de execuções (N). Os perfis de hardware são "
+            "obrigatórios — sem eles a execução (`/executar/`) não pode ser iniciada."
+        ),
+        responses={201: BenchmarkSerializer, 400: CREATE_VALIDATION_ERROR_RESPONSE},
+    )
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -26,6 +104,41 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
             response_data, status=status.HTTP_201_CREATED, headers=headers
         )
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Iniciar execução do benchmark (US-10)",
+        description=(
+            "Monta a matriz modelo × perfil de hardware × prompt × N e dispara cada inferência via "
+            "API Ollama dentro de um container restrito ao perfil da célula (CPU/RAM aplicados via "
+            "Docker, US-11). Quando há perfil(is) de hardware associado(s) — sempre, já que é "
+            "obrigatório — a execução roda **estritamente sequencial**: o parâmetro `strategy` é "
+            "aceito por compatibilidade mas é ignorado, nunca dois containers restritos rodam ao "
+            "mesmo tempo no host. Falha por limite de memória (OOM) não é retentada — a célula é "
+            "marcada como falha e a execução segue para as demais."
+        ),
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "strategy": {
+                        "type": "string",
+                        "enum": ["SEQUENTIAL", "PARALLEL_2", "PARALLEL_4", "PARALLEL_MAX"],
+                        "description": "Aceito por compatibilidade, mas ignorado — a execução com perfis de hardware é sempre sequencial.",
+                    }
+                },
+            }
+        },
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Execução concluída (ou interrompida) — mesmo formato do endpoint `/progresso/`.",
+            ),
+            400: MISSING_PROFILE_RESPONSE,
+            409: ALREADY_RUNNING_RESPONSE,
+            500: EXECUTION_FAILURE_RESPONSE,
+            503: DOCKER_UNAVAILABLE_RESPONSE,
+        },
+    )
     @action(detail=True, methods=["post"], url_path="executar")
     def execute(self, request, pk=None):
         benchmark = self.get_object()
@@ -50,12 +163,31 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Consultar progresso da execução (US-10)",
+        description=(
+            "Retorna células concluídas/total, refletindo a matriz completa modelo × perfil × "
+            "prompt × N (o total real inclui a dimensão de perfis de hardware)."
+        ),
+        responses={200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Progresso atual do benchmark.")},
+    )
     @action(detail=True, methods=["get"], url_path="progresso")
     def progress(self, request, pk=None):
         benchmark = self.get_object()
         data = BenchmarkExecutor().get_progress(benchmark)
         return Response(data)
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Consultar resultados agregados do benchmark",
+        description=(
+            "Retorna estatísticas agregadas (latência, throughput, taxa de sucesso) — não inclui "
+            "os resultados individuais por célula/perfil; use `GET /execucoes/?benchmark=<id>` "
+            "para isso (US-10, FR-007)."
+        ),
+        responses={200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Estatísticas agregadas do benchmark.")},
+    )
     @action(detail=True, methods=["get"], url_path="resultados")
     def results(self, request, pk=None):
         benchmark = self.get_object()
