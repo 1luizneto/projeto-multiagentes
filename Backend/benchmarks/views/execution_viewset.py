@@ -10,6 +10,13 @@ class ExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Execution.objects.all()
     serializer_class = ExecutionSerializer
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        benchmark_id = self.request.query_params.get("benchmark")
+        if benchmark_id:
+            queryset = queryset.filter(benchmark_id=benchmark_id)
+        return queryset
+
     @action(detail=True, methods=["post"], url_path="cancelar")
     def cancel(self, request, pk=None):
         execution = self.get_object()

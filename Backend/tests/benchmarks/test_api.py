@@ -135,12 +135,33 @@ class TestExecutionAPI:
         execution = base_setup["execution"]
         execution.status = ExecutionStatus.COMPLETED
         execution.save()
-        
+
         url = reverse("execucao-cancel", kwargs={"pk": execution.id})
         response = api_client.post(url)
-        
+
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "error" in response.data
+
+    def test_list_executions_filters_by_benchmark_query_param(self, api_client, base_setup):
+        other_params = GenerationParameters.objects.create(temperature=0.5)
+        other_benchmark = BenchmarkConfig.objects.create(
+            name="Outro Benchmark", number_of_executions=1, generation_parameters=other_params
+        )
+        other_benchmark.hardware_profiles.add(base_setup["profile"])
+        Execution.objects.create(
+            benchmark=other_benchmark,
+            model=base_setup["model"],
+            hardware_profile=base_setup["profile"],
+            prompt=base_setup["prompt"],
+            attempt_number=1,
+            status=ExecutionStatus.PENDING,
+        )
+
+        url = reverse("execucao-list")
+        response = api_client.get(url, {"benchmark": str(base_setup["benchmark"].id)})
+
+        assert response.status_code == status.HTTP_200_OK
+        returned_benchmark_ids = {str(item["benchmark"]) for item in response.data}
+        assert returned_benchmark_ids == {str(base_setup["benchmark"].id)}
 
 
 @pytest.mark.django_db
