@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Lista de Prompts</title>
+</head>
+<body>
+    <h1>Lista de Text Prompts</h1>
+    <a href="{% url 'textprompt_create' %}">➕ Cadastrar Novo Prompt</a>
+    <br><br>
+
+    <table border="1" cellpadding="10" cellspacing="0">
+        <thead>
+            <tr>
+                <th>Rótulo</th>
+                <th>Configuração</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for prompt in prompts %}
+            <tr>
+                <td>{{ prompt.rotulo }}</td>
+                <td>{{ prompt.configuracao }}</td>
+                <td>
+                    <a href="{% url 'textprompt_detail' prompt.pk %}">👁️ Ver</a> | 
+                    <a href="{% url 'textprompt_update' prompt.pk %}">✏️ Editar</a> | 
+                    <a href="{% url 'textprompt_delete' prompt.pk %}">❌ Deletar</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3">Nenhum prompt cadastrado ainda.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

@@ -1,0 +1,453 @@
+import logging
+import os
+import time
+from typing import Any
+from django.db import transaction
+from execucao_benchmark.services import (
+    ExecutorDeContainer,
+    HardwareSimples,
+    docker_esta_rodando,
+)
+from ollama_metrics.services import medir_recursos_durante, registrar_amostragem_recursos
+from benchmarks.models import (
+    BenchmarkConfig,
+    BenchmarkStatus,
+    Execution,
+    ExecutionStatus,
+    ModelType,
+)
+from benchmarks.services.analytics_service import AnalyticsService
+from benchmarks.services.ollama_service import OllamaService
+from ollama_metrics.services import registrar_repeticao
+logger = logging.getLogger(__name__)
+
+
+class ExecutionStrategy:
+    SEQUENTIAL = "SEQUENTIAL"
+    PARALLEL_2 = "PARALLEL_2"
+    PARALLEL_4 = "PARALLEL_4"
+    PARALLEL_MAX = "PARALLEL_MAX"
+
+
+class BenchmarkExecutor:
+    def __init__(
+        self,
+        ollama_service: OllamaService | None = None,
+        analytics_service: AnalyticsService | None = None,
+    ):
+        self.ollama = ollama_service or OllamaService()
+        self.analytics = analytics_service or AnalyticsService()
+
+    @transaction.atomic
+    def prepare_executions(self, benchmark: BenchmarkConfig) -> int:
+        benchmark.executions.filter(status=ExecutionStatus.PENDING).delete()
+
+        executions_to_create = []
+        models = list(benchmark.slm_models.all())
+        profiles = list(benchmark.hardware_profiles.all())
+        prompts = list(benchmark.prompts.all())
+        total_attempts = benchmark.number_of_executions
+
+        for profile in profiles:
+            for model in models:
+                for prompt in prompts:
+                    for attempt in range(1, total_attempts + 1):
+                        executions_to_create.append(
+                            Execution(
+                                benchmark=benchmark,
+                                model=model,
+                                hardware_profile=profile,
+                                prompt=prompt,
+                                attempt_number=attempt,
+                                status=ExecutionStatus.PENDING,
+                            )
+                        )
+
+        Execution.objects.bulk_create(executions_to_create)
+        benchmark.status = BenchmarkStatus.READY
+        benchmark.save()
+        return len(executions_to_create)
+
+    def execute_next(self, benchmark: BenchmarkConfig) -> Execution | None:
+        next_exec = (
+            benchmark.executions.filter(status=ExecutionStatus.PENDING)
+            .select_related("model", "prompt")
+            .first()
+        )
+        if not next_exec:
+            return None
+
+        task = self._build_task_payload(next_exec)
+        options = benchmark.generation_parameters.get_ollama_payload()
+
+        exec_id, result_data = self._process_task(task, options)
+        Execution.objects.filter(pk=exec_id).update(**result_data)
+
+        next_exec.refresh_from_db()
+        return next_exec
+
+    def execute_all(
+        self,
+        benchmark: BenchmarkConfig,
+        strategy: str = ExecutionStrategy.SEQUENTIAL,
+    ) -> dict[str, Any]:
+        # `strategy` é aceito por compatibilidade com o contrato da API, mas é
+        # ignorado a partir da US-10: com perfil de hardware associado (agora
+        # obrigatório, FR-002), a execução é sempre estritamente sequencial —
+        # nunca dois containers restritos rodando ao mesmo tempo no host
+        # (ver research.md, Decisões 1 e 7).
+        if benchmark.status == BenchmarkStatus.RUNNING:
+            raise RuntimeError("Este benchmark já se encontra em execução.")
+
+        profiles = list(benchmark.hardware_profiles.all())
+        if not profiles:
+            raise RuntimeError(
+                "É necessário associar ao menos um perfil de hardware antes de"
+                " iniciar a execução."
+            )
+        if not docker_esta_rodando():
+            raise RuntimeError(
+                "Ambiente de restrição de hardware (Docker) indisponível —"
+                " não é possível iniciar a execução."
+            )
+
+        pending_qs = benchmark.executions.filter(status=ExecutionStatus.PENDING)
+        if not pending_qs.exists():
+            self.prepare_executions(benchmark)
+            pending_qs = benchmark.executions.filter(status=ExecutionStatus.PENDING)
+
+        benchmark.status = BenchmarkStatus.RUNNING
+        benchmark.save()
+        logger.info(
+            "Iniciando execução do benchmark",
+            extra={"benchmark_id": str(benchmark.id), "profiles": len(profiles)},
+        )
+
+        options = benchmark.generation_parameters.get_ollama_payload()
+
+        for profile in profiles:
+            benchmark.refresh_from_db()
+            if benchmark.status != BenchmarkStatus.RUNNING:
+                break
+
+            profile_tasks = [
+                self._build_task_payload(exec_obj)
+                for exec_obj in pending_qs.filter(
+                    hardware_profile=profile
+                ).select_related("model", "prompt", "hardware_profile")
+            ]
+            if not profile_tasks:
+                continue
+
+            try:
+                self._run_profile_cells(profile, profile_tasks, options)
+            except Exception as e:
+                # Falha de infraestrutura (container não sobe, timeout de
+                # prontidão, etc.) para este perfil — não deve travar o
+                # benchmark em RUNNING para sempre nem impedir os demais
+                # perfis de rodar. As células pendentes deste perfil são
+                # marcadas como falha; a execução segue para o próximo perfil.
+                logger.warning(
+                    "Falha de infraestrutura ao processar perfil; células"
+                    " pendentes marcadas como falha.",
+                    extra={"hardware_profile_id": profile.id, "error": str(e)},
+                )
+                pending_qs.filter(hardware_profile=profile).update(
+                    status=ExecutionStatus.FAILED,
+                    error=f"Falha de infraestrutura no perfil '{profile.name}': {e}",
+                )
+
+        benchmark.refresh_from_db()
+        if benchmark.status == BenchmarkStatus.RUNNING:
+            benchmark.status = BenchmarkStatus.COMPLETED
+            benchmark.save()
+
+        logger.info(
+            "Execução do benchmark finalizada",
+            extra={"benchmark_id": str(benchmark.id), "status": benchmark.status},
+        )
+        return self.get_progress(benchmark)
+
+    def _run_profile_cells(
+        self, profile, tasks: list[dict[str, Any]], options: dict[str, Any]
+    ) -> None:
+        perfil_simples = HardwareSimples(cpu=profile.vcpus, memoria_mb=profile.ram_mb)
+        executor_container = ExecutorDeContainer()
+        remaining = list(tasks)
+
+        logger.info(
+            "Iniciando processamento das células do perfil",
+            extra={"hardware_profile_id": profile.id, "hardware_profile": profile.name},
+        )
+
+        while remaining:
+            with executor_container.iniciar_servico_restrito(
+                imagem="ollama/ollama",
+                perfil=perfil_simples,
+                portas={"11434/tcp": None},
+                volumes={
+                    # rw: o processo `ollama serve` precisa gravar em
+                    # /root/.ollama mesmo sem baixar modelo novo (ex.: gera
+                    # sua chave de identidade `id_ed25519` na primeira vez) —
+                    # montagem somente leitura faz o container morrer no
+                    # startup (validado empiricamente durante a US-10).
+                    os.path.expanduser("~/.ollama"): {
+                        "bind": "/root/.ollama",
+                        "mode": "rw",
+                    }
+                },
+            ) as container:
+                porta = executor_container.obter_porta_publicada(container)
+                svc = OllamaService(host=f"http://localhost:{porta}")
+                self._wait_for_service_ready(svc)
+
+                processed = []
+                for task in remaining:
+                    exec_id, result_data = self._process_task(
+                        task,
+                        options,
+                        ollama_service=svc,
+                        oom_check=lambda c=container: executor_container.verificou_oom(c),
+                    )
+                    Execution.objects.filter(pk=exec_id).update(**result_data)
+                    processed.append(task)
+                    logger.info(
+                        "Célula processada",
+                        extra={
+                            "hardware_profile_id": profile.id,
+                            "execution_id": exec_id,
+                            "status": result_data.get("status"),
+                        },
+                    )
+
+                    if result_data.get("status") == ExecutionStatus.FAILED and (
+                        "(OOM)" in (result_data.get("error") or "")
+                    ):
+                        logger.warning(
+                            "Container do perfil morreu por OOM; reiniciando"
+                            " para as células restantes.",
+                            extra={
+                                "hardware_profile_id": profile.id,
+                                "execution_id": exec_id,
+                            },
+                        )
+                        break
+
+                remaining = [t for t in remaining if t not in processed]
+
+    @staticmethod
+    def _wait_for_service_ready(
+        ollama_service: OllamaService,
+        timeout_seconds: int = 30,
+        interval_seconds: int = 1,
+    ) -> None:
+        deadline = time.time() + timeout_seconds
+        while time.time() < deadline:
+            if ollama_service.test_connection():
+                return
+            time.sleep(interval_seconds)
+        raise RuntimeError(
+            "Container Ollama restrito não ficou pronto a tempo (timeout de"
+            f" {timeout_seconds}s)."
+        )
+
+    def cancel_benchmark(self, benchmark: BenchmarkConfig) -> None:
+        benchmark.status = BenchmarkStatus.CANCELLED
+        benchmark.save()
+        benchmark.executions.filter(
+            status__in=[ExecutionStatus.PENDING, ExecutionStatus.RUNNING]
+        ).update(status=ExecutionStatus.CANCELLED)
+
+    def pause_benchmark(self, benchmark: BenchmarkConfig) -> None:
+        if benchmark.status == BenchmarkStatus.RUNNING:
+            benchmark.status = BenchmarkStatus.READY
+            benchmark.save()
+
+    def resume_benchmark(
+        self,
+        benchmark: BenchmarkConfig,
+        strategy: str = ExecutionStrategy.SEQUENTIAL,
+    ) -> dict[str, Any]:
+        return self.execute_all(benchmark, strategy)
+
+    def get_progress(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
+        total = benchmark.executions.count()
+        if total == 0:
+            return {
+                "benchmark_id": str(benchmark.id),
+                "status": benchmark.status,
+                "percentage": 0.0,
+                "total": 0,
+            }
+
+        completed = benchmark.executions.filter(
+            status=ExecutionStatus.COMPLETED
+        ).count()
+        failed = benchmark.executions.filter(
+            status=ExecutionStatus.FAILED
+        ).count()
+        cancelled = benchmark.executions.filter(
+            status=ExecutionStatus.CANCELLED
+        ).count()
+        pending = benchmark.executions.filter(
+            status=ExecutionStatus.PENDING
+        ).count()
+
+        processed = completed + failed + cancelled
+        percentage = round((processed / total) * 100, 2)
+
+        return {
+            "benchmark_id": str(benchmark.id),
+            "status": benchmark.status,
+            "percentage": percentage,
+            "total_executions": total,
+            "completed": completed,
+            "failed": failed,
+            "cancelled": cancelled,
+            "pending": pending,
+        }
+
+    def generate_results(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
+        executions = list(benchmark.executions.all())
+        stats = self.analytics.calculate_statistics(executions)
+        return {
+            "benchmark_name": benchmark.name,
+            "status": benchmark.status,
+            "progress": self.get_progress(benchmark),
+            "analytics": stats,
+        }
+
+    @staticmethod
+    def _build_task_payload(exec_obj: Execution) -> dict[str, Any]:
+        is_mm = hasattr(exec_obj.prompt, "multimodalprompt")
+        return {
+            "exec_id": str(exec_obj.id),
+            "attempt_number": exec_obj.attempt_number,
+            "model_name": exec_obj.model.get_exact_version(),
+            "model_type": exec_obj.model.model_type,
+            "hardware_profile_id": (
+                str(exec_obj.hardware_profile_id)
+                if exec_obj.hardware_profile_id
+                else None
+            ),
+            "profile_name": (
+                exec_obj.hardware_profile.name if exec_obj.hardware_profile else None
+            ),
+            "prompt_text": exec_obj.prompt.text,
+            "expected_response": exec_obj.prompt.expected_response,
+            "is_multimodal": is_mm,
+            "image_base64": (
+                exec_obj.prompt.multimodalprompt.image_base64 if is_mm else None
+            ),
+            "can_be_skipped": (
+                exec_obj.prompt.multimodalprompt.can_be_skipped if is_mm else False
+            ),
+        }
+
+    def _process_task(
+        self,
+        task: dict[str, Any],
+        options: dict[str, Any],
+        ollama_service: OllamaService | None = None,
+        oom_check: Any = None,
+    ) -> tuple[str, dict[str, Any]]:
+        exec_id = task["exec_id"]
+        svc = ollama_service or self.ollama
+
+        if task["is_multimodal"] and task["model_type"] == ModelType.TEXT:
+            if task["can_be_skipped"]:
+                return exec_id, {
+                    "status": ExecutionStatus.COMPLETED,
+                    "generated_response": (
+                        "[SKIPPED] O modelo não possui suporte a visão"
+                        " computacional."
+                    ),
+                    "response_time": 0.0,
+                    "generated_tokens": 0,
+                    "metrics": {
+                        "skipped": True,
+                        "reason": "Model incompatible with multimodal prompt",
+                    },
+                }
+            return exec_id, {
+                "status": ExecutionStatus.FAILED,
+                "error": (
+                    "Violacão US-06b: Modelo textual alocado em prompt"
+                    " multimodal obrigatório."
+                ),
+            }
+
+        max_retries = 3
+        for attempt in range(max_retries + 1):
+            try:
+                start_t = time.perf_counter()
+                if task["is_multimodal"]:
+                    res, amostragem = medir_recursos_durante(
+                        svc.multimodal_chat,
+                        model_name=task["model_name"],
+                        prompt=task["prompt_text"],
+                        images_base64=[task["image_base64"]],
+                        options=options,
+                    )
+                    raw_text = res.get("message", {}).get("content", "")
+                else:
+                    res, amostragem = medir_recursos_durante(
+                    svc.generate_response,
+                    model_name=task["model_name"],
+                    prompt=task["prompt_text"],
+                    options=options,
+                )
+                raw_text = res.get("response", "")
+
+                registrar_amostragem_recursos(
+                amostragem,
+                execution_id=exec_id,
+                model_name=task["model_name"],
+                repetition_number=task["attempt_number"],
+                )
+                registrar_repeticao(          # <-- NOVO
+                res,
+                model_name=task["model_name"],
+                repetition_number=task["attempt_number"],
+                execution_id=exec_id,
+                )
+
+                elapsed = time.perf_counter() - start_t
+                tokens = (
+                    res.get("eval_count") or res.get("prompt_eval_count") or 0
+                )
+                metrics = self.analytics.analyze_response_quality(
+                    raw_text, task["expected_response"]
+                )
+
+                return exec_id, {
+                    "status": ExecutionStatus.COMPLETED,
+                    "generated_response": raw_text,
+                    "response_time": round(elapsed, 4),
+                    "generated_tokens": tokens,
+                    "metrics": metrics,
+                }
+            except Exception as e:
+                if oom_check is not None and oom_check():
+                    profile_name = task.get("profile_name") or "?"
+                    return exec_id, {
+                        "status": ExecutionStatus.FAILED,
+                        "error": (
+                            "Execução interrompida por limite de memória (OOM)"
+                            f" imposto pelo perfil '{profile_name}'."
+                        ),
+                    }
+                if attempt == max_retries:
+                    return exec_id, {
+                        "status": ExecutionStatus.FAILED,
+                        "error": (
+                            f"Falha de inferência após {max_retries}"
+                            f" retentativas: {str(e)}"
+                        ),
+                    }
+                time.sleep(2**attempt)
+
+        return exec_id, {
+            "status": ExecutionStatus.FAILED,
+            "error": "Erro desconhecido no loop de inferência.",
+        }
