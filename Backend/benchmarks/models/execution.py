@@ -30,7 +30,7 @@ class Execution(models.Model):
         blank=True,
         related_name="executions",
     )
-    prompt = models.ForeignKey(TextPrompt, on_delete=models.PROTECT)
+    prompt = models.ForeignKey(TextPrompt, on_delete=models.CASCADE)
     attempt_number = models.IntegerField()
     generated_response = models.TextField(null=True, blank=True)
     response_time = models.FloatField(
