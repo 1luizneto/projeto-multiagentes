@@ -11,6 +11,12 @@ export async function fetchAPI(endpoint: string, options: RequestInit = {}) {
 
   const headers: HeadersInit = {
     "Content-Type": "application/json",
+    // Necessário enquanto o backend estiver exposto via túnel ngrok (plano
+    // free): sem esse header, o ngrok intercepta a requisição com uma
+    // página de aviso HTML antes de chegar no Django — e essa página não
+    // tem CORS, o que o navegador reporta (de forma enganosa) como erro
+    // de CORS do próprio backend.
+    "ngrok-skip-browser-warning": "true",
     ...(options.headers as object),
   };
 

@@ -192,3 +192,13 @@ CORS_ALLOWED_ORIGINS = [
 ] + [
     o.strip() for o in os.environ.get('DJANGO_CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
 ]
+
+# Header extra usado pelo frontend pra evitar a página de aviso do ngrok
+# (plano free) quando o backend está exposto via túnel — sem isso, o
+# preflight (OPTIONS) do navegador rejeita a requisição antes mesmo dela
+# chegar nas views.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    "ngrok-skip-browser-warning",
+]
