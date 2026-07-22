@@ -184,6 +184,29 @@ def _mock_container_cm(container_mock):
     return cm
 
 
+class _TrackingContainerCM:
+    """Context manager que registra entrada/saída num tracker compartilhado
+    (US-11b), pra provar formalmente que `execute_all` nunca tem mais de um
+    container restrito ativo ao mesmo tempo — mesmo mecanismo de
+    `_mock_container_cm`, mas instrumentado."""
+
+    def __init__(self, container_mock, tracker):
+        self._container = container_mock
+        self._tracker = tracker
+
+    def __enter__(self):
+        self._tracker["active"] += 1
+        self._tracker["snapshots"].append(self._tracker["active"])
+        self._tracker["events"].append(("enter", self._container.id))
+        return self._container
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self._tracker["active"] -= 1
+        self._tracker["snapshots"].append(self._tracker["active"])
+        self._tracker["events"].append(("exit", self._container.id))
+        return False
+
+
 @pytest.mark.django_db
 class TestBenchmarkExecutorHardwareProfiles:
     def test_prepare_executions_creates_full_matrix_with_profiles(self, two_profile_setup):
@@ -368,6 +391,192 @@ class TestBenchmarkExecutorHardwareProfiles:
         executor = BenchmarkExecutor()
         with pytest.raises(RuntimeError, match="indisponível"):
             executor.execute_all(executor_setup)
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_nunca_mais_de_um_container_ativo_simultaneamente(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US1/T004): com 2 perfis e 2 modelos, o contador de
+        containers ativos nunca pode passar de 1 durante toda a execução."""
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_profile_setup)
+
+        assert tracker["snapshots"], "nenhuma entrada/saída de container foi registrada"
+        assert max(tracker["snapshots"]) <= 1
+        assert tracker["active"] == 0
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_nunca_mais_de_um_container_ativo_com_reinicio_por_oom(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-11b (US1/T005): mesma garantia de T004, mas cobrindo o
+        reinício de container no meio de um perfil por OOM — o contador de
+        containers ativos não pode passar de 1 nem durante a troca."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+        mock_executor_instance.verificou_oom.return_value = True
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Primeira chamada (célula 1) falha -> vira OOM, força reinício; segunda sucede
+        mock_ollama_instance.generate_response.side_effect = [
+            Exception("conexão perdida - servidor morreu"),
+            {"response": "ok", "eval_count": 7},
+        ]
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        assert tracker["snapshots"], "nenhuma entrada/saída de container foi registrada"
+        assert max(tracker["snapshots"]) <= 1
+        assert tracker["active"] == 0
+        # Reinício por OOM: 2 containers criados para o mesmo perfil
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_celula_so_comeca_apos_persistencia_da_celula_anterior(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US2/T006): a próxima célula só começa a ser processada
+        depois que o resultado da célula anterior foi persistido — nunca há
+        duas células "abertas" (iniciada mas não persistida) ao mesmo tempo."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        events: list[tuple[str, str]] = []
+
+        original_process_task = BenchmarkExecutor._process_task
+
+        def tracking_process_task(self, task, options, **kwargs):
+            events.append(("start", task["exec_id"]))
+            return original_process_task(self, task, options, **kwargs)
+
+        real_filter = Execution.objects.filter
+
+        def tracking_filter(*args, **kwargs):
+            qs = real_filter(*args, **kwargs)
+            pk = kwargs.get("pk")
+            original_update = qs.update
+
+            def tracking_update(**update_kwargs):
+                result = original_update(**update_kwargs)
+                events.append(("persist", pk))
+                return result
+
+            qs.update = tracking_update
+            return qs
+
+        executor = BenchmarkExecutor()
+        with patch.object(BenchmarkExecutor, "_process_task", tracking_process_task), \
+             patch.object(Execution.objects, "filter", side_effect=tracking_filter):
+            executor.execute_all(two_profile_setup)
+
+        # 4 células no total (2 perfis x 2 modelos x 1 prompt x 1 execução)
+        assert len(events) == 8
+
+        open_exec_id = None
+        for kind, exec_id in events:
+            if kind == "start":
+                assert open_exec_id is None, (
+                    "célula "
+                    f"{exec_id} começou antes da persistência da célula anterior"
+                )
+                open_exec_id = exec_id
+            else:
+                assert open_exec_id == str(exec_id), (
+                    "persistência não corresponde à célula em processamento"
+                )
+                open_exec_id = None
+        assert open_exec_id is None
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_container_do_perfil_anterior_encerra_antes_do_proximo_iniciar(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US2/T007): o container do perfil A encerra (exit) antes
+        do container do perfil B iniciar (enter) — sem sobreposição na
+        troca de perfil."""
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_profile_setup)
+
+        # Um container por perfil, sem reinício por OOM: encerra o de "c1"
+        # completamente antes de abrir o de "c2".
+        assert tracker["events"] == [
+            ("enter", "c1"), ("exit", "c1"),
+            ("enter", "c2"), ("exit", "c2"),
+        ]
 
 
 @pytest.mark.django_db

@@ -64,3 +64,16 @@ cd Backend
 ```
 
 O teste dedicado desta US (`test_...nunca_mais_de_um_container_ativo` ou nome equivalente, ver `tasks.md`) deve passar, junto com toda a suíte já existente da US-10, sem regressão.
+
+## Status de validação (2026-07-22)
+
+Cenários **1, 2 e 4** foram validados de ponta a ponta contra um servidor Django real, Docker real e Ollama real (modelo `llama3.2:1b` baixado no host) — não mockado:
+
+- Benchmark criado com 2 perfis (`2cpu-1gb`, `2cpu-2gb`) e 1 modelo/prompt real.
+- Execução real: perfil `2cpu-1gb` estourou OOM de verdade (1GB insuficiente para o `llama3.2:1b`), perfil `2cpu-2gb` completou com sucesso (`"Vento."`, 4 tokens, 17.8s) — validando também o reinício/continuidade entre perfis após falha de infraestrutura (US1/US2 na prática, não só em mock).
+- Logs estruturados confirmaram ausência de sobreposição via `container_id`:
+  - `e652af48b3ca...` iniciado `14:27:11`, finalizado `14:27:24`.
+  - `5c6be52865f5...` iniciado somente `14:27:25` — **depois** do encerramento do container anterior.
+- Cenário 4 (aviso de documentação) confirmado presente em `specs/010-iniciar-execucao-benchmark/quickstart.md`.
+
+Cenário 3 (ordem de criação de `Execution` via `created_at`) não é discriminante na prática, pois todos os registros de uma execução são criados em lote (`bulk_create`) antes do processamento — a garantia real de não-sobreposição de processamento já é coberta rigorosamente pelos testes automatizados (T006/T007), não pelo timestamp de criação.

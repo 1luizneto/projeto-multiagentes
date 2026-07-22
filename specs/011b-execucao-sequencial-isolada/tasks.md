@@ -45,8 +45,8 @@ description: "Task list for US-11b — Garantir Execução Sequencial e Isolada"
 
 ### Testes — US1
 
-- [ ] T004 [US1] Em `Backend/tests/benchmarks/test_executor.py` (na classe `TestBenchmarkExecutorHardwareProfiles` ou uma nova classe dedicada): `test_nunca_mais_de_um_container_ativo_simultaneamente` — monta um benchmark com 2 perfis e 2 modelos (reaproveitar padrão de `two_profile_setup`, ajustando pra 2x2); mocka `ExecutorDeContainer.iniciar_servico_restrito` retornando um context manager cujo `__enter__` incrementa um contador compartilhado (`active_containers`) e `__exit__` decrementa; mocka `docker_esta_rodando` e `OllamaService` (test_connection/generate_response) normalmente; chama `executor.execute_all(benchmark)`; assertar, via uma lista de snapshots do contador capturada a cada incremento/decremento, que o valor **nunca** passou de 1
-- [ ] T005 [P] [US1] No mesmo arquivo: `test_nunca_mais_de_um_container_ativo_com_reinicio_por_oom` — mesma mecânica de T004, mas com `verificou_oom` retornando `True` na primeira célula de um dos perfis (forçando reinício de container no meio do perfil, como em `test_oom_failure_has_no_retry_and_restarts_container` já existente); assertar que o contador de containers ativos ainda assim nunca excede 1, mesmo durante o reinício
+- [X] T004 [US1] Em `Backend/tests/benchmarks/test_executor.py` (na classe `TestBenchmarkExecutorHardwareProfiles` ou uma nova classe dedicada): `test_nunca_mais_de_um_container_ativo_simultaneamente` — monta um benchmark com 2 perfis e 2 modelos (reaproveitar padrão de `two_profile_setup`, ajustando pra 2x2); mocka `ExecutorDeContainer.iniciar_servico_restrito` retornando um context manager cujo `__enter__` incrementa um contador compartilhado (`active_containers`) e `__exit__` decrementa; mocka `docker_esta_rodando` e `OllamaService` (test_connection/generate_response) normalmente; chama `executor.execute_all(benchmark)`; assertar, via uma lista de snapshots do contador capturada a cada incremento/decremento, que o valor **nunca** passou de 1
+- [X] T005 [P] [US1] No mesmo arquivo: `test_nunca_mais_de_um_container_ativo_com_reinicio_por_oom` — mesma mecânica de T004, mas com `verificou_oom` retornando `True` na primeira célula de um dos perfis (forçando reinício de container no meio do perfil, como em `test_oom_failure_has_no_retry_and_restarts_container` já existente); assertar que o contador de containers ativos ainda assim nunca excede 1, mesmo durante o reinício
 
 **Checkpoint**: Garantia de isolamento (nunca >1 container ativo) provada por teste, inclusive no caso de reinício por OOM. Rodar `pytest tests/benchmarks/test_executor.py -v`.
 
@@ -60,8 +60,8 @@ description: "Task list for US-11b — Garantir Execução Sequencial e Isolada"
 
 ### Testes — US2
 
-- [ ] T006 [US2] Em `test_executor.py`: `test_celula_so_comeca_apos_persistencia_da_celula_anterior` — mocka `Execution.objects.filter(...).update(...)` (ou observa diretamente via `db` real de teste) pra registrar, numa lista ordenada, cada `(exec_id, timestamp_ou_ordem)` no momento da persistência; mocka o processamento de célula (`_process_task` ou o cliente Ollama) pra também registrar quando cada célula *começa* a ser processada; assertar que, pra toda célula N > 1, o registro de "começo do processamento" da célula N vem estritamente depois do registro de "persistência concluída" da célula N-1
-- [ ] T007 [P] [US2] Em `test_executor.py`: `test_container_do_perfil_anterior_encerra_antes_do_proximo_iniciar` — reaproveita a mecânica de contador/mock de T004, mas com asserção mais específica: para benchmarks com 2+ perfis, o `__exit__` do container do perfil A é registrado (numa lista de eventos ordenada) estritamente antes do `__enter__` do container do perfil B, nunca havendo uma célula do perfil B processada com o container do perfil A ainda "aberto" no mock
+- [X] T006 [US2] Em `test_executor.py`: `test_celula_so_comeca_apos_persistencia_da_celula_anterior` — mocka `Execution.objects.filter(...).update(...)` (ou observa diretamente via `db` real de teste) pra registrar, numa lista ordenada, cada `(exec_id, timestamp_ou_ordem)` no momento da persistência; mocka o processamento de célula (`_process_task` ou o cliente Ollama) pra também registrar quando cada célula *começa* a ser processada; assertar que, pra toda célula N > 1, o registro de "começo do processamento" da célula N vem estritamente depois do registro de "persistência concluída" da célula N-1
+- [X] T007 [P] [US2] Em `test_executor.py`: `test_container_do_perfil_anterior_encerra_antes_do_proximo_iniciar` — reaproveita a mecânica de contador/mock de T004, mas com asserção mais específica: para benchmarks com 2+ perfis, o `__exit__` do container do perfil A é registrado (numa lista de eventos ordenada) estritamente antes do `__enter__` do container do perfil B, nunca havendo uma célula do perfil B processada com o container do perfil A ainda "aberto" no mock
 
 **Checkpoint**: Garantia de que troca de perfil libera recursos antes de avançar, e que células não se sobrepõem em processamento. Rodar `pytest tests/benchmarks/test_executor.py -v`.
 
@@ -75,7 +75,7 @@ description: "Task list for US-11b — Garantir Execução Sequencial e Isolada"
 
 ### Implementação — US3
 
-- [ ] T008 [US3] Em `specs/010-iniciar-execucao-benchmark/quickstart.md`, seção "Pré-requisitos": adicionar um item de aviso, ex.: "⚠️ Feche processos pesados do host (outros containers, builds, jogos, etc.) antes de iniciar a coleta de métricas — CPU/RAM concorrentes fora do benchmark contaminam as medições de consumo de recursos (US-15) e de tempo de resposta."
+- [X] T008 [US3] Em `specs/010-iniciar-execucao-benchmark/quickstart.md`, seção "Pré-requisitos": adicionar um item de aviso, ex.: "⚠️ Feche processos pesados do host (outros containers, builds, jogos, etc.) antes de iniciar a coleta de métricas — CPU/RAM concorrentes fora do benchmark contaminam as medições de consumo de recursos (US-15) e de tempo de resposta."
 
 **Checkpoint**: Aviso presente e visível no único quickstart de execução do projeto.
 
@@ -83,9 +83,9 @@ description: "Task list for US-11b — Garantir Execução Sequencial e Isolada"
 
 ## Phase Final: Polish & Cross-Cutting Concerns
 
-- [ ] T009 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — todos os testes (existentes + novos desta US) devem passar sem regressões
-- [ ] T010 [P] Validar manualmente os cenários 1–3 de `specs/011b-execucao-sequencial-isolada/quickstart.md` com uma execução real (Docker + Ollama rodando) — confirmar via `docker ps` ao vivo e via logs que não há sobreposição, complementando a garantia já provada pelos testes automatizados
-- [ ] T011 [P] Validar o cenário 4 do mesmo quickstart (conferir que o aviso da T008 está visível)
+- [X] T009 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — todos os testes (existentes + novos desta US) devem passar sem regressões
+- [X] T010 [P] Validar manualmente os cenários 1–3 de `specs/011b-execucao-sequencial-isolada/quickstart.md` com uma execução real (Docker + Ollama rodando) — confirmar via `docker ps` ao vivo e via logs que não há sobreposição, complementando a garantia já provada pelos testes automatizados
+- [X] T011 [P] Validar o cenário 4 do mesmo quickstart (conferir que o aviso da T008 está visível)
 
 ---
 
