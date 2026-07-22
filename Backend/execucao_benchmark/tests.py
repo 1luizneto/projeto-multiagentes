@@ -98,6 +98,50 @@ def test_iniciar_servico_restrito_com_limites_e_porta_publicada():
         mock_container.remove.assert_called_once_with(force=True)
 
 
+def test_iniciar_servico_restrito_loga_container_id_no_inicio_e_fim(caplog):
+    """
+    US-11b (FR-004): o log de início e o log de encerramento do container
+    restrito devem conter o mesmo container_id, permitindo correlacionar
+    e auditar posteriormente que nunca houve sobreposição entre containers.
+    """
+    import logging
+
+    perfil = HardwareSimples(cpu=0.5, memoria_mb=256)
+    portas = {"11434/tcp": None}
+
+    with patch('execucao_benchmark.services.docker.from_env') as mock_from_env:
+        mock_client = Mock()
+        mock_container = Mock()
+        mock_container.id = "auditoria456"
+        mock_container.status = "running"
+
+        mock_client.containers.run.return_value = mock_container
+        mock_from_env.return_value = mock_client
+
+        executor = ExecutorDeContainer()
+
+        # O logger "execucao_benchmark" tem propagate=False (configurado
+        # para o handler JSON da US-10) — anexa o handler do caplog direto
+        # no logger do módulo, senão caplog (que escuta por padrão no
+        # root logger) não captura nada.
+        module_logger = logging.getLogger("execucao_benchmark.services")
+        module_logger.addHandler(caplog.handler)
+        module_logger.setLevel(logging.INFO)
+        try:
+            with executor.iniciar_servico_restrito("ollama/ollama", perfil, portas):
+                pass
+        finally:
+            module_logger.removeHandler(caplog.handler)
+
+        start_records = [r for r in caplog.records if "iniciado" in r.message]
+        end_records = [r for r in caplog.records if "finalizado" in r.message]
+
+        assert len(start_records) == 1
+        assert len(end_records) == 1
+        assert start_records[0].container_id == "auditoria456"
+        assert end_records[0].container_id == "auditoria456"
+
+
 def test_obter_porta_publicada_le_host_port_correto():
     mock_container = Mock()
     mock_container.attrs = {
