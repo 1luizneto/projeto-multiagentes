@@ -6,6 +6,23 @@ from .models import ResourceUsageSample
 from .services import calcular_metricas, extrair_campos_brutos, registrar_repeticao, ResourceSampler, medir_recursos_durante, registrar_amostragem_recursos
 import time
 
+from unittest.mock import MagicMock, patch
+
+from django.test import TestCase
+
+from .services import (
+    ResourceSampler,
+    ResultadoAmostragem,
+    AmostraRecurso,
+    calcular_metricas,
+    extrair_campos_brutos,
+    medir_recursos_durante,
+    registrar_amostragem_recursos,
+    registrar_repeticao,
+    _ler_clock_e_temperatura,
+)
+from .models import ResourceUsageSample
+
 RESPOSTA_COMPLETA = {
     "total_duration": 5_000_000_000,
     "load_duration": 1_000_000_000,
@@ -183,4 +200,176 @@ class RegistrarAmostragemRecursosTests(TestCase):
         registrar_amostragem_recursos(resultado, execution_id="exec-1", model_name="phi3", repetition_number=2)
  
         self.assertEqual(ResourceUsageSample.objects.filter(execution_id="exec-1").count(), 2)
+ 
+
+
+class LerClockETemperaturaTests(TestCase):
+    """
+    Critério de aceite: clock e/ou temperatura são amostrados quando
+    disponíveis na plataforma, sem quebrar quando não estão (ex: Windows
+    não tem psutil.sensors_temperatures()).
+    """
+ 
+    def test_nao_lanca_excecao_independente_da_plataforma(self):
+        cpu_freq_mhz, temperature_celsius = _ler_clock_e_temperatura()
+        # não afirmamos o valor (depende da máquina/SO rodando o teste),
+        # só que a chamada nunca quebra e sempre devolve uma tupla de 2.
+        self.assertTrue(cpu_freq_mhz is None or isinstance(cpu_freq_mhz, float))
+        self.assertTrue(temperature_celsius is None or isinstance(temperature_celsius, float))
+ 
+ 
+class DetectarThrottlingTests(TestCase):
+    """
+    Critério de aceite: é possível sinalizar amostras suspeitas de
+    throttling (queda de clock e/ou temperatura alta).
+    """
+ 
+    @patch("ollama_metrics.services.psutil.cpu_freq")
+    def test_detecta_queda_de_clock(self, mock_cpu_freq):
+        mock_cpu_freq.return_value = MagicMock(max=3000.0)
+ 
+        # 50% do clock máximo nominal -> abaixo do threshold de 70%
+        suspeito, motivo = ResourceSampler._detectar_throttling(
+            min_cpu_freq_mhz=1500.0, max_temperature_celsius=None
+        )
+ 
+        self.assertTrue(suspeito)
+        self.assertIn("queda_de_clock", motivo)
+        self.assertNotIn("temperatura_alta", motivo)
+ 
+    @patch("ollama_metrics.services.psutil.cpu_freq")
+    def test_detecta_temperatura_alta(self, mock_cpu_freq):
+        mock_cpu_freq.return_value = MagicMock(max=3000.0)
+ 
+        suspeito, motivo = ResourceSampler._detectar_throttling(
+            min_cpu_freq_mhz=2900.0, max_temperature_celsius=90.0
+        )
+ 
+        self.assertTrue(suspeito)
+        self.assertIn("temperatura_alta", motivo)
+        self.assertNotIn("queda_de_clock", motivo)
+ 
+    @patch("ollama_metrics.services.psutil.cpu_freq")
+    def test_detecta_ambos_os_motivos_juntos(self, mock_cpu_freq):
+        mock_cpu_freq.return_value = MagicMock(max=3000.0)
+ 
+        suspeito, motivo = ResourceSampler._detectar_throttling(
+            min_cpu_freq_mhz=1000.0, max_temperature_celsius=95.0
+        )
+ 
+        self.assertTrue(suspeito)
+        self.assertIn("queda_de_clock", motivo)
+        self.assertIn("temperatura_alta", motivo)
+ 
+    @patch("ollama_metrics.services.psutil.cpu_freq")
+    def test_nao_sinaliza_throttling_quando_tudo_normal(self, mock_cpu_freq):
+        mock_cpu_freq.return_value = MagicMock(max=3000.0)
+ 
+        suspeito, motivo = ResourceSampler._detectar_throttling(
+            min_cpu_freq_mhz=2950.0, max_temperature_celsius=60.0
+        )
+ 
+        self.assertFalse(suspeito)
+        self.assertEqual(motivo, "")
+ 
+    @patch("ollama_metrics.services.psutil.cpu_freq")
+    def test_nao_quebra_quando_clock_maximo_nominal_indisponivel(self, mock_cpu_freq):
+        mock_cpu_freq.return_value = None  # plataforma sem suporte
+ 
+        suspeito, motivo = ResourceSampler._detectar_throttling(
+            min_cpu_freq_mhz=1000.0, max_temperature_celsius=None
+        )
+ 
+        # sem clock nominal de referência, não dá pra afirmar queda de clock
+        self.assertFalse(suspeito)
+        self.assertEqual(motivo, "")
+ 
+ 
+class ResourceSamplerClockETemperaturaTests(TestCase):
+    def test_stop_calcula_agregados_de_clock_e_temperatura(self):
+        sampler = ResourceSampler(interval_seconds=0.05)
+        sampler._samples = [
+            AmostraRecurso(timestamp=1.0, cpu_percent=10.0, ram_mb=100.0, cpu_freq_mhz=3000.0, temperature_celsius=60.0),
+            AmostraRecurso(timestamp=1.05, cpu_percent=50.0, ram_mb=300.0, cpu_freq_mhz=1200.0, temperature_celsius=90.0),
+            AmostraRecurso(timestamp=1.10, cpu_percent=30.0, ram_mb=200.0, cpu_freq_mhz=2800.0, temperature_celsius=70.0),
+        ]
+        sampler._sampling_method = ResourceUsageSample.SamplingMethod.PSUTIL_HOST
+        sampler._stop_event.set()
+ 
+        with patch("ollama_metrics.services.psutil.cpu_freq") as mock_cpu_freq:
+            mock_cpu_freq.return_value = MagicMock(max=3000.0)
+            resultado = sampler.stop()
+ 
+        self.assertEqual(resultado.min_cpu_freq_mhz, 1200.0)
+        self.assertAlmostEqual(resultado.avg_cpu_freq_mhz, (3000.0 + 1200.0 + 2800.0) / 3, places=2)
+        self.assertEqual(resultado.max_temperature_celsius, 90.0)
+        self.assertAlmostEqual(resultado.avg_temperature_celsius, (60.0 + 90.0 + 70.0) / 3, places=2)
+ 
+        # clock caiu bem abaixo de 70% do máximo (1200 < 2100) e temp bateu 90°C -> os dois motivos
+        self.assertTrue(resultado.throttling_suspected)
+        self.assertIn("queda_de_clock", resultado.throttling_reason)
+        self.assertIn("temperatura_alta", resultado.throttling_reason)
+ 
+    def test_stop_sem_amostras_de_clock_ou_temperatura_nao_quebra(self):
+        sampler = ResourceSampler(interval_seconds=0.05)
+        sampler._samples = [
+            AmostraRecurso(timestamp=1.0, cpu_percent=10.0, ram_mb=100.0),  # sem clock/temp
+        ]
+        sampler._sampling_method = ResourceUsageSample.SamplingMethod.PSUTIL_HOST
+        sampler._stop_event.set()
+ 
+        resultado = sampler.stop()
+ 
+        self.assertIsNone(resultado.avg_cpu_freq_mhz)
+        self.assertIsNone(resultado.min_cpu_freq_mhz)
+        self.assertIsNone(resultado.avg_temperature_celsius)
+        self.assertIsNone(resultado.max_temperature_celsius)
+        self.assertFalse(resultado.throttling_suspected)
+ 
+ 
+class RegistrarAmostragemComThrottlingTests(TestCase):
+    def test_persiste_clock_temperatura_e_flag_de_throttling(self):
+        resultado = ResultadoAmostragem(
+            peak_ram_mb=512.0,
+            avg_cpu_percent=45.5,
+            sample_count=10,
+            sampling_method=ResourceUsageSample.SamplingMethod.PSUTIL_HOST,
+            samples=[],
+            avg_cpu_freq_mhz=2000.0,
+            min_cpu_freq_mhz=1200.0,
+            avg_temperature_celsius=75.0,
+            max_temperature_celsius=92.0,
+            throttling_suspected=True,
+            throttling_reason="queda_de_clock,temperatura_alta",
+        )
+ 
+        sample = registrar_amostragem_recursos(
+            resultado,
+            execution_id="exec-throttle-1",
+            model_name="llama3:8b",
+            repetition_number=1,
+        )
+ 
+        self.assertEqual(sample.min_cpu_freq_mhz, 1200.0)
+        self.assertEqual(sample.max_temperature_celsius, 92.0)
+        self.assertTrue(sample.throttling_suspected)
+        self.assertEqual(sample.throttling_reason, "queda_de_clock,temperatura_alta")
+ 
+    def test_persiste_sem_throttling_quando_resultado_nao_indica(self):
+        resultado = ResultadoAmostragem(
+            peak_ram_mb=256.0,
+            avg_cpu_percent=20.0,
+            sample_count=5,
+            sampling_method=ResourceUsageSample.SamplingMethod.PSUTIL_HOST,
+            samples=[],
+            throttling_suspected=False,
+            throttling_reason="",
+        )
+ 
+        sample = registrar_amostragem_recursos(
+            resultado, execution_id="exec-normal-1", model_name="phi3", repetition_number=1
+        )
+ 
+        self.assertFalse(sample.throttling_suspected)
+        self.assertEqual(sample.throttling_reason, "")
  

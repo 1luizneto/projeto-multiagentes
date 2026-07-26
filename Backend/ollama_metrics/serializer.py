@@ -40,6 +40,12 @@ class ResourceUsageSampleSerializer(serializers.ModelSerializer):
             "sample_count",
             "sampling_interval_ms",
             "sampling_method",
-            "created_at",
+            "created_at"
+            "avg_cpu_freq_mhz",
+            "min_cpu_freq_mhz",
+            "avg_temperature_celsius",
+            "max_temperature_celsius",
+            "throttling_suspected",
+            "throttling_reason",
         ]
         read_only_fields = fields

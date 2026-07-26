@@ -114,15 +114,39 @@ class ResourceUsageSample(models.Model):
         choices=SamplingMethod.choices,
         default=SamplingMethod.UNAVAILABLE,
     )
-
+   # --- US-16: clock e temperatura da CPU, pra detectar throttling térmico ---
+    avg_cpu_freq_mhz = models.FloatField(
+        null=True, blank=True, help_text="Frequência média da CPU durante a inferência, em MHz."
+    )
+    min_cpu_freq_mhz = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Menor frequência da CPU observada durante a inferência, em MHz (indício de throttling).",
+    )
+    avg_temperature_celsius = models.FloatField(
+        null=True, blank=True, help_text="Temperatura média da CPU durante a inferência, em °C."
+    )
+    max_temperature_celsius = models.FloatField(
+        null=True, blank=True, help_text="Temperatura máxima da CPU observada durante a inferência, em °C."
+    )
+    throttling_suspected = models.BooleanField(
+        default=False,
+        help_text="True se há indícios de throttling térmico (queda de clock e/ou temperatura alta) durante a amostra.",
+    )
+    throttling_reason = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Motivo(s) do throttling suspeito, ex: 'queda_de_clock,temperatura_alta'.",
+    )
+ 
     # amostras brutas (opcional, útil pra depurar/plotar a curva de uso)
     raw_samples = models.JSONField(null=True, blank=True)
-
+ 
     created_at = models.DateTimeField(auto_now_add=True)
-
+ 
     class Meta:
         ordering = ["-created_at"]
-
+ 
     def __str__(self) -> str:
         ram = f"{self.peak_ram_mb:.1f}MB" if self.peak_ram_mb is not None else "N/A"
         cpu = f"{self.avg_cpu_percent:.1f}%" if self.avg_cpu_percent is not None else "N/A"

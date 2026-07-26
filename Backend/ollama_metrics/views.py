@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import OllamaMetric, ResourceUsageSample
-from .serializers import OllamaMetricSerializer, ResourceUsageSampleSerializer
+from .serializer import OllamaMetricSerializer, ResourceUsageSampleSerializer
 
 
 class OllamaMetricViewSet(viewsets.ReadOnlyModelViewSet):
@@ -67,6 +67,7 @@ class ResourceUsageSampleViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ResourceUsageSampleSerializer
 
     def get_queryset(self):
+
         qs = super().get_queryset()
 
         execution_id = self.request.query_params.get("execution_id")
@@ -76,5 +77,9 @@ class ResourceUsageSampleViewSet(viewsets.ReadOnlyModelViewSet):
         model_name = self.request.query_params.get("model_name")
         if model_name:
             qs = qs.filter(model_name=model_name)
+
+        throttling_suspected = self.request.query_params.get("throttling_suspected")
+        if throttling_suspected is not None:
+            qs = qs.filter(throttling_suspected=throttling_suspected.lower() in ("1", "true", "sim"))
 
         return qs

@@ -174,13 +174,17 @@ DEFAULT_SAMPLE_INTERVAL_SECONDS = 0.2  # 200ms: rápido o bastante pra pegar pic
 OLLAMA_CONTAINER_REF = os.environ.get("OLLAMA_CONTAINER_NAME")
 
 OLLAMA_PROCESS_NAME_HINT = "ollama"
-
+# US-16: limiares pra sinalizar amostra como suspeita de throttling térmico.
+CPU_THROTTLING_CLOCK_RATIO_THRESHOLD = 0.7
+CPU_THROTTLING_TEMPERATURE_THRESHOLD_C = 85.0
 
 @dataclass
 class AmostraRecurso:
     timestamp: float
     cpu_percent: Optional[float]
     ram_mb: Optional[float]
+    cpu_freq_mhz: Optional[float] = None           
+    temperature_celsius: Optional[float] = None   
 
 
 @dataclass
@@ -190,6 +194,47 @@ class ResultadoAmostragem:
     sample_count: int
     sampling_method: str
     samples: list[dict[str, Any]]
+    avg_cpu_freq_mhz: Optional[float] = None          
+    min_cpu_freq_mhz: Optional[float] = None          
+    avg_temperature_celsius: Optional[float] = None   
+    max_temperature_celsius: Optional[float] = None   
+    throttling_suspected: bool = False                
+    throttling_reason: str = ""       
+
+
+def _ler_clock_e_temperatura() -> tuple[Optional[float], Optional[float]]:
+    """
+    Lê a frequência atual da CPU (MHz) e a temperatura (°C) do host,
+    quando a plataforma expõe essas informações (US-16).
+    Nunca lança exceção: em plataformas sem suporte (ex: psutil.
+    sensors_temperatures() não existe no Windows), retorna None.
+    """
+    cpu_freq_mhz = None
+    try:
+        freq = psutil.cpu_freq()
+        if freq is not None:
+            cpu_freq_mhz = freq.current
+    except Exception as e:
+        logger.debug("Não foi possível ler o clock da CPU: %s", e)
+
+    temperature_celsius = None
+    try:
+        sensores = psutil.sensors_temperatures()
+        if sensores:
+            leituras = [
+                leitura.current
+                for grupo in sensores.values()
+                for leitura in grupo
+                if leitura.current is not None
+            ]
+            if leituras:
+                temperature_celsius = max(leituras)
+    except AttributeError:
+        logger.debug("psutil.sensors_temperatures() não é suportado nesta plataforma.")
+    except Exception as e:
+        logger.debug("Erro lendo temperatura da CPU: %s", e)
+
+    return cpu_freq_mhz, temperature_celsius                
 
 
 class ResourceSampler:
@@ -235,15 +280,65 @@ class ResourceSampler:
 
         ram_values = [s.ram_mb for s in self._samples if s.ram_mb is not None]
         cpu_values = [s.cpu_percent for s in self._samples if s.cpu_percent is not None]
+        freq_values = [s.cpu_freq_mhz for s in self._samples if s.cpu_freq_mhz is not None]
+        temp_values = [s.temperature_celsius for s in self._samples if s.temperature_celsius is not None]
+
+        avg_cpu_freq_mhz = (sum(freq_values) / len(freq_values)) if freq_values else None
+        min_cpu_freq_mhz = min(freq_values) if freq_values else None
+        avg_temperature_celsius = (sum(temp_values) / len(temp_values)) if temp_values else None
+        max_temperature_celsius = max(temp_values) if temp_values else None
+
+        throttling_suspected, throttling_reason = self._detectar_throttling(
+            min_cpu_freq_mhz, max_temperature_celsius
+        )
 
         return ResultadoAmostragem(
             peak_ram_mb=max(ram_values) if ram_values else None,
             avg_cpu_percent=(sum(cpu_values) / len(cpu_values)) if cpu_values else None,
             sample_count=len(self._samples),
             sampling_method=self._sampling_method,
-            samples=[{"t": s.timestamp, "cpu": s.cpu_percent, "ram_mb": s.ram_mb} for s in self._samples],
+            samples=[
+                {
+                    "t": s.timestamp,
+                    "cpu": s.cpu_percent,
+                    "ram_mb": s.ram_mb,
+                    "cpu_freq_mhz": s.cpu_freq_mhz,
+                    "temperature_celsius": s.temperature_celsius,
+                }
+                for s in self._samples
+            ],
+            avg_cpu_freq_mhz=avg_cpu_freq_mhz,
+            min_cpu_freq_mhz=min_cpu_freq_mhz,
+            avg_temperature_celsius=avg_temperature_celsius,
+            max_temperature_celsius=max_temperature_celsius,
+            throttling_suspected=throttling_suspected,
+            throttling_reason=throttling_reason,
         )
 
+    @staticmethod
+    def _detectar_throttling(
+        min_cpu_freq_mhz: Optional[float],
+        max_temperature_celsius: Optional[float],
+    ) -> tuple[bool, str]:
+        """
+        Critério de aceite (US-16): sinaliza amostras suspeitas de throttling.
+        """
+        motivos = []
+
+        try:
+            freq_info = psutil.cpu_freq()
+            freq_max_nominal = freq_info.max if freq_info else None
+        except Exception:
+            freq_max_nominal = None
+
+        if freq_max_nominal and min_cpu_freq_mhz is not None:
+            if min_cpu_freq_mhz < freq_max_nominal * CPU_THROTTLING_CLOCK_RATIO_THRESHOLD:
+                motivos.append("queda_de_clock")
+
+        if max_temperature_celsius is not None and max_temperature_celsius >= CPU_THROTTLING_TEMPERATURE_THRESHOLD_C:
+            motivos.append("temperatura_alta")
+
+        return (len(motivos) > 0, ",".join(motivos))
     # --- resolução de qual fonte de métricas usar ---
 
     def _resolve_target(self) -> str:
@@ -306,7 +401,14 @@ class ResourceSampler:
             mem_usage = stats.get("memory_stats", {}).get("usage")
             ram_mb = mem_usage / (1024 * 1024) if mem_usage is not None else None
             cpu_percent = self._calcular_cpu_percent_docker(stats)
-            return AmostraRecurso(timestamp=agora, cpu_percent=cpu_percent, ram_mb=ram_mb)
+            cpu_freq_mhz, temperature_celsius = _ler_clock_e_temperatura()
+            return AmostraRecurso(
+                timestamp=agora,
+                cpu_percent=cpu_percent,
+                ram_mb=ram_mb,
+                cpu_freq_mhz=cpu_freq_mhz,
+                temperature_celsius=temperature_celsius,
+            )
         except Exception as e:
             logger.warning("Erro lendo docker stats do container do Ollama: %s", e)
             return None
@@ -346,7 +448,14 @@ class ResourceSampler:
         if not encontrou_algum:
             return None
 
-        return AmostraRecurso(timestamp=agora, cpu_percent=total_cpu, ram_mb=total_ram_mb)
+        cpu_freq_mhz, temperature_celsius = _ler_clock_e_temperatura()
+        return AmostraRecurso(
+            timestamp=agora,
+            cpu_percent=total_cpu,
+            ram_mb=total_ram_mb,
+            cpu_freq_mhz=cpu_freq_mhz,
+            temperature_celsius=temperature_celsius,
+        )
 
 
 def medir_recursos_durante(
@@ -424,5 +533,11 @@ def registrar_amostragem_recursos(
         sample_count=resultado.sample_count,
         sampling_interval_ms=int(interval_seconds * 1000),
         sampling_method=resultado.sampling_method,
+        avg_cpu_freq_mhz=resultado.avg_cpu_freq_mhz,           # NOVO
+        min_cpu_freq_mhz=resultado.min_cpu_freq_mhz,           # NOVO
+        avg_temperature_celsius=resultado.avg_temperature_celsius,   # NOVO
+        max_temperature_celsius=resultado.max_temperature_celsius,   # NOVO
+        throttling_suspected=resultado.throttling_suspected,   # NOVO
+        throttling_reason=resultado.throttling_reason,         # NOVO
         raw_samples=resultado.samples if save_raw_samples else None,
     )
