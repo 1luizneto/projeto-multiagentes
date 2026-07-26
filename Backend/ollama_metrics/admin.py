@@ -14,6 +14,7 @@ class OllamaMetricAdmin(admin.ModelAdmin):
         "tokens_per_second",
         "ttft_ms",
         "has_missing_fields",
+        "model_disk_size_bytes",
         "created_at",
     )
     list_filter = ("model_name", "has_missing_fields")

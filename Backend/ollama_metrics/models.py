@@ -46,6 +46,18 @@ class OllamaMetric(models.Model):
     eval_count = models.IntegerField(null=True, blank=True)
     eval_duration_ns = models.BigIntegerField(null=True, blank=True)
 
+        # --- US-16b: tamanho em disco do modelo e resposta textual completa ---
+    model_disk_size_bytes = models.BigIntegerField(
+        null=True,
+        blank=True,
+        help_text="Tamanho do modelo em disco, em bytes, consultado via 'ollama list'.",
+    )
+    generated_response_text = models.TextField(
+        blank=True,
+        default="",
+        help_text="Texto completo gerado pelo modelo nesta repetição.",
+    )
+
     # --- métricas calculadas ---
     tokens_per_second = models.FloatField(null=True, blank=True)
     ttft_ms = models.FloatField(

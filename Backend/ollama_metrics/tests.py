@@ -3,7 +3,7 @@ from django.test import TestCase
 # Create your tests here.
 from django.test import TestCase
 from .models import ResourceUsageSample
-from .services import calcular_metricas, extrair_campos_brutos, registrar_repeticao, ResourceSampler, medir_recursos_durante, registrar_amostragem_recursos
+from .services import calcular_metricas, extrair_campos_brutos, registrar_repeticao, ResourceSampler, medir_recursos_durante, registrar_amostragem_recursos, obter_tamanho_em_disco_do_modelo
 import time
 
 from unittest.mock import MagicMock, patch
@@ -372,4 +372,86 @@ class RegistrarAmostragemComThrottlingTests(TestCase):
  
         self.assertFalse(sample.throttling_suspected)
         self.assertEqual(sample.throttling_reason, "")
+
+
+
+    def test_persiste_texto_da_resposta_e_tamanho_em_disco(self):
+        metric = registrar_repeticao(
+            RESPOSTA_COMPLETA,
+            "llama3:8b",
+            1,
+            generated_response_text="Resposta gerada pelo modelo.",
+            model_disk_size_bytes=4_700_000_000,
+        )
+ 
+        self.assertEqual(metric.generated_response_text, "Resposta gerada pelo modelo.")
+        self.assertEqual(metric.model_disk_size_bytes, 4_700_000_000)
+ 
+    def test_valores_padrao_quando_nao_informados(self):
+        metric = registrar_repeticao(RESPOSTA_COMPLETA, "llama3:8b", 1)
+ 
+        self.assertEqual(metric.generated_response_text, "")
+        self.assertIsNone(metric.model_disk_size_bytes)
+ 
+    def test_persiste_resposta_vazia_sem_quebrar(self):
+        metric = registrar_repeticao(
+            RESPOSTA_COMPLETA, "llama3:8b", 1, generated_response_text=""
+        )
+ 
+        self.assertEqual(metric.generated_response_text, "")
+ 
+ 
+class ObterTamanhoEmDiscoDoModeloTests(TestCase):
+    def setUp(self):
+        # limpa o cache em memória entre os testes, pra um teste não
+        # "vazar" resultado pro outro
+        from .services import _MODEL_DISK_SIZE_CACHE
+ 
+        _MODEL_DISK_SIZE_CACHE.clear()
+ 
+    def test_retorna_tamanho_quando_modelo_encontrado(self):
+        ollama_service_mock = MagicMock()
+        ollama_service_mock.list_models.return_value = [
+            {"name": "llama3:8b", "size": 4_700_000_000},
+            {"name": "phi3:mini", "size": 2_300_000_000},
+        ]
+ 
+        tamanho = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "llama3:8b")
+ 
+        self.assertEqual(tamanho, 4_700_000_000)
+ 
+    def test_retorna_none_quando_modelo_nao_encontrado(self):
+        ollama_service_mock = MagicMock()
+        ollama_service_mock.list_models.return_value = [{"name": "outro-modelo", "size": 123}]
+ 
+        tamanho = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "modelo-que-nao-existe")
+ 
+        self.assertIsNone(tamanho)
+ 
+    def test_nao_quebra_quando_ollama_esta_indisponivel(self):
+        ollama_service_mock = MagicMock()
+        ollama_service_mock.list_models.side_effect = Exception("Ollama indisponível")
+ 
+        tamanho = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "llama3:8b")
+ 
+        self.assertIsNone(tamanho)
+ 
+    def test_usa_campo_model_quando_name_nao_existe_na_resposta(self):
+        ollama_service_mock = MagicMock()
+        ollama_service_mock.list_models.return_value = [{"model": "llama3:8b", "size": 999}]
+ 
+        tamanho = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "llama3:8b")
+ 
+        self.assertEqual(tamanho, 999)
+ 
+    def test_cacheia_resultado_e_nao_consulta_o_ollama_de_novo(self):
+        ollama_service_mock = MagicMock()
+        ollama_service_mock.list_models.return_value = [{"name": "mistral:7b", "size": 555}]
+ 
+        primeiro = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "mistral:7b")
+        segundo = obter_tamanho_em_disco_do_modelo(ollama_service_mock, "mistral:7b")
+ 
+        self.assertEqual(primeiro, 555)
+        self.assertEqual(segundo, 555)
+        ollama_service_mock.list_models.assert_called_once()
  

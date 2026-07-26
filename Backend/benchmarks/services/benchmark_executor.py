@@ -3,7 +3,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 from django.db import transaction
-from ollama_metrics.services import medir_recursos_durante, registrar_amostragem_recursos
+
 from benchmarks.models import (
     BenchmarkConfig,
     BenchmarkStatus,
@@ -13,9 +13,15 @@ from benchmarks.models import (
 )
 from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
-from ollama_metrics.services import registrar_repeticao
+
 logger = logging.getLogger(__name__)
 
+from ollama_metrics.services import (
+    medir_recursos_durante,
+    obter_tamanho_em_disco_do_modelo,
+    registrar_amostragem_recursos,
+    registrar_repeticao,
+)
 
 class ExecutionStrategy:
     SEQUENTIAL = "SEQUENTIAL"
@@ -288,6 +294,8 @@ class BenchmarkExecutor:
                 model_name=task["model_name"],
                 repetition_number=task["attempt_number"],
                 execution_id=exec_id,
+                generated_response_text=raw_text,                                              # NOVO
+                model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(self.ollama, task["model_name"]),  # NOVO
                 )
 
                 elapsed = time.perf_counter() - start_t

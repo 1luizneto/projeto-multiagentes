@@ -20,6 +20,10 @@ logger = logging.getLogger("ollama_metrics")
 NS_PER_SECOND = 1_000_000_000
 NS_PER_MS = 1_000_000
 
+# US-16b: cache em memória do tamanho em disco por modelo (não muda
+# durante um benchmark, evita consultar o Ollama a cada repetição).
+_MODEL_DISK_SIZE_CACHE: dict[str, int] = {}
+
 CAMPOS_ESPERADOS = (
     "total_duration",
     "load_duration",
@@ -96,6 +100,8 @@ def registrar_repeticao(
     repetition_number: int,
     execution_log=None,
     execution_id: Optional[str] = None,
+    generated_response_text: str = "",       # NOVO
+    model_disk_size_bytes: Optional[int] = None, 
 ) -> OllamaMetric:
     """
     Registra UMA repetição individual de chamada ao Ollama.
@@ -131,6 +137,8 @@ def registrar_repeticao(
         ttft_ms=metricas.ttft_ms,
         has_missing_fields=metricas.has_missing_fields,
         raw_response=resposta_ollama,
+        generated_response_text=generated_response_text,     # NOVO
+        model_disk_size_bytes=model_disk_size_bytes,  
     )
 
     if metricas.has_missing_fields:
@@ -161,6 +169,37 @@ def registrar_repeticoes_em_lote(
         )
         for i, resposta in enumerate(respostas, start=1)
     ]
+
+def obter_tamanho_em_disco_do_modelo(ollama_service, model_name: str) -> Optional[int]:
+    """
+    Retorna o tamanho em disco (bytes) do modelo, consultando a lista de
+    modelos instalados no Ollama (`ollama_service.list_models()`).
+
+    Resultado é cacheado em memória por nome de modelo, já que o tamanho
+    não muda durante a execução de um benchmark — evita uma chamada de
+    rede extra a cada repetição.
+
+    Não lança exceção: se o Ollama estiver indisponível ou o modelo não
+    for encontrado, retorna None sem quebrar a coleta.
+    """
+    if model_name in _MODEL_DISK_SIZE_CACHE:
+        return _MODEL_DISK_SIZE_CACHE[model_name]
+
+    try:
+        modelos = ollama_service.list_models()
+        for modelo in modelos:
+            nome_modelo = modelo.get("name") or modelo.get("model")
+            if nome_modelo == model_name:
+                tamanho = modelo.get("size")
+                if tamanho is not None:
+                    _MODEL_DISK_SIZE_CACHE[model_name] = tamanho
+                return tamanho
+    except Exception as e:
+        logger.warning(
+            "Não foi possível obter o tamanho em disco do modelo '%s': %s", model_name, e
+        )
+
+    return None
 
 
 # =====================================================================

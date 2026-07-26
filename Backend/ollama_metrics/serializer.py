@@ -20,6 +20,8 @@ class OllamaMetricSerializer(serializers.ModelSerializer):
             "tokens_per_second",
             "ttft_ms",
             "has_missing_fields",
+            "generated_response_text",
+            "model_disk_size_bytes",
             "created_at",
         ]
         # essa API só expõe o que o services.py já calculou e salvou;
