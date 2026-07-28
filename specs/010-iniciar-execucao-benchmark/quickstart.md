@@ -6,6 +6,7 @@
 - Django server rodando: `cd Backend && python manage.py runserver` (o `post_migrate` signal já popula os 6 perfis-base automaticamente, ver `hardware_profiles/apps.py`)
 - Ollama instalado no host com ao menos um modelo já baixado (`ollama pull llama3` ou similar) — o container restrito monta os modelos já existentes, não baixa de novo (ver `research.md`, Decisão 3)
 - Um `SlmModel` cadastrado (US-05) apontando pra esse modelo já baixado, com `is_downloaded=True`
+- ⚠️ Feche processos pesados do host (outros containers, builds, jogos, etc.) antes de iniciar a coleta de métricas — CPU/RAM concorrentes fora do benchmark contaminam as medições de consumo de recursos (US-15) e de tempo de resposta.
 
 ## Cenários de Validação
 
