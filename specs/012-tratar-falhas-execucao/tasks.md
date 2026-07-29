@@ -99,9 +99,9 @@ description: "Task list for US-12 — Tratar Falhas Durante a Execução"
 
 ## Phase Final: Polish & Cross-Cutting Concerns
 
-- [ ] T020 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — todos os testes (existentes + novos desta US) devem passar sem regressões
-- [ ] T021 [P] Validar manualmente os cenários 1–3 de `specs/012-tratar-falhas-execucao/quickstart.md` (status `SKIPPED`, contagem `skipped` em `/progresso/`, motivo estruturado em células `FAILED`) contra um servidor Django real com Docker + Ollama ativos
-- [ ] T022 [P] Validar o cenário 4 do mesmo quickstart (timeout forçado com constante reduzida temporariamente) — reverter `INFERENCE_TIMEOUT_SECONDS` para 120 antes de finalizar
+- [X] T020 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — todos os testes (existentes + novos desta US) devem passar sem regressões
+- [X] T021 [P] Validar manualmente os cenários 1–3 de `specs/012-tratar-falhas-execucao/quickstart.md` (status `SKIPPED`, contagem `skipped` em `/progresso/`, motivo estruturado em células `FAILED`) contra um servidor Django real com Docker + Ollama ativos
+- [X] T022 [P] Validar o cenário 4 do mesmo quickstart (timeout forçado com constante reduzida temporariamente) — reverter `INFERENCE_TIMEOUT_SECONDS` para 120 antes de finalizar
 
 ---
 
