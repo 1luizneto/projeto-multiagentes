@@ -14,6 +14,7 @@ from benchmarks.models import (
     TextPrompt,
 )
 from benchmarks.services import BenchmarkExecutor, ExecutionStrategy
+from benchmarks.services.benchmark_executor import INFERENCE_TIMEOUT_SECONDS
 from hardware_profiles.models import HardwareProfile
 
 
@@ -327,7 +328,9 @@ class TestBenchmarkExecutorHardwareProfiles:
         executor = BenchmarkExecutor()
         executor.execute_all(executor_setup)
 
-        mock_ollama_class.assert_any_call(host="http://localhost:32768")
+        mock_ollama_class.assert_any_call(
+            host="http://localhost:32768", timeout=INFERENCE_TIMEOUT_SECONDS
+        )
 
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
