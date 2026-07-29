@@ -309,6 +309,9 @@ class BenchmarkExecutor:
         failed = benchmark.executions.filter(
             status__in=[ExecutionStatus.FAILED, ExecutionStatus.TIMEOUT]
         ).count()
+        skipped = benchmark.executions.filter(
+            status=ExecutionStatus.SKIPPED
+        ).count()
         cancelled = benchmark.executions.filter(
             status=ExecutionStatus.CANCELLED
         ).count()
@@ -316,7 +319,7 @@ class BenchmarkExecutor:
             status=ExecutionStatus.PENDING
         ).count()
 
-        processed = completed + failed + cancelled
+        processed = completed + skipped + failed + cancelled
         percentage = round((processed / total) * 100, 2)
 
         return {
@@ -325,6 +328,7 @@ class BenchmarkExecutor:
             "percentage": percentage,
             "total_executions": total,
             "completed": completed,
+            "skipped": skipped,
             "failed": failed,
             "cancelled": cancelled,
             "pending": pending,
@@ -380,7 +384,7 @@ class BenchmarkExecutor:
         if task["is_multimodal"] and task["model_type"] == ModelType.TEXT:
             if task["can_be_skipped"]:
                 return exec_id, {
-                    "status": ExecutionStatus.COMPLETED,
+                    "status": ExecutionStatus.SKIPPED,
                     "generated_response": (
                         "[SKIPPED] O modelo não possui suporte a visão"
                         " computacional."
