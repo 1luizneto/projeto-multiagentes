@@ -13,6 +13,7 @@ class ExecutionStatus(models.TextChoices):
     FAILED = "FAILED", "Falha"
     CANCELLED = "CANCELLED", "Cancelado"
     TIMEOUT = "TIMEOUT", "Timeout"
+    SKIPPED = "SKIPPED", "Pulada"
 
 
 class Execution(models.Model):
