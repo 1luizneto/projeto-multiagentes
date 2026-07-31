@@ -14,6 +14,7 @@ class OllamaMetricAdmin(admin.ModelAdmin):
         "tokens_per_second",
         "ttft_ms",
         "has_missing_fields",
+        "model_disk_size_bytes",
         "created_at",
     )
     list_filter = ("model_name", "has_missing_fields")
@@ -31,6 +32,9 @@ class ResourceUsageSampleAdmin(admin.ModelAdmin):
         "avg_cpu_percent",
         "sampling_method",
         "sample_count",
+        "min_cpu_freq_mhz",          # NOVO
+        "max_temperature_celsius",   # NOVO
+        "throttling_suspected",  
         "created_at",
     )
     list_filter = ("model_name", "sampling_method")
