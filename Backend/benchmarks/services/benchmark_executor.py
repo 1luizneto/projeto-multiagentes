@@ -28,10 +28,9 @@ from ollama_metrics.services import registrar_repeticao
 
 logger = logging.getLogger(__name__)
 
-# US-12 (FR-001): tempo máximo fixo para uma chamada de inferência antes de
-# marcar a célula como falha por timeout. Não configurável nesta US — ver
-# Assumptions em specs/012-tratar-falhas-execucao/spec.md (US-13 introduz a
-# configuração pelo usuário).
+# Timeout padrão de fallback (usado só se, por algum motivo, uma lista de
+# tasks vazia chegar em _run_profile_cells). O valor efetivo, configurável
+# por benchmark, vem de BenchmarkConfig.timeout_seconds (US-17).
 INFERENCE_TIMEOUT_SECONDS = 120
 
 class ExecutionStrategy:
@@ -210,9 +209,16 @@ class BenchmarkExecutor:
                 },
             ) as container:
                 porta = executor_container.obter_porta_publicada(container)
+                # US-17: timeout configurável por benchmark, em vez do
+                # INFERENCE_TIMEOUT_SECONDS fixo da US-12. Todas as tasks
+                # deste perfil pertencem ao mesmo benchmark, logo têm o
+                # mesmo timeout_seconds.
+                timeout_seconds = (
+                    tasks[0]["timeout_seconds"] if tasks else INFERENCE_TIMEOUT_SECONDS
+                )
                 svc = OllamaService(
                     host=f"http://localhost:{porta}",
-                    timeout=INFERENCE_TIMEOUT_SECONDS,
+                    timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
 
@@ -373,6 +379,7 @@ class BenchmarkExecutor:
             "can_be_skipped": (
                 exec_obj.prompt.multimodalprompt.can_be_skipped if is_mm else False
             ),
+            "timeout_seconds": exec_obj.benchmark.timeout_seconds,
         }
 
     def _process_task(
@@ -423,26 +430,28 @@ class BenchmarkExecutor:
                     raw_text = res.get("message", {}).get("content", "")
                 else:
                     res, amostragem = medir_recursos_durante(
-                    svc.generate_response,
-                    model_name=task["model_name"],
-                    prompt=task["prompt_text"],
-                    options=options,
-                )
-                raw_text = res.get("response", "")
+                        svc.generate_response,
+                        model_name=task["model_name"],
+                        prompt=task["prompt_text"],
+                        options=options,
+                    )
+                    raw_text = res.get("response", "")
 
                 registrar_amostragem_recursos(
-                amostragem,
-                execution_id=exec_id,
-                model_name=task["model_name"],
-                repetition_number=task["attempt_number"],
+                    amostragem,
+                    execution_id=exec_id,
+                    model_name=task["model_name"],
+                    repetition_number=task["attempt_number"],
                 )
-                registrar_repeticao(          # <-- NOVO
-                res,
-                model_name=task["model_name"],
-                repetition_number=task["attempt_number"],
-                execution_id=exec_id,
-                generated_response_text=raw_text,                                              # NOVO
-                model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(svc, task["model_name"]),  # NOVO (US-16)
+                registrar_repeticao(
+                    res,
+                    model_name=task["model_name"],
+                    repetition_number=task["attempt_number"],
+                    execution_id=exec_id,
+                    generated_response_text=raw_text,
+                    model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(
+                        svc, task["model_name"]
+                    ),
                 )
 
                 elapsed = time.perf_counter() - start_t
@@ -460,6 +469,7 @@ class BenchmarkExecutor:
                     "generated_tokens": tokens,
                     "metrics": metrics,
                 }
+
             except Exception as e:
                 if oom_check is not None and oom_check():
                     profile_name = task.get("profile_name") or "?"
@@ -471,14 +481,15 @@ class BenchmarkExecutor:
                         ),
                     }
                 elif isinstance(e, httpx.TimeoutException):
-                    # US-12 (FR-002): timeout não é retentado — uma chamada
-                    # que já travou tende a travar de novo, só multiplicando
-                    # o tempo perdido.
+                    # US-12/US-17: timeout não é retentado — uma chamada que
+                    # já travou tende a travar de novo. O limite vem da
+                    # configuração do benchmark (timeout_seconds), não mais
+                    # de um valor fixo.
                     return exec_id, {
                         "status": ExecutionStatus.TIMEOUT,
                         "error": (
                             "Timeout: modelo não respondeu em"
-                            f" {INFERENCE_TIMEOUT_SECONDS}s."
+                            f" {task['timeout_seconds']}s."
                         ),
                     }
                 if attempt == max_retries:

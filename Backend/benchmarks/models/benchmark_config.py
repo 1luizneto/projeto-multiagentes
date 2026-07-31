@@ -52,7 +52,19 @@ class BenchmarkConfig(models.Model):
         if self.number_of_executions < 1:
             raise ValidationError({
                 "number_of_executions": (
-                    "O número de execuções deve ser maior ou igual a 1."
+                "O número de execuções deve ser maior ou igual a 1."
+                )
+            })
+
+        timeout_seconds = models.PositiveIntegerField(
+        default=120,
+        help_text="Tempo máximo (em segundos) que uma inferência pode levar antes de ser abortada e marcada como TIMEOUT.",
+        )
+
+        if self.timeout_seconds < 1:
+            raise ValidationError({
+                "timeout_seconds": (
+                "O timeout deve ser maior ou igual a 1 segundo."
                 )
             })
 
