@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -36,9 +37,12 @@ export default function RootLayout({
               {/* Removi o w-full. O flex-1 já preenche o espaço restante perfeitamente */}
               <main className="flex-1 overflow-y-auto relative bg-transparent">
                 {/* Header nativo para o trigger no mobile */}
-                <header className="sticky top-0 z-50 flex h-14 items-center gap-4 bg-background/80 px-4 backdrop-blur md:hidden">
-                  <SidebarTrigger />
-                  <span className="font-bold text-sm">Menu</span>
+                <header className="sticky top-0 z-50 flex h-14 items-center justify-between gap-4 bg-background/80 px-4 backdrop-blur md:hidden">
+                  <div className="flex items-center gap-4">
+                    <SidebarTrigger />
+                    <span className="font-bold text-sm">Menu</span>
+                  </div>
+                  <ThemeToggle />
                 </header>
 
                 {children}
