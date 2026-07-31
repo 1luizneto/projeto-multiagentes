@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Toaster } from "@/components/ui/sonner"; // 1. Importe o Toaster
+import { Toaster } from "@/components/ui/sonner";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip"; // 1. Importado aqui
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -18,15 +21,32 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${inter.className} antialiased`}>
+      <body className={`${inter.className} antialiased flex h-screen overflow-hidden`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark" // Iniciando no modo escuro confortável
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
-          {children}
-          <Toaster position="top-right" richColors /> {/* 2. Adicione aqui */}
+          {/* 2. Envolvendo a estrutura com o TooltipProvider */}
+          <TooltipProvider>
+            <SidebarProvider>
+              <AppSidebar />
+
+              {/* Removi o w-full. O flex-1 já preenche o espaço restante perfeitamente */}
+              <main className="flex-1 overflow-y-auto relative bg-transparent">
+                {/* Header nativo para o trigger no mobile */}
+                <header className="sticky top-0 z-50 flex h-14 items-center gap-4 bg-background/80 px-4 backdrop-blur md:hidden">
+                  <SidebarTrigger />
+                  <span className="font-bold text-sm">Menu</span>
+                </header>
+
+                {children}
+              </main>
+            </SidebarProvider>
+          </TooltipProvider>
+
+          <Toaster position="top-right" richColors />
         </ThemeProvider>
       </body>
     </html>
