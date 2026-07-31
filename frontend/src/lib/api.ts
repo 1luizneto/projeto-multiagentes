@@ -2,6 +2,18 @@
 const BASE_URL =
   "https://pointless-upriver-definite.ngrok-free.dev/api/v1";
 
+export class APIError extends Error {
+  status: number;
+  data: any;
+
+  constructor(message: string, status: number, data: any) {
+    super(message);
+    this.name = "APIError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
 export async function fetchAPI(endpoint: string, options: RequestInit = {}) {
   let token = null;
   if (typeof window !== "undefined") {
@@ -25,7 +37,12 @@ export async function fetchAPI(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.detail || `Erro na requisição: ${response.status}`);
+    const detail = errorData?.detail;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : `Erro na requisição: ${response.status}`;
+    throw new APIError(message, response.status, errorData);
   }
 
   if (response.status === 204) return null;
