@@ -13,6 +13,7 @@ class ExecutionStatus(models.TextChoices):
     FAILED = "FAILED", "Falha"
     CANCELLED = "CANCELLED", "Cancelado"
     TIMEOUT = "TIMEOUT", "Timeout"
+    SKIPPED = "SKIPPED", "Pulada"
 
 
 class Execution(models.Model):
@@ -23,7 +24,14 @@ class Execution(models.Model):
         related_name="executions",
     )
     model = models.ForeignKey(SlmModel, on_delete=models.PROTECT)
-    prompt = models.ForeignKey(TextPrompt, on_delete=models.PROTECT)
+    hardware_profile = models.ForeignKey(
+        "hardware_profiles.HardwareProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="executions",
+    )
+    prompt = models.ForeignKey(TextPrompt, on_delete=models.CASCADE)
     attempt_number = models.IntegerField()
     generated_response = models.TextField(null=True, blank=True)
     response_time = models.FloatField(

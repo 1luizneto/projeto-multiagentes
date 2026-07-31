@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,12 +21,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-gxl1a8d5($#(%cc%(*!&g6rk1hqr0n*iqc8=^^)h#p=xu4ql8#'
+# Em deploy (Docker/VPS), defina DJANGO_SECRET_KEY no ambiente (.env) —
+# o valor abaixo só serve de fallback pra rodar localmente sem configurar nada.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-gxl1a8d5($#(%cc%(*!&g6rk1hqr0n*iqc8=^^)h#p=xu4ql8#',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()
+]
 
 
 # Application definition
@@ -42,7 +50,8 @@ INSTALLED_APPS = [
     'benchmarks.apps.BenchmarksConfig',
     'hardware_profiles',
     'execucao_benchmark',
-    'ollama_metrics'
+    'ollama_metrics',
+    'corsheaders'
 ]
 
 REST_FRAMEWORK = {
@@ -58,9 +67,14 @@ SPECTACULAR_SETTINGS = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# US-10: limite máximo de perfis de hardware associáveis a um único benchmark.
+# Parâmetro configurável (não hardcoded no validador) para facilitar ajuste futuro.
+MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -94,7 +108,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Em deploy, DJANGO_DB_PATH aponta pra um volume persistente
+        # (ex.: /data/db.sqlite3) — sem a variável, cai no comportamento
+        # local de sempre (arquivo dentro da própria pasta do projeto).
+        'NAME': os.environ.get('DJANGO_DB_PATH', str(BASE_DIR / 'db.sqlite3')),
     }
 }
 
@@ -156,5 +173,32 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        "benchmarks": {
+            "handlers": ["console_json"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "execucao_benchmark": {
+            "handlers": ["console_json"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
+
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+] + [
+    o.strip() for o in os.environ.get('DJANGO_CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
+]
+
+# Header extra usado pelo frontend pra evitar a página de aviso do ngrok
+# (plano free) quando o backend está exposto via túnel — sem isso, o
+# preflight (OPTIONS) do navegador rejeita a requisição antes mesmo dela
+# chegar nas views.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    "ngrok-skip-browser-warning",
+]

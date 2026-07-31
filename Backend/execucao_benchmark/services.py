@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from contextlib import contextmanager
 from docker.errors import DockerException
 
-logger = logging.getLogger("docker_runner")
+logger = logging.getLogger(__name__)
 
 @dataclass
 class HardwareSimples:
@@ -85,8 +85,89 @@ class ExecutorDeContainer:
 
                 logger.info("Container finalizado")
 
+    # CONTAINER DE LONGA DURAÇÃO (US-10): não espera saída, fica de pé
+    # recebendo requisições (ex.: servidor Ollama restrito por perfil) até
+    # ser explicitamente encerrado pelo `with`. Diferente de `rodar_container`,
+    # que é para jobs one-shot que rodam um comando e terminam sozinhos.
+
+    @contextmanager
+    def iniciar_servico_restrito(self, imagem, perfil, portas, volumes=None, comando=None):
+
+        container = None
+        container_id = None
+
+        try:
+            container = self.client.containers.run(
+                image=imagem,
+                command=comando,
+                detach=True,
+
+                nano_cpus=int(perfil.cpu * 1_000_000_000),
+
+                mem_limit=f"{perfil.memoria_mb}m",
+
+                memswap_limit=f"{perfil.memoria_mb * 2}m"
+                if perfil.permite_swap else f"{perfil.memoria_mb}m",
+
+                ports=portas,
+                volumes=volumes,
+            )
+
+            container.reload()
+            container_id = container.id
+
+            # US-11b (FR-004): log de início correlacionável por container_id
+            # com o log de encerramento abaixo, pra permitir auditar que
+            # nunca houve sobreposição entre containers restritos.
+            logger.info(
+                "Container restrito iniciado",
+                extra={
+                    "container_id": container_id,
+                    "cpu": perfil.cpu,
+                    "memoria_mb": perfil.memoria_mb,
+                },
+            )
+
+            yield container
+
+        finally:
+            if container:
+                try:
+                    container.reload()
+
+                    if container.status == "running":
+                        container.stop()
+
+                    container.remove(force=True)
+
+                except Exception as e:
+                    logger.warning(f"Erro ao limpar container de serviço restrito: {e}")
+
+                logger.info(
+                    "Container de serviço restrito finalizado",
+                    extra={"container_id": container_id},
+                )
+
+    def obter_porta_publicada(self, container, porta_interna="11434/tcp", tentativas=5, intervalo_segundos=0.5):
+        # Pequena retentativa: logo após o container subir, a stack de rede
+        # do Docker (especialmente no Docker Desktop recém-iniciado) pode
+        # levar um instante pra atribuir a porta publicada — validado
+        # empiricamente durante a US-10 (condição de corrida real, não
+        # hipotética).
+        for tentativa in range(tentativas):
+            container.reload()
+            portas = container.attrs["NetworkSettings"]["Ports"].get(porta_interna)
+            if portas:
+                return portas[0]["HostPort"]
+            if tentativa < tentativas - 1:
+                time.sleep(intervalo_segundos)
+
+        raise RuntimeError(
+            f"Porta {porta_interna} não foi publicada para o container {container.id[:12]}."
+        )
+
     # LÊ SE MORREU POR MEMÓRIA
-   
+
     def verificou_oom(self, container):
         container.reload()
         return container.attrs["State"].get("OOMKilled", False)

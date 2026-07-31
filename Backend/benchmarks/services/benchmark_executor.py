@@ -1,9 +1,20 @@
 import logging
+import os
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
+import httpx
 from django.db import transaction
-
+from ollama import ResponseError
+from execucao_benchmark.services import (
+    ExecutorDeContainer,
+    HardwareSimples,
+    docker_esta_rodando,
+)
+from ollama_metrics.services import (
+    medir_recursos_durante,
+    obter_tamanho_em_disco_do_modelo,
+    registrar_amostragem_recursos,
+)
 from benchmarks.models import (
     BenchmarkConfig,
     BenchmarkStatus,
@@ -13,15 +24,15 @@ from benchmarks.models import (
 )
 from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
+from ollama_metrics.services import registrar_repeticao
 
 logger = logging.getLogger(__name__)
 
-from ollama_metrics.services import (
-    medir_recursos_durante,
-    obter_tamanho_em_disco_do_modelo,
-    registrar_amostragem_recursos,
-    registrar_repeticao,
-)
+# US-12 (FR-001): tempo máximo fixo para uma chamada de inferência antes de
+# marcar a célula como falha por timeout. Não configurável nesta US — ver
+# Assumptions em specs/012-tratar-falhas-execucao/spec.md (US-13 introduz a
+# configuração pelo usuário).
+INFERENCE_TIMEOUT_SECONDS = 120
 
 class ExecutionStrategy:
     SEQUENTIAL = "SEQUENTIAL"
@@ -45,21 +56,24 @@ class BenchmarkExecutor:
 
         executions_to_create = []
         models = list(benchmark.slm_models.all())
+        profiles = list(benchmark.hardware_profiles.all())
         prompts = list(benchmark.prompts.all())
         total_attempts = benchmark.number_of_executions
 
-        for model in models:
-            for prompt in prompts:
-                for attempt in range(1, total_attempts + 1):
-                    executions_to_create.append(
-                        Execution(
-                            benchmark=benchmark,
-                            model=model,
-                            prompt=prompt,
-                            attempt_number=attempt,
-                            status=ExecutionStatus.PENDING,
+        for profile in profiles:
+            for model in models:
+                for prompt in prompts:
+                    for attempt in range(1, total_attempts + 1):
+                        executions_to_create.append(
+                            Execution(
+                                benchmark=benchmark,
+                                model=model,
+                                hardware_profile=profile,
+                                prompt=prompt,
+                                attempt_number=attempt,
+                                status=ExecutionStatus.PENDING,
+                            )
                         )
-                    )
 
         Execution.objects.bulk_create(executions_to_create)
         benchmark.status = BenchmarkStatus.READY
@@ -89,8 +103,25 @@ class BenchmarkExecutor:
         benchmark: BenchmarkConfig,
         strategy: str = ExecutionStrategy.SEQUENTIAL,
     ) -> dict[str, Any]:
+        # `strategy` é aceito por compatibilidade com o contrato da API, mas é
+        # ignorado a partir da US-10: com perfil de hardware associado (agora
+        # obrigatório, FR-002), a execução é sempre estritamente sequencial —
+        # nunca dois containers restritos rodando ao mesmo tempo no host
+        # (ver research.md, Decisões 1 e 7).
         if benchmark.status == BenchmarkStatus.RUNNING:
             raise RuntimeError("Este benchmark já se encontra em execução.")
+
+        profiles = list(benchmark.hardware_profiles.all())
+        if not profiles:
+            raise RuntimeError(
+                "É necessário associar ao menos um perfil de hardware antes de"
+                " iniciar a execução."
+            )
+        if not docker_esta_rodando():
+            raise RuntimeError(
+                "Ambiente de restrição de hardware (Docker) indisponível —"
+                " não é possível iniciar a execução."
+            )
 
         pending_qs = benchmark.executions.filter(status=ExecutionStatus.PENDING)
         if not pending_qs.exists():
@@ -99,54 +130,150 @@ class BenchmarkExecutor:
 
         benchmark.status = BenchmarkStatus.RUNNING
         benchmark.save()
+        logger.info(
+            "Iniciando execução do benchmark",
+            extra={"benchmark_id": str(benchmark.id), "profiles": len(profiles)},
+        )
 
         options = benchmark.generation_parameters.get_ollama_payload()
-        workers_map = {
-            ExecutionStrategy.SEQUENTIAL: 1,
-            ExecutionStrategy.PARALLEL_2: 2,
-            ExecutionStrategy.PARALLEL_4: 4,
-            ExecutionStrategy.PARALLEL_MAX: 8,
-        }
-        max_workers = workers_map.get(strategy.upper(), 1)
 
-        tasks_payload = [
-            self._build_task_payload(exec_obj)
-            for exec_obj in pending_qs.select_related("model", "prompt")
-        ]
+        for profile in profiles:
+            benchmark.refresh_from_db()
+            if benchmark.status != BenchmarkStatus.RUNNING:
+                break
 
-        if max_workers == 1:
-            for task in tasks_payload:
-                benchmark.refresh_from_db()
-                if benchmark.status != BenchmarkStatus.RUNNING:
-                    break
+            profile_tasks = [
+                self._build_task_payload(exec_obj)
+                for exec_obj in pending_qs.filter(
+                    hardware_profile=profile
+                ).select_related("model", "prompt", "hardware_profile")
+            ]
+            if not profile_tasks:
+                continue
 
-                exec_id, result_data = self._process_task(task, options)
-                Execution.objects.filter(pk=exec_id).update(**result_data)
-        else:
-            # Isolamento de concorrência: Threads executam apenas I/O de rede HTTP.
-            # Escritas no SQLite ocorrem estritamente na thread principal para evitar Database Locked.
-            with ThreadPoolExecutor(max_workers=max_workers) as executor:
-                future_to_task = {
-                    executor.submit(self._process_task, task, options): task
-                    for task in tasks_payload
-                }
-
-                for future in as_completed(future_to_task):
-                    benchmark.refresh_from_db()
-                    if benchmark.status != BenchmarkStatus.RUNNING:
-                        for f in future_to_task:
-                            f.cancel()
-                        break
-
-                    exec_id, result_data = future.result()
-                    Execution.objects.filter(pk=exec_id).update(**result_data)
+            try:
+                self._run_profile_cells(profile, profile_tasks, options)
+            except Exception as e:
+                # Falha de infraestrutura (container não sobe, timeout de
+                # prontidão, etc.) para este perfil — não deve travar o
+                # benchmark em RUNNING para sempre nem impedir os demais
+                # perfis de rodar. As células pendentes deste perfil são
+                # marcadas como falha; a execução segue para o próximo perfil.
+                logger.warning(
+                    "Falha de infraestrutura ao processar perfil; células"
+                    " pendentes marcadas como falha.",
+                    extra={"hardware_profile_id": profile.id, "error": str(e)},
+                )
+                pending_qs.filter(hardware_profile=profile).update(
+                    status=ExecutionStatus.FAILED,
+                    error=f"Falha de infraestrutura no perfil '{profile.name}': {e}",
+                )
 
         benchmark.refresh_from_db()
         if benchmark.status == BenchmarkStatus.RUNNING:
             benchmark.status = BenchmarkStatus.COMPLETED
             benchmark.save()
 
+        logger.info(
+            "Execução do benchmark finalizada",
+            extra={"benchmark_id": str(benchmark.id), "status": benchmark.status},
+        )
         return self.get_progress(benchmark)
+
+    def _run_profile_cells(
+        self, profile, tasks: list[dict[str, Any]], options: dict[str, Any]
+    ) -> None:
+        perfil_simples = HardwareSimples(cpu=profile.vcpus, memoria_mb=profile.ram_mb)
+        executor_container = ExecutorDeContainer()
+        remaining = list(tasks)
+
+        logger.info(
+            "Iniciando processamento das células do perfil",
+            extra={"hardware_profile_id": profile.id, "hardware_profile": profile.name},
+        )
+
+        while remaining:
+            with executor_container.iniciar_servico_restrito(
+                imagem="ollama/ollama",
+                perfil=perfil_simples,
+                portas={"11434/tcp": None},
+                volumes={
+                    # rw: o processo `ollama serve` precisa gravar em
+                    # /root/.ollama mesmo sem baixar modelo novo (ex.: gera
+                    # sua chave de identidade `id_ed25519` na primeira vez) —
+                    # montagem somente leitura faz o container morrer no
+                    # startup (validado empiricamente durante a US-10).
+                    os.path.expanduser("~/.ollama"): {
+                        "bind": "/root/.ollama",
+                        "mode": "rw",
+                    }
+                },
+            ) as container:
+                porta = executor_container.obter_porta_publicada(container)
+                svc = OllamaService(
+                    host=f"http://localhost:{porta}",
+                    timeout=INFERENCE_TIMEOUT_SECONDS,
+                )
+                self._wait_for_service_ready(svc)
+
+                processed = []
+                for task in remaining:
+                    exec_id, result_data = self._process_task(
+                        task,
+                        options,
+                        ollama_service=svc,
+                        oom_check=lambda c=container: executor_container.verificou_oom(c),
+                    )
+                    Execution.objects.filter(pk=exec_id).update(**result_data)
+                    processed.append(task)
+                    logger.info(
+                        "Célula processada",
+                        extra={
+                            "hardware_profile_id": profile.id,
+                            "execution_id": exec_id,
+                            "status": result_data.get("status"),
+                        },
+                    )
+
+                    cell_status = result_data.get("status")
+                    is_oom = cell_status == ExecutionStatus.FAILED and (
+                        "(OOM)" in (result_data.get("error") or "")
+                    )
+                    is_timeout = cell_status == ExecutionStatus.TIMEOUT
+                    if is_oom or is_timeout:
+                        # US-12 (FR-007): tanto OOM quanto timeout podem
+                        # deixar o container/serviço restrito num estado
+                        # indeterminado — reinicia antes da próxima célula
+                        # em vez de arriscar herdar esse estado.
+                        logger.warning(
+                            "Container do perfil reiniciado após falha"
+                            f" ({cell_status}); reiniciando para as células"
+                            " restantes.",
+                            extra={
+                                "hardware_profile_id": profile.id,
+                                "execution_id": exec_id,
+                                "status": cell_status,
+                            },
+                        )
+                        break
+
+                remaining = [t for t in remaining if t not in processed]
+
+    @staticmethod
+    def _wait_for_service_ready(
+        ollama_service: OllamaService,
+        timeout_seconds: int = 30,
+        interval_seconds: int = 1,
+    ) -> None:
+        deadline = time.time() + timeout_seconds
+        while time.time() < deadline:
+            if ollama_service.test_connection():
+                return
+            time.sleep(interval_seconds)
+        raise RuntimeError(
+            "Container Ollama restrito não ficou pronto a tempo (timeout de"
+            f" {timeout_seconds}s)."
+        )
 
     def cancel_benchmark(self, benchmark: BenchmarkConfig) -> None:
         benchmark.status = BenchmarkStatus.CANCELLED
@@ -180,8 +307,14 @@ class BenchmarkExecutor:
         completed = benchmark.executions.filter(
             status=ExecutionStatus.COMPLETED
         ).count()
+        # US-12 (FR-006): timeout é uma subcategoria de falha para efeito de
+        # relatório — o motivo detalhado continua disponível célula a célula
+        # (Execution.error/status), ver data-model.md.
         failed = benchmark.executions.filter(
-            status=ExecutionStatus.FAILED
+            status__in=[ExecutionStatus.FAILED, ExecutionStatus.TIMEOUT]
+        ).count()
+        skipped = benchmark.executions.filter(
+            status=ExecutionStatus.SKIPPED
         ).count()
         cancelled = benchmark.executions.filter(
             status=ExecutionStatus.CANCELLED
@@ -190,7 +323,7 @@ class BenchmarkExecutor:
             status=ExecutionStatus.PENDING
         ).count()
 
-        processed = completed + failed + cancelled
+        processed = completed + skipped + failed + cancelled
         percentage = round((processed / total) * 100, 2)
 
         return {
@@ -199,6 +332,7 @@ class BenchmarkExecutor:
             "percentage": percentage,
             "total_executions": total,
             "completed": completed,
+            "skipped": skipped,
             "failed": failed,
             "cancelled": cancelled,
             "pending": pending,
@@ -222,6 +356,14 @@ class BenchmarkExecutor:
             "attempt_number": exec_obj.attempt_number,
             "model_name": exec_obj.model.get_exact_version(),
             "model_type": exec_obj.model.model_type,
+            "hardware_profile_id": (
+                str(exec_obj.hardware_profile_id)
+                if exec_obj.hardware_profile_id
+                else None
+            ),
+            "profile_name": (
+                exec_obj.hardware_profile.name if exec_obj.hardware_profile else None
+            ),
             "prompt_text": exec_obj.prompt.text,
             "expected_response": exec_obj.prompt.expected_response,
             "is_multimodal": is_mm,
@@ -234,14 +376,19 @@ class BenchmarkExecutor:
         }
 
     def _process_task(
-        self, task: dict[str, Any], options: dict[str, Any]
+        self,
+        task: dict[str, Any],
+        options: dict[str, Any],
+        ollama_service: OllamaService | None = None,
+        oom_check: Any = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
+        svc = ollama_service or self.ollama
 
         if task["is_multimodal"] and task["model_type"] == ModelType.TEXT:
             if task["can_be_skipped"]:
                 return exec_id, {
-                    "status": ExecutionStatus.COMPLETED,
+                    "status": ExecutionStatus.SKIPPED,
                     "generated_response": (
                         "[SKIPPED] O modelo não possui suporte a visão"
                         " computacional."
@@ -267,7 +414,7 @@ class BenchmarkExecutor:
                 start_t = time.perf_counter()
                 if task["is_multimodal"]:
                     res, amostragem = medir_recursos_durante(
-                        self.ollama.multimodal_chat,
+                        svc.multimodal_chat,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
                         images_base64=[task["image_base64"]],
@@ -276,7 +423,7 @@ class BenchmarkExecutor:
                     raw_text = res.get("message", {}).get("content", "")
                 else:
                     res, amostragem = medir_recursos_durante(
-                    self.ollama.generate_response,
+                    svc.generate_response,
                     model_name=task["model_name"],
                     prompt=task["prompt_text"],
                     options=options,
@@ -295,7 +442,7 @@ class BenchmarkExecutor:
                 repetition_number=task["attempt_number"],
                 execution_id=exec_id,
                 generated_response_text=raw_text,                                              # NOVO
-                model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(self.ollama, task["model_name"]),  # NOVO
+                model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(svc, task["model_name"]),  # NOVO (US-16)
                 )
 
                 elapsed = time.perf_counter() - start_t
@@ -314,13 +461,40 @@ class BenchmarkExecutor:
                     "metrics": metrics,
                 }
             except Exception as e:
-                if attempt == max_retries:
+                if oom_check is not None and oom_check():
+                    profile_name = task.get("profile_name") or "?"
                     return exec_id, {
                         "status": ExecutionStatus.FAILED,
                         "error": (
+                            "Execução interrompida por limite de memória (OOM)"
+                            f" imposto pelo perfil '{profile_name}'."
+                        ),
+                    }
+                elif isinstance(e, httpx.TimeoutException):
+                    # US-12 (FR-002): timeout não é retentado — uma chamada
+                    # que já travou tende a travar de novo, só multiplicando
+                    # o tempo perdido.
+                    return exec_id, {
+                        "status": ExecutionStatus.TIMEOUT,
+                        "error": (
+                            "Timeout: modelo não respondeu em"
+                            f" {INFERENCE_TIMEOUT_SECONDS}s."
+                        ),
+                    }
+                if attempt == max_retries:
+                    if isinstance(e, ResponseError) and e.status_code == 404:
+                        error_message = (
+                            f"Falha ao carregar modelo '{task['model_name']}'"
+                            f" no container restrito: {e}"
+                        )
+                    else:
+                        error_message = (
                             f"Falha de inferência após {max_retries}"
                             f" retentativas: {str(e)}"
-                        ),
+                        )
+                    return exec_id, {
+                        "status": ExecutionStatus.FAILED,
+                        "error": error_message,
                     }
                 time.sleep(2**attempt)
 

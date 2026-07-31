@@ -30,6 +30,9 @@ class BenchmarkConfig(models.Model):
     )
 
     slm_models = models.ManyToManyField(SlmModel, related_name="benchmarks")
+    hardware_profiles = models.ManyToManyField(
+        "hardware_profiles.HardwareProfile", related_name="benchmarks"
+    )
     generation_parameters = models.OneToOneField(
         GenerationParameters, on_delete=models.PROTECT
     )

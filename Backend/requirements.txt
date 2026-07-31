@@ -1,11 +1,15 @@
 asgiref==3.11.1
 Django==6.0.6
+django-cors-headers==4.9.0
 djangorestframework==3.16.0
 docker==7.1.0
 drf-spectacular==0.30.0
+gunicorn==23.0.0
+httpx==0.28.1
 iniconfig==2.3.0
 ollama==0.6.2
 packaging==26.2
+Pillow==12.2.0
 pluggy==1.6.0
 Pygments==2.20.0
 pytest==8.4.0

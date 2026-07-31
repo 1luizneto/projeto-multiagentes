@@ -1,4 +1,6 @@
+import httpx
 import pytest
+from ollama import ResponseError
 from unittest.mock import MagicMock, patch
 from django.core.exceptions import ValidationError
 
@@ -14,11 +16,13 @@ from benchmarks.models import (
     TextPrompt,
 )
 from benchmarks.services import BenchmarkExecutor, ExecutionStrategy
+from benchmarks.services.benchmark_executor import INFERENCE_TIMEOUT_SECONDS
+from hardware_profiles.models import HardwareProfile
 
 
 @pytest.fixture
 def executor_setup(db):
-    """Fixture que prepara o terreno com 1 Modelo Textual, 1 Prompt e 2 Execuções exigidas."""
+    """Fixture que prepara o terreno com 1 Modelo Textual, 1 Perfil de Hardware, 1 Prompt e 2 Execuções exigidas."""
     params = GenerationParameters.objects.create(temperature=0.7)
     benchmark = BenchmarkConfig.objects.create(
         name="Motor Test", number_of_executions=2, generation_parameters=params
@@ -27,6 +31,8 @@ def executor_setup(db):
         name="llama3", tag="latest", exact_version="sha256:111", model_type=ModelType.TEXT, family = "ollama", size = "7B"
     )
     benchmark.slm_models.add(model)
+    profile = HardwareProfile.objects.create(name="2cpu-2gb-test", vcpus=2, ram_mb=2048)
+    benchmark.hardware_profiles.add(profile)
     TextPrompt.objects.create(
         benchmark_config=benchmark, label="q1", text="Olá mundo", expected_response="Olá"
     )
@@ -75,12 +81,16 @@ class TestBenchmarkExecutor:
     @patch("benchmarks.services.ollama_service.Client")
     def test_multimodal_soft_skip_for_text_model(self, mock_client_class, executor_setup):
         # Adicionar um prompt multimodal pulável a um modelo estritamente textual
+        tiny_png_base64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
+            "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        )
         MultimodalPrompt.objects.create(
             benchmark_config=executor_setup,
             label="img1",
             text="Analise",
-            image_base64="fake",
-            image_size=4,
+            image_base64=tiny_png_base64,
+            image_size=len(tiny_png_base64),
             can_be_skipped=True
         )
 
@@ -99,7 +109,7 @@ class TestBenchmarkExecutor:
         )
         
         for skipped in skipped_executions:
-            assert skipped.status == ExecutionStatus.COMPLETED
+            assert skipped.status == ExecutionStatus.SKIPPED
             assert "[SKIPPED]" in skipped.generated_response
             assert skipped.metrics.get("skipped") is True
             
@@ -136,11 +146,642 @@ class TestBenchmarkExecutor:
     def test_cancel_benchmark(self, executor_setup):
         executor = BenchmarkExecutor()
         executor.prepare_executions(executor_setup)
-        
+
         # Act
         executor.cancel_benchmark(executor_setup)
-        
+
         # Assert
         executor_setup.refresh_from_db()
         assert executor_setup.status == BenchmarkStatus.CANCELLED
         assert all(e.status == ExecutionStatus.CANCELLED for e in executor_setup.executions.all())
+
+
+@pytest.fixture
+def two_profile_setup(db):
+    """2 Modelos, 2 Perfis de Hardware, 1 Prompt, N=1 (matriz 2x2x1x1 = 4 células)."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Multi Perfil Test", number_of_executions=1, generation_parameters=params
+    )
+    model_a = SlmModel.objects.create(
+        name="llama3", tag="latest", exact_version="sha256:aaa", model_type=ModelType.TEXT, family="ollama", size="7B"
+    )
+    model_b = SlmModel.objects.create(
+        name="phi3", tag="latest", exact_version="sha256:bbb", model_type=ModelType.TEXT, family="ollama", size="3B"
+    )
+    benchmark.slm_models.add(model_a, model_b)
+    profile_1 = HardwareProfile.objects.create(name="perfil-1", vcpus=2, ram_mb=2048)
+    profile_2 = HardwareProfile.objects.create(name="perfil-2", vcpus=4, ram_mb=4096)
+    benchmark.hardware_profiles.add(profile_1, profile_2)
+    TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q1", text="Olá mundo", expected_response="Olá"
+    )
+    return benchmark
+
+
+def _mock_container_cm(container_mock):
+    """Constrói um mock de context manager, como o retorno de iniciar_servico_restrito."""
+    cm = MagicMock()
+    cm.__enter__.return_value = container_mock
+    cm.__exit__.return_value = False
+    return cm
+
+
+class _TrackingContainerCM:
+    """Context manager que registra entrada/saída num tracker compartilhado
+    (US-11b), pra provar formalmente que `execute_all` nunca tem mais de um
+    container restrito ativo ao mesmo tempo — mesmo mecanismo de
+    `_mock_container_cm`, mas instrumentado."""
+
+    def __init__(self, container_mock, tracker):
+        self._container = container_mock
+        self._tracker = tracker
+
+    def __enter__(self):
+        self._tracker["active"] += 1
+        self._tracker["snapshots"].append(self._tracker["active"])
+        self._tracker["events"].append(("enter", self._container.id))
+        return self._container
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self._tracker["active"] -= 1
+        self._tracker["snapshots"].append(self._tracker["active"])
+        self._tracker["events"].append(("exit", self._container.id))
+        return False
+
+
+@pytest.mark.django_db
+class TestBenchmarkExecutorHardwareProfiles:
+    def test_prepare_executions_creates_full_matrix_with_profiles(self, two_profile_setup):
+        executor = BenchmarkExecutor()
+
+        created_count = executor.prepare_executions(two_profile_setup)
+
+        # 2 modelos * 2 perfis * 1 prompt * 1 execução = 4
+        assert created_count == 4
+        assert two_profile_setup.executions.count() == 4
+        profile_ids_used = set(
+            two_profile_setup.executions.values_list("hardware_profile_id", flat=True)
+        )
+        assert profile_ids_used == set(
+            two_profile_setup.hardware_profiles.values_list("id", flat=True)
+        )
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execute_all_forces_sequential_when_profiles_present(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+
+        # strategy PARALLEL_4 é solicitada, mas deve ser ignorada por completo
+        progress = executor.execute_all(two_profile_setup, strategy="PARALLEL_4")
+
+        assert progress["percentage"] == 100.0
+        # Um container por perfil (2 perfis) — nunca simultâneos, pois
+        # `iniciar_servico_restrito` só é chamado de novo depois do `with`
+        # anterior já ter saído (mock context manager síncrono).
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_oom_failure_has_no_retry_and_restarts_container(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+        mock_executor_instance.verificou_oom.return_value = True
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Primeira chamada (célula 1) falha -> vira OOM; segunda (célula 2) sucede
+        mock_ollama_instance.generate_response.side_effect = [
+            Exception("conexão perdida - servidor morreu"),
+            {"response": "ok", "eval_count": 7},
+        ]
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        executions = list(executor_setup.executions.order_by("attempt_number"))
+        assert len(executions) == 2
+
+        failed = [e for e in executions if e.status == ExecutionStatus.FAILED]
+        completed = [e for e in executions if e.status == ExecutionStatus.COMPLETED]
+        assert len(failed) == 1
+        assert len(completed) == 1
+        assert "(OOM)" in failed[0].error
+
+        # Sem retry: só 1 chamada ao client para a célula que falhou + 1 para a que sucedeu
+        assert mock_ollama_instance.generate_response.call_count == 2
+        # Container reiniciado: iniciar_servico_restrito chamado 2 vezes
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_timeout_failure_has_no_retry_and_restarts_container(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-12 (US1): uma célula cuja chamada ao Ollama estoura o timeout
+        fica TIMEOUT, sem retry, e o container do perfil é recriado antes da
+        próxima célula (FR-001/FR-002/FR-007)."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+        # Sem OOM neste cenário — precisa ser explícito, pois um MagicMock
+        # não configurado é truthy por padrão e mascararia o caminho de
+        # timeout com o de OOM.
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Primeira chamada (célula 1) trava -> vira TIMEOUT; segunda (célula 2) sucede
+        mock_ollama_instance.generate_response.side_effect = [
+            httpx.ReadTimeout("timed out"),
+            {"response": "ok", "eval_count": 7},
+        ]
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        executions = list(executor_setup.executions.order_by("attempt_number"))
+        assert len(executions) == 2
+
+        timed_out = [e for e in executions if e.status == ExecutionStatus.TIMEOUT]
+        completed = [e for e in executions if e.status == ExecutionStatus.COMPLETED]
+        assert len(timed_out) == 1
+        assert len(completed) == 1
+        assert "Timeout" in timed_out[0].error
+
+        # Sem retry: só 1 chamada ao client para a célula travada + 1 para a que sucedeu
+        assert mock_ollama_instance.generate_response.call_count == 2
+        # Container reiniciado: iniciar_servico_restrito chamado 2 vezes
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_model_load_failure_reason_e_distinguivel(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-12 (US3): uma falha de carregamento de modelo (404 do daemon
+        Ollama) gera um motivo distinguível de um erro de inferência
+        genérico (FR-008)."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.side_effect = ResponseError(
+            "model 'inexistente' not found, try pulling it first",
+            status_code=404,
+        )
+
+        executor = BenchmarkExecutor()
+        with patch("time.sleep"):
+            executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        failed = list(
+            executor_setup.executions.filter(status=ExecutionStatus.FAILED)
+        )
+        assert len(failed) == 2
+        for execution in failed:
+            assert "Falha ao carregar modelo" in execution.error
+            assert "Falha de inferência após" not in execution.error
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_ollama_service_targets_profile_container_port(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "32768"
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 1
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        mock_ollama_class.assert_any_call(
+            host="http://localhost:32768", timeout=INFERENCE_TIMEOUT_SECONDS
+        )
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_results_persist_after_container_teardown(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        cm = _mock_container_cm(container_1)
+        mock_executor_instance.iniciar_servico_restrito.return_value = cm
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "resposta final", "eval_count": 9
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        # O container "saiu" do context manager (teardown ocorreu)
+        cm.__exit__.assert_called()
+
+        # Os resultados continuam íntegros consultando direto do banco
+        persisted = list(Execution.objects.filter(benchmark=executor_setup))
+        assert len(persisted) == 2
+        for execution in persisted:
+            assert execution.status == ExecutionStatus.COMPLETED
+            assert execution.generated_response == "resposta final"
+            assert execution.generated_tokens == 9
+            assert execution.hardware_profile is not None
+
+    def test_execute_all_without_profile_raises_clear_error(self, db):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Sem Perfil", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:noprofile",
+            model_type=ModelType.TEXT, family="ollama", size="7B",
+        )
+        benchmark.slm_models.add(model)
+        TextPrompt.objects.create(
+            benchmark_config=benchmark, label="q1", text="oi"
+        )
+
+        executor = BenchmarkExecutor()
+        with pytest.raises(RuntimeError, match="perfil de hardware"):
+            executor.execute_all(benchmark)
+
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execute_all_with_docker_unavailable_raises_clear_error(
+        self, mock_docker_running, executor_setup
+    ):
+        mock_docker_running.return_value = False
+
+        executor = BenchmarkExecutor()
+        with pytest.raises(RuntimeError, match="indisponível"):
+            executor.execute_all(executor_setup)
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_nunca_mais_de_um_container_ativo_simultaneamente(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US1/T004): com 2 perfis e 2 modelos, o contador de
+        containers ativos nunca pode passar de 1 durante toda a execução."""
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_profile_setup)
+
+        assert tracker["snapshots"], "nenhuma entrada/saída de container foi registrada"
+        assert max(tracker["snapshots"]) <= 1
+        assert tracker["active"] == 0
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_nunca_mais_de_um_container_ativo_com_reinicio_por_oom(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-11b (US1/T005): mesma garantia de T004, mas cobrindo o
+        reinício de container no meio de um perfil por OOM — o contador de
+        containers ativos não pode passar de 1 nem durante a troca."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+        mock_executor_instance.verificou_oom.return_value = True
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Primeira chamada (célula 1) falha -> vira OOM, força reinício; segunda sucede
+        mock_ollama_instance.generate_response.side_effect = [
+            Exception("conexão perdida - servidor morreu"),
+            {"response": "ok", "eval_count": 7},
+        ]
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        assert tracker["snapshots"], "nenhuma entrada/saída de container foi registrada"
+        assert max(tracker["snapshots"]) <= 1
+        assert tracker["active"] == 0
+        # Reinício por OOM: 2 containers criados para o mesmo perfil
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 2
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_celula_so_comeca_apos_persistencia_da_celula_anterior(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US2/T006): a próxima célula só começa a ser processada
+        depois que o resultado da célula anterior foi persistido — nunca há
+        duas células "abertas" (iniciada mas não persistida) ao mesmo tempo."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        events: list[tuple[str, str]] = []
+
+        original_process_task = BenchmarkExecutor._process_task
+
+        def tracking_process_task(self, task, options, **kwargs):
+            events.append(("start", task["exec_id"]))
+            return original_process_task(self, task, options, **kwargs)
+
+        real_filter = Execution.objects.filter
+
+        def tracking_filter(*args, **kwargs):
+            qs = real_filter(*args, **kwargs)
+            pk = kwargs.get("pk")
+            original_update = qs.update
+
+            def tracking_update(**update_kwargs):
+                result = original_update(**update_kwargs)
+                events.append(("persist", pk))
+                return result
+
+            qs.update = tracking_update
+            return qs
+
+        executor = BenchmarkExecutor()
+        with patch.object(BenchmarkExecutor, "_process_task", tracking_process_task), \
+             patch.object(Execution.objects, "filter", side_effect=tracking_filter):
+            executor.execute_all(two_profile_setup)
+
+        # 4 células no total (2 perfis x 2 modelos x 1 prompt x 1 execução)
+        assert len(events) == 8
+
+        open_exec_id = None
+        for kind, exec_id in events:
+            if kind == "start":
+                assert open_exec_id is None, (
+                    "célula "
+                    f"{exec_id} começou antes da persistência da célula anterior"
+                )
+                open_exec_id = exec_id
+            else:
+                assert open_exec_id == str(exec_id), (
+                    "persistência não corresponde à célula em processamento"
+                )
+                open_exec_id = None
+        assert open_exec_id is None
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_container_do_perfil_anterior_encerra_antes_do_proximo_iniciar(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-11b (US2/T007): o container do perfil A encerra (exit) antes
+        do container do perfil B iniciar (enter) — sem sobreposição na
+        troca de perfil."""
+        mock_docker_running.return_value = True
+
+        tracker = {"active": 0, "snapshots": [], "events": []}
+        container_1 = MagicMock(id="c1")
+        container_2 = MagicMock(id="c2")
+
+        mock_executor_instance = mock_executor_class.return_value
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _TrackingContainerCM(container_1, tracker),
+            _TrackingContainerCM(container_2, tracker),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111", "2222"]
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_profile_setup)
+
+        # Um container por perfil, sem reinício por OOM: encerra o de "c1"
+        # completamente antes de abrir o de "c2".
+        assert tracker["events"] == [
+            ("enter", "c1"), ("exit", "c1"),
+            ("enter", "c2"), ("exit", "c2"),
+        ]
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_falha_de_infraestrutura_do_perfil_nao_trava_execucao(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, two_profile_setup
+    ):
+        """US-12 (US1, Edge Case do spec.md): se o container restrito de um
+        perfil nunca fica pronto (falha de infraestrutura, não de uma célula
+        específica), as células pendentes desse perfil são marcadas FAILED
+        e a execução segue normalmente para o próximo perfil (FR-003)."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_2 = MagicMock(id="c2")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            RuntimeError("Container Ollama restrito não ficou pronto a tempo"),
+            _mock_container_cm(container_2),
+        ]
+        mock_executor_instance.obter_porta_publicada.return_value = "2222"
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 3
+        }
+
+        executor = BenchmarkExecutor()
+        progress = executor.execute_all(two_profile_setup)
+
+        # two_profile_setup: 2 modelos * 2 perfis * 1 prompt * 1 execução = 4 células
+        assert progress["percentage"] == 100.0
+
+        failed = list(
+            two_profile_setup.executions.filter(status=ExecutionStatus.FAILED)
+        )
+        completed = list(
+            two_profile_setup.executions.filter(status=ExecutionStatus.COMPLETED)
+        )
+        # 2 células do perfil que nunca ficou pronto -> FAILED
+        assert len(failed) == 2
+        assert all("Falha de infraestrutura" in e.error for e in failed)
+        # 2 células do outro perfil processadas normalmente
+        assert len(completed) == 2
+
+
+@pytest.mark.django_db
+class TestBenchmarkExecutorProgressWithProfiles:
+    def test_get_progress_reflects_matrix_with_profiles(self, two_profile_setup):
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        # two_profile_setup: 2 modelos * 2 perfis * 1 prompt * 1 execução = 4 células
+        assert two_profile_setup.executions.count() == 4
+
+        # Marca metade como concluída manualmente, simulando execução parcial
+        half = list(two_profile_setup.executions.all()[:2])
+        for execution in half:
+            execution.status = ExecutionStatus.COMPLETED
+            execution.save()
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["total_executions"] == 4
+        assert progress["completed"] == 2
+        assert progress["percentage"] == 50.0
+
+    def test_get_progress_conta_timeout_como_falha(self, two_profile_setup):
+        """US-12 (US1): células TIMEOUT contam como falha no resumo de
+        progresso (FR-006), mesmo sem terem sido geradas por _process_task
+        nesta chamada — status setado direto via ORM."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        executions = list(two_profile_setup.executions.all())
+        executions[0].status = ExecutionStatus.TIMEOUT
+        executions[0].save()
+        executions[1].status = ExecutionStatus.FAILED
+        executions[1].save()
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["failed"] == 2
+        assert progress["pending"] == 2
+
+    def test_get_progress_conta_pulada_separado_de_completa(self, two_profile_setup):
+        """US-12 (US2): células SKIPPED contam separadamente de COMPLETED no
+        resumo de progresso (FR-006), inclusive no caso limite de um
+        benchmark inteiramente pulável (Edge Case do spec.md)."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        executions = list(two_profile_setup.executions.all())
+        executions[0].status = ExecutionStatus.SKIPPED
+        executions[0].save()
+        executions[1].status = ExecutionStatus.COMPLETED
+        executions[1].save()
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["skipped"] == 1
+        assert progress["completed"] == 1
+
+        # Caso limite: todas as células puladas -> 100% pulada, 0% completa/falhada
+        for execution in two_profile_setup.executions.all():
+            execution.status = ExecutionStatus.SKIPPED
+            execution.save()
+
+        progress_all_skipped = executor.get_progress(two_profile_setup)
+        assert progress_all_skipped["skipped"] == 4
+        assert progress_all_skipped["completed"] == 0
+        assert progress_all_skipped["failed"] == 0
+        assert progress_all_skipped["percentage"] == 100.0

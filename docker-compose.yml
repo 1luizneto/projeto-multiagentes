@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./Backend
+    container_name: edge-slm-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Fixa o HOME do container pra bater exatamente com o caminho do
+      # host montado abaixo (${OLLAMA_MODELS_DIR}) — o código do backend
+      # resolve "~/.ollama" (Python `os.path.expanduser`) pra montar esse
+      # mesmo diretório nos containers Ollama irmãos que ele cria via
+      # socket do Docker do host. Se HOME não bater com o bind mount, o
+      # container irmão monta um diretório vazio/inexistente.
+      - HOME=${DOCKER_HOME:-/home/ubuntu}
+      - DJANGO_DB_PATH=/data/db.sqlite3
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_data:/data
+      # Acesso ao Docker do host (Docker-outside-of-Docker) — necessário
+      # pra US-10/US-11 criarem containers Ollama restritos por perfil.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Mesmo caminho no host e no container (ver comentário do HOME acima).
+      - ${OLLAMA_MODELS_DIR:-/home/ubuntu/.ollama}:${DOCKER_HOME:-/home/ubuntu}/.ollama
+
+volumes:
+  backend_data:

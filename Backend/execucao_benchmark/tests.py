@@ -55,6 +55,165 @@ def test_criar_container_com_limites_corretos():
             assert call_kwargs['command'] == "echo hello"
             assert call_kwargs['detach'] is True
 
+def test_iniciar_servico_restrito_com_limites_e_porta_publicada():
+    """
+    Testa que o container de longa duração (US-10) é criado com os
+    mesmos limites de CPU/RAM de rodar_container, mais publicação de
+    porta e volumes, e que NÃO espera a saída do container (container.wait
+    não deve ser chamado).
+    """
+
+    perfil = HardwareSimples(cpu=0.5, memoria_mb=256)
+    portas = {"11434/tcp": None}
+    volumes = {"/host/ollama": {"bind": "/root/.ollama", "mode": "ro"}}
+
+    with patch('execucao_benchmark.services.docker.from_env') as mock_from_env:
+
+        mock_client = Mock()
+        mock_container = Mock()
+        mock_container.id = "svc123"
+        mock_container.status = "running"
+
+        mock_client.containers.run.return_value = mock_container
+        mock_from_env.return_value = mock_client
+
+        executor = ExecutorDeContainer()
+
+        with executor.iniciar_servico_restrito(
+            "ollama/ollama", perfil, portas, volumes=volumes
+        ) as container:
+            assert container == mock_container
+
+            call_kwargs = mock_client.containers.run.call_args.kwargs
+            assert call_kwargs['nano_cpus'] == 500_000_000
+            assert call_kwargs['mem_limit'] == "256m"
+            assert call_kwargs['ports'] == portas
+            assert call_kwargs['volumes'] == volumes
+            assert call_kwargs['detach'] is True
+
+            mock_container.wait.assert_not_called()
+
+        # Teardown ao sair do `with`
+        mock_container.stop.assert_called_once()
+        mock_container.remove.assert_called_once_with(force=True)
+
+
+def test_iniciar_servico_restrito_loga_container_id_no_inicio_e_fim(caplog):
+    """
+    US-11b (FR-004): o log de início e o log de encerramento do container
+    restrito devem conter o mesmo container_id, permitindo correlacionar
+    e auditar posteriormente que nunca houve sobreposição entre containers.
+    """
+    import logging
+
+    perfil = HardwareSimples(cpu=0.5, memoria_mb=256)
+    portas = {"11434/tcp": None}
+
+    with patch('execucao_benchmark.services.docker.from_env') as mock_from_env:
+        mock_client = Mock()
+        mock_container = Mock()
+        mock_container.id = "auditoria456"
+        mock_container.status = "running"
+
+        mock_client.containers.run.return_value = mock_container
+        mock_from_env.return_value = mock_client
+
+        executor = ExecutorDeContainer()
+
+        # O logger "execucao_benchmark" tem propagate=False (configurado
+        # para o handler JSON da US-10) — anexa o handler do caplog direto
+        # no logger do módulo, senão caplog (que escuta por padrão no
+        # root logger) não captura nada.
+        module_logger = logging.getLogger("execucao_benchmark.services")
+        module_logger.addHandler(caplog.handler)
+        module_logger.setLevel(logging.INFO)
+        try:
+            with executor.iniciar_servico_restrito("ollama/ollama", perfil, portas):
+                pass
+        finally:
+            module_logger.removeHandler(caplog.handler)
+
+        start_records = [r for r in caplog.records if "iniciado" in r.message]
+        end_records = [r for r in caplog.records if "finalizado" in r.message]
+
+        assert len(start_records) == 1
+        assert len(end_records) == 1
+        assert start_records[0].container_id == "auditoria456"
+        assert end_records[0].container_id == "auditoria456"
+
+
+def test_obter_porta_publicada_le_host_port_correto():
+    mock_container = Mock()
+    mock_container.attrs = {
+        "NetworkSettings": {
+            "Ports": {
+                "11434/tcp": [{"HostPort": "32768"}]
+            }
+        }
+    }
+
+    with patch('execucao_benchmark.services.docker_esta_rodando') as mock_docker_check, \
+         patch('execucao_benchmark.services.docker.from_env') as mock_from_env:
+        mock_docker_check.return_value = True
+        mock_from_env.return_value = Mock()
+
+        executor = ExecutorDeContainer()
+        porta = executor.obter_porta_publicada(mock_container)
+
+        assert porta == "32768"
+
+
+def test_obter_porta_publicada_sem_porta_levanta_erro():
+    mock_container = Mock()
+    mock_container.id = "semporta123"
+    mock_container.attrs = {"NetworkSettings": {"Ports": {}}}
+
+    with patch('execucao_benchmark.services.docker_esta_rodando') as mock_docker_check, \
+         patch('execucao_benchmark.services.docker.from_env') as mock_from_env, \
+         patch('execucao_benchmark.services.time.sleep') as mock_sleep:
+        mock_docker_check.return_value = True
+        mock_from_env.return_value = Mock()
+
+        executor = ExecutorDeContainer()
+
+        with pytest.raises(RuntimeError):
+            executor.obter_porta_publicada(mock_container)
+
+        # Retentativas ocorreram (4 sleeps entre as 5 tentativas), sem
+        # esperar o tempo real (time.sleep mockado)
+        assert mock_sleep.call_count == 4
+
+
+def test_obter_porta_publicada_retenta_ate_porta_aparecer():
+    """Simula a condição de corrida real (Docker Desktop ainda subindo a
+    stack de rede): porta ausente nas 2 primeiras tentativas, presente na 3ª."""
+    mock_container = Mock()
+    mock_container.id = "corrida123"
+    attrs_sem_porta = {"NetworkSettings": {"Ports": {}}}
+    attrs_com_porta = {
+        "NetworkSettings": {"Ports": {"11434/tcp": [{"HostPort": "9999"}]}}
+    }
+
+    attrs_sequence = [attrs_sem_porta, attrs_sem_porta, attrs_com_porta]
+
+    def reload_side_effect():
+        mock_container.attrs = attrs_sequence.pop(0)
+
+    mock_container.reload.side_effect = reload_side_effect
+    mock_container.attrs = attrs_sem_porta
+
+    with patch('execucao_benchmark.services.docker_esta_rodando') as mock_docker_check, \
+         patch('execucao_benchmark.services.docker.from_env') as mock_from_env, \
+         patch('execucao_benchmark.services.time.sleep'):
+        mock_docker_check.return_value = True
+        mock_from_env.return_value = Mock()
+
+        executor = ExecutorDeContainer()
+        porta = executor.obter_porta_publicada(mock_container)
+
+        assert porta == "9999"
+
+
 def test_executar_container_e_coletar_resultado_com_sucesso():
 
     perfil = HardwareSimples(cpu=0.5, memoria_mb=256)

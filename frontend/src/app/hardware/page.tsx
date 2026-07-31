@@ -1,357 +1,289 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Cpu, Server, HardDrive, Info, Plus, HelpCircle } from "lucide-react";
+import { Server, LayoutGrid, List as ListIcon, Plus, Cpu, TerminalSquare } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { fetchAPI } from "@/lib/api";
 
-// Interface para tipagem do Perfil de Hardware
 interface HardwareProfile {
-  id: string;
+  id: number;
   name: string;
   vcpus: number;
-  ram: number;
-  ramUnit: "GB" | "MB";
+  ram_display: string;
+  createdAt?: string;
 }
 
-export default function HardwareProfilesPage() {
-  // Estados do Formulário
-  const [name, setName] = useState("");
-  const [vcpus, setVcpus] = useState("");
-  const [ram, setRam] = useState("");
-  const [ramUnit, setRamUnit] = useState<"GB" | "MB">("GB");
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1 }
+  }
+};
 
-  // Estados de Carregamento e Dados simulados
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 260, damping: 20 }
+  }
+};
+
+// Função auxiliar para formatar o nome do perfil como arquivo .cfg
+const formatFileName = (name: string) => {
+  return `${name.toLowerCase().replace(/\s+/g, '-')}.cfg`;
+};
+
+// Função auxiliar para formatar a RAM por extenso
+const formatRamDisplay = (ram: string) => {
+  if (!ram) return "";
+  return ram.replace(/GB/i, " Gigabytes").replace(/MB/i, " Megabytes").trim();
+};
+
+export default function HardwareListPage() {
   const [profiles, setProfiles] = useState<HardwareProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  // Simulação de carregamento assíncrono (Lazy Loading / Skeleton)
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setProfiles([
-        {
-          id: "1",
-          name: "Raspberry Pi 4 (4GB)",
-          vcpus: 4,
-          ram: 4,
-          ramUnit: "GB",
-        },
-        {
-          id: "2",
-          name: "NVIDIA Jetson Nano",
-          vcpus: 4,
-          ram: 4,
-          ramUnit: "GB",
-        },
-        {
-          id: "3",
-          name: "Dispositivo Edge Antigo",
-          vcpus: 2,
-          ram: 512,
-          ramUnit: "MB",
-        },
-      ]);
-      setIsLoading(false);
-    }, 2000); // 2 segundos de delay para ver o Skeleton em ação
-    return () => clearTimeout(timer);
+    loadProfiles();
   }, []);
 
-  // Submissão do Formulário
-  const handleCreateProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Validações estritas para evitar dúvidas no usuário acadêmico
-    if (!name.trim()) {
-      toast.error("Erro de validação", {
-        description: "O nome do perfil de hardware é obrigatório.",
-      });
-      return;
+  const loadProfiles = async () => {
+    try {
+      const data = await fetchAPI("/hardware-profiles/");
+      setProfiles(data);
+    } catch (error: any) {
+      toast.error("Erro ao carregar", { description: error.message });
+    } finally {
+      setIsLoading(false);
     }
-
-    const vcpusNum = parseInt(vcpus);
-    if (!vcpus || isNaN(vcpusNum) || vcpusNum <= 0) {
-      toast.error("Erro de validação", {
-        description: "Insira um número válido de vCPUs (maior que 0).",
-      });
-      return;
-    }
-
-    const ramNum = parseFloat(ram);
-    if (!ram || isNaN(ramNum) || ramNum <= 0) {
-      toast.error("Erro de validação", {
-        description:
-          "A quantidade de RAM deve ser um número válido maior que 0.",
-      });
-      return;
-    }
-
-    // Criação do novo perfil
-    const newProfile: HardwareProfile = {
-      id: Math.random().toString(),
-      name,
-      vcpus: vcpusNum,
-      ram: ramNum,
-      ramUnit,
-    };
-
-    setProfiles([newProfile, ...profiles]);
-    toast.success("Perfil de Hardware criado!", {
-      description: `O perfil "${name}" está pronto para ser usado nos benchmarks.`,
-    });
-
-    // Limpar formulário
-    setName("");
-    setVcpus("");
-    setRam("");
   };
 
   return (
-    <div className="min-h-screen p-6 md:p-12 max-w-7xl mx-auto space-y-8">
-      {/* HEADER DA TELA */}
-      <header className="flex justify-between items-start border-b border-border pb-6">
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="p-6 md:p-12 max-w-7xl mx-auto space-y-8"
+    >
+      {/* Cabeçalho */}
+      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b-2 border-border pb-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Server className="h-8 w-8 text-primary" />
-            Perfis de Hardware Edge
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+            <TerminalSquare className="h-8 w-8 text-primary" />
+            HARDWARE PROFILES
           </h1>
-          <p className="text-muted-foreground mt-1">
-            Configure as especificações dos dispositivos de borda para simulação
-            de LLMs.
+          <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
+            /sys/env/edge_devices/
           </p>
         </div>
-        <ThemeToggle />
-      </header>
 
-      {/* ALERTA INFORMATIVO (Foco em Letramento Digital / Acadêmicos) */}
-      <Alert variant="default" className="bg-secondary/50 border-primary/20">
-        <Info className="h-4 w-4 text-primary" />
-        <AlertTitle className="font-semibold text-primary">
-          Sobre os Perfis de Hardware
-        </AlertTitle>
-        <AlertDescription className="text-sm text-muted-foreground mt-1">
-          Estes perfis definem as restrições computacionais nas quais os
-          benchmarks de LLM serão executados. Certifique-se de alinhar estes
-          dados com os dispositivos reais (ex: Raspberry Pi, Orange Pi, Jetson)
-          que deseja estudar.
-        </AlertDescription>
-      </Alert>
-
-      {/* GRID PRINCIPAL */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* COLUNA 1: FORMULÁRIO (40% de largura no desktop) */}
-        <div className="lg:col-span-5">
-          <Card className="shadow-sm border-border bg-card">
-            <CardHeader className="border-b border-border/50 pb-4">
-              <CardTitle className="text-xl font-medium flex items-center gap-2 text-foreground">
-                <Plus className="h-5 w-5 text-primary" />
-                Criar Novo Perfil
-              </CardTitle>
-              <CardDescription>
-                Insira as métricas exatas do hardware alvo.
-              </CardDescription>
-            </CardHeader>
-
-            <form onSubmit={handleCreateProfile}>
-              <CardContent className="space-y-5 pt-6">
-                {/* CAMPO: NOME */}
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="name"
-                    className="text-sm font-medium flex items-center gap-1.5"
-                  >
-                    Nome do Dispositivo
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="name"
-                    placeholder="Ex: Raspberry Pi 5 - Borda Sala A"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="bg-background"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Um nome claro ajuda na identificação posterior nos
-                    relatórios.
-                  </p>
-                </div>
-
-                {/* CAMPO: vCPUs */}
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="vcpus"
-                    className="text-sm font-medium flex items-center gap-1.5"
-                  >
-                    Número de vCPUs
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="vcpus"
-                    type="number"
-                    min="1"
-                    placeholder="Ex: 4"
-                    value={vcpus}
-                    onChange={(e) => setVcpus(e.target.value)}
-                    className="bg-background"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Quantidade de núcleos virtuais de processamento disponíveis.
-                  </p>
-                </div>
-
-                {/* CAMPO: RAM (VALOR E UNIDADE JUNTO) */}
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="ram"
-                    className="text-sm font-medium flex items-center gap-1.5"
-                  >
-                    Memória RAM Disponível
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <div className="flex gap-2">
-                    <div className="flex-1">
-                      <Input
-                        id="ram"
-                        type="number"
-                        step="any"
-                        min="0.1"
-                        placeholder="Ex: 8"
-                        value={ram}
-                        onChange={(e) => setRam(e.target.value)}
-                        className="bg-background"
-                      />
-                    </div>
-                    <div className="w-[100px]">
-                      <Select
-                        value={ramUnit}
-                        onValueChange={(value: "GB" | "MB") =>
-                          setRamUnit(value)
-                        }
-                      >
-                        <SelectTrigger className="bg-background">
-                          <SelectValue placeholder="Unidade" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="GB">GB</SelectItem>
-                          <SelectItem value="MB">MB</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Especifique o teto de memória RAM física do dispositivo de
-                    borda.
-                  </p>
-                </div>
-              </CardContent>
-
-              <CardFooter className="border-t border-border/50 pt-4 bg-secondary/10 flex justify-end">
-                <Button type="submit" className="w-full sm:w-auto font-medium">
-                  Salvar Perfil
-                </Button>
-              </CardFooter>
-            </form>
-          </Card>
-        </div>
-
-        {/* COLUNA 2: LISTA DE PERFIS EXISTENTES (60% de largura no desktop) */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium text-foreground flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-muted-foreground" />
-              Dispositivos Configurados ({profiles.length})
-            </h2>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center bg-secondary border border-border p-1 rounded-sm shadow-sm">
+            <Button
+              variant={viewMode === "list" ? "default" : "ghost"}
+              size="icon"
+              className="h-8 w-8 rounded-sm transition-colors"
+              onClick={() => setViewMode("list")}
+            >
+              <ListIcon className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "default" : "ghost"}
+              size="icon"
+              className="h-8 w-8 rounded-sm transition-colors"
+              onClick={() => setViewMode("grid")}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
           </div>
 
-          {/* ESTADO DE CARREGAMENTO (SKELETONS) */}
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-4 border-border/50">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-2 w-1/3">
-                      <Skeleton className="h-5 w-full bg-muted" />
-                      <Skeleton className="h-4 w-3/4 bg-muted" />
-                    </div>
-                    <div className="flex gap-4 w-1/4">
-                      <Skeleton className="h-8 w-full bg-muted" />
-                    </div>
-                  </div>
-                </Card>
-              ))}
+          <Link href="/hardware/novo">
+            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+              <Button className="gap-2 rounded-sm border-2 border-primary shadow-sm font-bold uppercase tracking-wider text-xs">
+                <Plus className="h-4 w-4" /> Add Profile
+              </Button>
+            </motion.div>
+          </Link>
+        </div>
+      </header>
+
+      {/* Conteúdo */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="flex flex-col gap-3">
+              <Skeleton className="aspect-video w-full rounded-sm bg-muted/60" />
+              <div className="flex gap-3 px-1">
+                <Skeleton className="w-9 h-9 rounded-full bg-muted/60 shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <Skeleton className="h-4 w-[80%] bg-muted/60" />
+                  <Skeleton className="h-3 w-[50%] bg-muted/60" />
+                </div>
+              </div>
             </div>
-          ) : profiles.length === 0 ? (
-            /* ESTADO VAZIO CASO NÃO TENHA NADA */
-            <Card className="p-8 text-center border-dashed border-2 border-border bg-card/20">
-              <HelpCircle className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm font-medium text-muted-foreground">
-                Nenhum hardware cadastrado ainda.
-              </p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
-                Utilize o formulário ao lado para simular o seu primeiro
-                dispositivo.
-              </p>
-            </Card>
-          ) : (
-            /* EXIBIÇÃO REAL DOS PERFIS */
-            <div className="grid grid-cols-1 gap-3">
-              {profiles.map((profile) => (
-                <Card
-                  key={profile.id}
-                  className="hover:border-primary/40 transition-colors bg-card border-border shadow-sm"
-                >
-                  <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h3 className="font-semibold text-foreground text-base tracking-tight">
-                        {profile.name}
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        ID da simulação: #{profile.id.substring(0, 5)}
-                      </p>
+          ))}
+        </div>
+      ) : profiles.length === 0 ? (
+        <div className="text-center py-20 border-2 border-dashed border-border bg-secondary/10 rounded-sm">
+          <p className="text-muted-foreground font-mono">&gt; 0 devices_found.log</p>
+        </div>
+      ) : viewMode === "grid" ? (
+
+        /* VISUALIZAÇÃO GRID */
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10"
+        >
+          {profiles.map((profile) => (
+            <Link key={profile.id} href={`/hardware/${profile.id}`}>
+              <motion.div
+                variants={itemVariants}
+                // Removido o 'initial' conflitante para respeitar a animação em cascata (stagger) do container
+                whileHover="hover"
+                className="relative group cursor-pointer block h-full"
+              >
+                {/* AURA BACKGROUND: Passado para Tailwind. Z-0 para ficar atrás, e scale para o efeito crescer */}
+                <div className="absolute inset-[-16px] bg-secondary/60 border border-border/50 rounded-lg opacity-0 scale-95 transition-all duration-300 ease-out group-hover:opacity-100 group-hover:scale-100 z-0" />
+
+                {/* ENVOLVRO O CONTEÚDO EM relative z-10 PARA FICAR ACIMA DA AURA */}
+                <div className="flex flex-col gap-4 relative z-10">
+
+                  {/* Thumbnail estilo Janela/Painel */}
+                  <motion.div
+                    whileHover={{ scale: 1.03 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    className="relative aspect-video bg-card border border-border rounded-sm shadow-sm flex flex-col transition-colors group-hover:border-primary/50 overflow-hidden"
+                  >
+                    {/* Barra superior fina */}
+                    <div className="h-6 border-b border-border bg-muted/50 flex items-center justify-between px-3">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-muted-foreground">
+                        {formatFileName(profile.name)}
+                      </span>
+                      <div className="flex gap-1.5">
+                        <div className="w-1.5 h-1.5 rounded-full bg-border" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-border" />
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground bg-secondary/40 px-3 py-1.5 border border-border/50">
-                      <div className="flex items-center gap-1">
-                        <Cpu className="h-3.5 w-3.5 text-primary/70" />
-                        <span>
-                          <strong>{profile.vcpus}</strong> vCPUs
-                        </span>
+                    {/* Corpo da Janela */}
+                    <div className="flex-1 relative bg-background">
+                      {/* Grid sutil no fundo */}
+                      <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "linear-gradient(var(--foreground) 1px, transparent 1px), linear-gradient(90deg, var(--foreground) 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
+
+                      {/* Estado Normal */}
+                      <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 opacity-100 group-hover:opacity-0">
+                        <Server className="w-12 h-12 text-primary opacity-60 drop-shadow-sm" />
                       </div>
-                      <div className="h-3 w-px bg-border" />
-                      <div className="flex items-center gap-1">
-                        <HardDrive className="h-3.5 w-3.5 text-primary/70" />
-                        <span>
-                          <strong>{profile.ram}</strong> {profile.ramUnit}
-                        </span>
+
+                      {/* Estado Hover */}
+                      <div className="absolute inset-0 p-5 flex flex-col justify-center transition-opacity duration-300 opacity-0 group-hover:opacity-100 z-10">
+                        <div className="space-y-4 font-mono">
+                          <div className="flex flex-col">
+                            <span className="text-muted-foreground text-[10px] tracking-wider uppercase mb-0.5">CPU</span>
+                            <span className="font-bold text-foreground text-sm">{profile.vcpus} cores</span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-muted-foreground text-[10px] tracking-wider uppercase mb-0.5">RAM</span>
+                            <span className="font-bold text-foreground text-sm">{formatRamDisplay(profile.ram_display)}</span>
+                          </div>
+                        </div>
+
+                        <div className="absolute bottom-3 left-5 font-mono font-bold text-xs text-foreground">
+                          #{profile.id.toString().padStart(4, '0')}
+                        </div>
+                        <div className="absolute bottom-3 right-5 font-mono text-[11px] text-muted-foreground font-medium">
+                          {profile.createdAt || "30.07.2026"}
+                        </div>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+                  </motion.div>
+
+                  {/* Informações inferiores */}
+                  <div className="flex gap-3 px-1">
+                    <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-colors">
+                      <Cpu className="w-4 h-4" />
+                    </div>
+                    <div className="flex flex-col justify-center">
+                      <h3 className="text-sm font-bold leading-tight text-foreground group-hover:text-primary transition-colors">
+                        {profile.name}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 font-medium flex items-center gap-1.5">
+                        <span className="font-mono uppercase text-[10px] tracking-wider">Edge Node</span>
+                        <span className="w-1 h-1 rounded-full bg-border" />
+                        <span className="font-mono">{profile.vcpus}C / {profile.ram_display}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                </div>
+              </motion.div>
+            </Link>
+          ))}
+        </motion.div>
+
+      ) : (
+        /* VISUALIZAÇÃO LISTA */
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="border border-border rounded-sm bg-card overflow-hidden shadow-sm"
+        >
+          <div className="h-8 border-b border-border bg-muted/50 flex items-center px-4 gap-2">
+            <span className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase font-mono">registry_table.db</span>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Profile Name</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Compute</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Memory</TableHead>
+                <TableHead className="text-right font-bold text-xs uppercase tracking-wider text-muted-foreground">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <AnimatePresence>
+                {profiles.map((profile) => (
+                  <motion.tr
+                    key={profile.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="border-b border-border/50 transition-colors hover:bg-secondary/40"
+                  >
+                    <TableCell className="font-bold text-sm">{profile.name}</TableCell>
+                    <TableCell className="font-mono text-sm">{profile.vcpus} vCPUs</TableCell>
+                    <TableCell className="font-mono text-sm">{profile.ram_display}</TableCell>
+                    <TableCell className="text-right">
+                      <Link href={`/hardware/${profile.id}`}>
+                        <Button variant="outline" size="sm" className="rounded-sm border font-mono text-xs uppercase tracking-wider shadow-none hover:bg-primary hover:text-primary-foreground hover:border-primary">
+                          Config
+                        </Button>
+                      </Link>
+                    </TableCell>
+                  </motion.tr>
+                ))}
+              </AnimatePresence>
+            </TableBody>
+          </Table>
+        </motion.div>
+      )}
+    </motion.div>
   );
 }

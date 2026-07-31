@@ -6,9 +6,22 @@ from ollama import Client, ResponseError
 logger = logging.getLogger(__name__)
 
 
+def _as_plain_dict(response: Any) -> dict[str, Any]:
+    """Normaliza a resposta do client `ollama` (Pydantic `GenerateResponse`/
+    `ChatResponse` numa chamada real) para um dict plano — necessário porque
+    esses objetos suportam `.get()` (parecem dict), mas não são
+    JSON-serializáveis diretamente (`OllamaMetric.raw_response`, US-14,
+    quebra com "Object of type GenerateResponse is not JSON serializable"
+    numa chamada real; mocks em teste já retornam dict puro e passam por
+    aqui sem alteração)."""
+    if hasattr(response, "model_dump"):
+        return response.model_dump()
+    return response
+
+
 class OllamaService:
-    def __init__(self, host: str | None = None):
-        self.client = Client(host=host) if host else ollama
+    def __init__(self, host: str | None = None, timeout: float | None = None):
+        self.client = Client(host=host, timeout=timeout) if host else ollama
 
     def test_connection(self) -> bool:
         try:
@@ -58,12 +71,13 @@ class OllamaService:
         prompt: str,
         options: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        return self.client.generate(
+        response = self.client.generate(
             model=model_name,
             prompt=prompt,
             options=options or {},
             stream=False,
         )
+        return _as_plain_dict(response)
 
     def multimodal_chat(
         self,
@@ -77,12 +91,13 @@ class OllamaService:
             "content": prompt,
             "images": images_base64,
         }
-        return self.client.chat(
+        response = self.client.chat(
             model=model_name,
             messages=[message],
             options=options or {},
             stream=False,
         )
+        return _as_plain_dict(response)
 
     def get_installed_models(self) -> list[str]:
         models = self.list_models()
