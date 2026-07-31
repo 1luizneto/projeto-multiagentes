@@ -20,8 +20,8 @@ def _as_plain_dict(response: Any) -> dict[str, Any]:
 
 
 class OllamaService:
-    def __init__(self, host: str | None = None):
-        self.client = Client(host=host) if host else ollama
+    def __init__(self, host: str | None = None, timeout: float | None = None):
+        self.client = Client(host=host, timeout=timeout) if host else ollama
 
     def test_connection(self) -> bool:
         try:

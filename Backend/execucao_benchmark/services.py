@@ -94,6 +94,7 @@ class ExecutorDeContainer:
     def iniciar_servico_restrito(self, imagem, perfil, portas, volumes=None, comando=None):
 
         container = None
+        container_id = None
 
         try:
             container = self.client.containers.run(
@@ -113,6 +114,19 @@ class ExecutorDeContainer:
             )
 
             container.reload()
+            container_id = container.id
+
+            # US-11b (FR-004): log de início correlacionável por container_id
+            # com o log de encerramento abaixo, pra permitir auditar que
+            # nunca houve sobreposição entre containers restritos.
+            logger.info(
+                "Container restrito iniciado",
+                extra={
+                    "container_id": container_id,
+                    "cpu": perfil.cpu,
+                    "memoria_mb": perfil.memoria_mb,
+                },
+            )
 
             yield container
 
@@ -129,7 +143,10 @@ class ExecutorDeContainer:
                 except Exception as e:
                     logger.warning(f"Erro ao limpar container de serviço restrito: {e}")
 
-                logger.info("Container de serviço restrito finalizado")
+                logger.info(
+                    "Container de serviço restrito finalizado",
+                    extra={"container_id": container_id},
+                )
 
     def obter_porta_publicada(self, container, porta_interna="11434/tcp", tentativas=5, intervalo_segundos=0.5):
         # Pequena retentativa: logo após o container subir, a stack de rede

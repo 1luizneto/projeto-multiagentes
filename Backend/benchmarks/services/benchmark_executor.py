@@ -2,7 +2,9 @@ import logging
 import os
 import time
 from typing import Any
+import httpx
 from django.db import transaction
+from ollama import ResponseError
 from execucao_benchmark.services import (
     ExecutorDeContainer,
     HardwareSimples,
@@ -20,6 +22,12 @@ from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
 from ollama_metrics.services import registrar_repeticao
 logger = logging.getLogger(__name__)
+
+# US-12 (FR-001): tempo máximo fixo para uma chamada de inferência antes de
+# marcar a célula como falha por timeout. Não configurável nesta US — ver
+# Assumptions em specs/012-tratar-falhas-execucao/spec.md (US-13 introduz a
+# configuração pelo usuário).
+INFERENCE_TIMEOUT_SECONDS = 120
 
 
 class ExecutionStrategy:
@@ -198,7 +206,10 @@ class BenchmarkExecutor:
                 },
             ) as container:
                 porta = executor_container.obter_porta_publicada(container)
-                svc = OllamaService(host=f"http://localhost:{porta}")
+                svc = OllamaService(
+                    host=f"http://localhost:{porta}",
+                    timeout=INFERENCE_TIMEOUT_SECONDS,
+                )
                 self._wait_for_service_ready(svc)
 
                 processed = []
@@ -220,15 +231,24 @@ class BenchmarkExecutor:
                         },
                     )
 
-                    if result_data.get("status") == ExecutionStatus.FAILED and (
+                    cell_status = result_data.get("status")
+                    is_oom = cell_status == ExecutionStatus.FAILED and (
                         "(OOM)" in (result_data.get("error") or "")
-                    ):
+                    )
+                    is_timeout = cell_status == ExecutionStatus.TIMEOUT
+                    if is_oom or is_timeout:
+                        # US-12 (FR-007): tanto OOM quanto timeout podem
+                        # deixar o container/serviço restrito num estado
+                        # indeterminado — reinicia antes da próxima célula
+                        # em vez de arriscar herdar esse estado.
                         logger.warning(
-                            "Container do perfil morreu por OOM; reiniciando"
-                            " para as células restantes.",
+                            "Container do perfil reiniciado após falha"
+                            f" ({cell_status}); reiniciando para as células"
+                            " restantes.",
                             extra={
                                 "hardware_profile_id": profile.id,
                                 "execution_id": exec_id,
+                                "status": cell_status,
                             },
                         )
                         break
@@ -283,8 +303,14 @@ class BenchmarkExecutor:
         completed = benchmark.executions.filter(
             status=ExecutionStatus.COMPLETED
         ).count()
+        # US-12 (FR-006): timeout é uma subcategoria de falha para efeito de
+        # relatório — o motivo detalhado continua disponível célula a célula
+        # (Execution.error/status), ver data-model.md.
         failed = benchmark.executions.filter(
-            status=ExecutionStatus.FAILED
+            status__in=[ExecutionStatus.FAILED, ExecutionStatus.TIMEOUT]
+        ).count()
+        skipped = benchmark.executions.filter(
+            status=ExecutionStatus.SKIPPED
         ).count()
         cancelled = benchmark.executions.filter(
             status=ExecutionStatus.CANCELLED
@@ -293,7 +319,7 @@ class BenchmarkExecutor:
             status=ExecutionStatus.PENDING
         ).count()
 
-        processed = completed + failed + cancelled
+        processed = completed + skipped + failed + cancelled
         percentage = round((processed / total) * 100, 2)
 
         return {
@@ -302,6 +328,7 @@ class BenchmarkExecutor:
             "percentage": percentage,
             "total_executions": total,
             "completed": completed,
+            "skipped": skipped,
             "failed": failed,
             "cancelled": cancelled,
             "pending": pending,
@@ -357,7 +384,7 @@ class BenchmarkExecutor:
         if task["is_multimodal"] and task["model_type"] == ModelType.TEXT:
             if task["can_be_skipped"]:
                 return exec_id, {
-                    "status": ExecutionStatus.COMPLETED,
+                    "status": ExecutionStatus.SKIPPED,
                     "generated_response": (
                         "[SKIPPED] O modelo não possui suporte a visão"
                         " computacional."
@@ -437,13 +464,31 @@ class BenchmarkExecutor:
                             f" imposto pelo perfil '{profile_name}'."
                         ),
                     }
-                if attempt == max_retries:
+                elif isinstance(e, httpx.TimeoutException):
+                    # US-12 (FR-002): timeout não é retentado — uma chamada
+                    # que já travou tende a travar de novo, só multiplicando
+                    # o tempo perdido.
                     return exec_id, {
-                        "status": ExecutionStatus.FAILED,
+                        "status": ExecutionStatus.TIMEOUT,
                         "error": (
+                            "Timeout: modelo não respondeu em"
+                            f" {INFERENCE_TIMEOUT_SECONDS}s."
+                        ),
+                    }
+                if attempt == max_retries:
+                    if isinstance(e, ResponseError) and e.status_code == 404:
+                        error_message = (
+                            f"Falha ao carregar modelo '{task['model_name']}'"
+                            f" no container restrito: {e}"
+                        )
+                    else:
+                        error_message = (
                             f"Falha de inferência após {max_retries}"
                             f" retentativas: {str(e)}"
-                        ),
+                        )
+                    return exec_id, {
+                        "status": ExecutionStatus.FAILED,
+                        "error": error_message,
                     }
                 time.sleep(2**attempt)
 
