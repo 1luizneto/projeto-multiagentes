@@ -3,19 +3,61 @@
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
-  const { setTheme, theme } = useTheme();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  // Garante que o componente só renderize os ícones após montar no cliente
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Retorna um botão "fantasma" enquanto carrega para evitar erros de hidratação
+  if (!mounted) {
+    return (
+      <Button
+        variant="outline"
+        size="icon"
+        className="relative overflow-hidden border-border bg-background"
+      >
+        <span className="sr-only">Carregando tema...</span>
+      </Button>
+    );
+  }
 
   return (
     <Button
       variant="outline"
       size="icon"
-      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      className="relative overflow-hidden border-border bg-background hover:bg-secondary"
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
     >
-      <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <motion.div
+        initial={false}
+        animate={{
+          y: theme === "dark" ? -30 : 0,
+          opacity: theme === "dark" ? 0 : 1,
+        }}
+        transition={{ type: "spring", stiffness: 300, damping: 20 }}
+        className="absolute inset-0 flex items-center justify-center"
+      >
+        <Sun className="h-[1.2rem] w-[1.2rem] text-primary" />
+      </motion.div>
+
+      <motion.div
+        initial={false}
+        animate={{
+          y: theme === "dark" ? 0 : 30,
+          opacity: theme === "dark" ? 1 : 0,
+        }}
+        transition={{ type: "spring", stiffness: 300, damping: 20 }}
+        className="absolute inset-0 flex items-center justify-center"
+      >
+        <Moon className="h-[1.2rem] w-[1.2rem] text-primary" />
+      </motion.div>
       <span className="sr-only">Alternar tema</span>
     </Button>
   );
