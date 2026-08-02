@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Server, Activity, Settings2, Sparkles, Moon, Sun, Cpu, PanelLeft, PanelRight } from "lucide-react";
+import { Server, Activity, Moon, Sun, Cpu, PanelLeft, PanelRight } from "lucide-react";
 import { useTheme } from "next-themes";
 import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -26,8 +26,6 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-
-  // Extraímos o 'state' para saber exatamente quando ela está colapsada
   const { state, toggleSidebar } = useSidebar();
 
   useEffect(() => {
@@ -36,6 +34,7 @@ export function AppSidebar() {
 
   const navItems = [
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
+    { title: "Benchmarks", icon: Activity, url: "/benchmarks" }, // Nova Rota Adicionada
   ];
 
   return (
@@ -44,8 +43,6 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <div className="flex items-center justify-between w-full">
-
-              {/* O Header agora é clicável quando colapsado */}
               <SidebarMenuButton
                 size="lg"
                 onClick={() => {
@@ -55,13 +52,10 @@ export function AppSidebar() {
                   state === "collapsed" ? "cursor-pointer" : "cursor-default"
                 }`}
               >
-                {/* Container do Ícone com grupo para hover (Gemini Style) */}
                 <div className="relative flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground overflow-hidden group/icon">
                   {state === "expanded" ? (
-                    // Se expandido, mostra só a CPU estática
                     <Cpu className="size-5" />
                   ) : (
-                    // Se colapsado, aplica a animação no hover
                     <>
                       <Cpu className="absolute size-5 transition-transform duration-300 ease-in-out group-hover/icon:scale-0 group-hover/icon:-rotate-90" />
                       <PanelRight className="absolute size-5 scale-0 rotate-90 transition-transform duration-300 ease-in-out group-hover/icon:scale-100 group-hover/icon:rotate-0" />
@@ -75,7 +69,6 @@ export function AppSidebar() {
                 </div>
               </SidebarMenuButton>
 
-              {/* Botão de colapsar explícito (só aparece quando expandida) */}
               <button
                 onClick={toggleSidebar}
                 className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden mr-1 text-sidebar-foreground/70 transition-colors"
@@ -90,7 +83,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>HARDWARE</SidebarGroupLabel>
+          <SidebarGroupLabel className="font-mono text-[10px] tracking-widest">WORKSPACE</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (
@@ -143,7 +136,7 @@ export function AppSidebar() {
                   </>
                 )}
               </div>
-              <span className="group-data-[collapsible=icon]:hidden">
+              <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
                 {!mounted ? "Tema" : theme === "dark" ? "Light Mode" : "Dark Mode"}
               </span>
             </SidebarMenuButton>
