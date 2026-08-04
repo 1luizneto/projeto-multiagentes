@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  Play, BrainCircuit, Server, Settings2, Activity, ArrowLeft, TerminalSquare
-} from "lucide-react";
+import { Play, BrainCircuit, Server, Settings2, Activity, ArrowLeft, TerminalSquare } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
@@ -13,30 +11,79 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { fetchAPI } from "@/lib/api"; // <-- Ajuste o caminho
 
 export default function NewBenchmarkPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [name, setName] = useState("");
   const [model, setModel] = useState("");
   const [hardware, setHardware] = useState("");
   const [executions, setExecutions] = useState("1");
 
+  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [availableProfiles, setAvailableProfiles] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [modelsData, profilesData] = await Promise.all([
+          fetchAPI("/benchmarks/modelos/"),
+          fetchAPI("/hardware-profiles/")
+        ]);
+        if (modelsData) setAvailableModels(modelsData);
+        if (profilesData) setAvailableProfiles(profilesData);
+      } catch (error) {
+        console.error("Erro ao carregar selects:", error);
+      }
+    };
+    fetchData();
+  }, []);
+
   const handleExecute = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Aqui irá a lógica de POST /benchmarks/ e POST /benchmarks/{id}/executar/
-    setTimeout(() => {
-      setIsSubmitting(false);
+
+    try {
+      // 1. Criar Configuração de Benchmark
+      const benchData = await fetchAPI("/benchmarks/benchmarks/", {
+        method: "POST",
+        body: JSON.stringify({
+          name: name,
+          number_of_executions: parseInt(executions, 10),
+          slm_models: [model],
+          hardware_profiles: [parseInt(hardware, 10)],
+          generation_parameters: {
+            temperature: 0.7,
+            num_ctx: 2048,
+            repeat_penalty: 1.1,
+            top_k: 40,
+            top_p: 0.9,
+            fixed_for_all: true
+          },
+          prompts: [{ label: "Default", text: "Escreva um resumo.", type: "TEXT" }]
+        }),
+      });
+
+      // 2. Disparar Execução
+      await fetchAPI(`/benchmarks/benchmarks/${benchData.id}/executar/`, {
+        method: "POST",
+        body: JSON.stringify({ strategy: "SEQUENTIAL" })
+      });
+
       router.push("/benchmarks");
-    }, 1500);
+    } catch (error) {
+      console.error(error);
+      alert("Falha ao lançar o benchmark. Verifique o console.");
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <TooltipProvider delayDuration={300}>
       <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-6 md:p-12 max-w-4xl mx-auto space-y-6">
 
-        {/* Cabeçalho */}
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
           <div>
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
@@ -47,7 +94,6 @@ export default function NewBenchmarkPage() {
               /sys/tasks/benchmarks/create
             </p>
           </div>
-
           <div className="flex items-center gap-2">
             <Link href="/benchmarks">
               <Tooltip>
@@ -62,7 +108,6 @@ export default function NewBenchmarkPage() {
           </div>
         </header>
 
-        {/* Janela Formulário */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="border-2 border-border rounded-sm bg-card overflow-hidden shadow-sm relative">
           <div className="h-8 border-b-2 border-border bg-muted/50 flex items-center justify-between px-4">
             <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-muted-foreground">launch_sequence.cfg</span>
@@ -72,11 +117,9 @@ export default function NewBenchmarkPage() {
               <div className="w-1.5 h-1.5 rounded-full bg-primary/80 animate-pulse" />
             </div>
           </div>
-
           <div className="absolute inset-0 opacity-[0.02] pointer-events-none mt-8" style={{ backgroundImage: "linear-gradient(var(--foreground) 1px, transparent 1px), linear-gradient(90deg, var(--foreground) 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
 
           <form onSubmit={handleExecute} className="relative z-10 p-6 md:p-8 space-y-10">
-
             <div className="space-y-4">
               <Label className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Job Name</Label>
               <Input
@@ -96,8 +139,9 @@ export default function NewBenchmarkPage() {
                     <SelectValue placeholder="Selecione o SLM..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-sm border-2 border-border font-mono">
-                    <SelectItem value="llama-3">LLaMA 3 (8B)</SelectItem>
-                    <SelectItem value="phi-3">Phi-3 Mini</SelectItem>
+                    {availableModels.map(m => (
+                      <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -112,8 +156,9 @@ export default function NewBenchmarkPage() {
                     <SelectValue placeholder="Selecione o Profile..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-sm border-2 border-border font-mono">
-                    <SelectItem value="prof-1">Raspberry Pi 5</SelectItem>
-                    <SelectItem value="prof-2">Jetson Orin Nano</SelectItem>
+                    {availableProfiles.map(p => (
+                      <SelectItem key={p.id} value={p.id.toString()}>{p.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -138,7 +183,7 @@ export default function NewBenchmarkPage() {
             </div>
 
             <div className="flex justify-end pt-4">
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="w-full md:w-auto">
+              <motion.div whileHover={!isSubmitting ? { scale: 1.02 } : {}} whileTap={!isSubmitting ? { scale: 0.98 } : {}} className="w-full md:w-auto">
                 <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto gap-3 rounded-sm border-2 border-primary bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground shadow-sm font-bold uppercase tracking-widest text-sm h-14 px-12 transition-all">
                   {isSubmitting ? <Activity className="h-5 w-5 animate-pulse" /> : <Play className="h-5 w-5 fill-current" />}
                   {isSubmitting ? "Criando & Lançando..." : "Criar & Executar"}
