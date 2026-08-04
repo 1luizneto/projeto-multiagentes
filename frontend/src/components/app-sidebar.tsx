@@ -3,9 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Server, Activity, Moon, Sun, Cpu, PanelLeft, PanelRight } from "lucide-react";
+import { 
+  Server, Activity, Moon, Sun, Cpu, PanelLeft, PanelRight, Settings, LogOut 
+} from "lucide-react";
 import { useTheme } from "next-themes";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 
 import {
@@ -26,6 +28,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { state, toggleSidebar } = useSidebar();
 
   useEffect(() => {
@@ -34,7 +37,7 @@ export function AppSidebar() {
 
   const navItems = [
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
-    { title: "Benchmarks", icon: Activity, url: "/benchmarks" }, // Nova Rota Adicionada
+    { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
   ];
 
   return (
@@ -107,37 +110,83 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          <AnimatePresence>
+            {isSettingsOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 10, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: "auto" }}
+                exit={{ opacity: 0, y: 10, height: 0 }}
+                className="flex flex-col gap-1 overflow-hidden"
+              >
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                    tooltip="Mudar Tema"
+                  >
+                    <div className="relative flex size-4 items-center justify-center shrink-0">
+                      {!mounted ? (
+                        <div className="size-4 opacity-0" />
+                      ) : (
+                        <>
+                          <motion.div
+                            initial={false}
+                            animate={{ scale: theme === "dark" ? 0 : 1, rotate: theme === "dark" ? -90 : 0 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="absolute"
+                          >
+                            <Sun className="size-4 text-primary" />
+                          </motion.div>
+                          <motion.div
+                            initial={false}
+                            animate={{ scale: theme === "dark" ? 1 : 0, rotate: theme === "dark" ? 0 : 90 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="absolute"
+                          >
+                            <Moon className="size-4 text-primary" />
+                          </motion.div>
+                        </>
+                      )}
+                    </div>
+                    <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
+                      {!mounted ? "Tema" : theme === "dark" ? "Light Mode" : "Dark Mode"}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip="Sair" className="group text-destructive hover:text-destructive hover:bg-destructive/10">
+                    <motion.div
+                      whileHover={{ scale: 1.15 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 10 }}
+                      className="flex size-4 items-center justify-center shrink-0"
+                    >
+                      {/* O translate-x-0.5 no group-hover dá a sensação da porta/seta se movendo */}
+                      <LogOut className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </motion.div>
+                    <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
+                      Sair
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              tooltip="Toggle Theme"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              tooltip="Configurações"
+              className={isSettingsOpen ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}
             >
-              <div className="relative flex size-4 items-center justify-center shrink-0">
-                {!mounted ? (
-                  <div className="size-4 opacity-0" />
-                ) : (
-                  <>
-                    <motion.div
-                      initial={false}
-                      animate={{ scale: theme === "dark" ? 0 : 1, rotate: theme === "dark" ? -90 : 0 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                      className="absolute"
-                    >
-                      <Sun className="size-4 text-primary" />
-                    </motion.div>
-                    <motion.div
-                      initial={false}
-                      animate={{ scale: theme === "dark" ? 1 : 0, rotate: theme === "dark" ? 0 : 90 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                      className="absolute"
-                    >
-                      <Moon className="size-4 text-primary" />
-                    </motion.div>
-                  </>
-                )}
-              </div>
+              <motion.div
+                animate={{ rotate: isSettingsOpen ? 90 : 0 }}
+                transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                className="flex size-4 items-center justify-center shrink-0"
+              >
+                <Settings className="size-4" />
+              </motion.div>
               <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
-                {!mounted ? "Tema" : theme === "dark" ? "Light Mode" : "Dark Mode"}
+                Configurações
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
