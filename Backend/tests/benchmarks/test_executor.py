@@ -323,6 +323,12 @@ class TestBenchmarkExecutorHardwareProfiles:
         assert len(failed) == 1
         assert len(completed) == 1
         assert "(OOM)" in failed[0].error
+        # US-13b (FR-003): a célula que falhou não fica marcada cold nem
+        # warm (FR-009); a célula seguinte, processada já no container
+        # recriado, volta a ser cold start — o modelo não estava residente
+        # nesse container novo, mesmo sendo o mesmo modelo de antes.
+        assert failed[0].is_cold_start is None
+        assert completed[0].is_cold_start is True
 
         # Sem retry: só 1 chamada ao client para a célula que falhou + 1 para a que sucedeu
         assert mock_ollama_instance.generate_response.call_count == 2
@@ -374,6 +380,11 @@ class TestBenchmarkExecutorHardwareProfiles:
         assert len(timed_out) == 1
         assert len(completed) == 1
         assert "Timeout" in timed_out[0].error
+        # US-13b (FR-003): mesmo raciocínio do teste de OOM acima — a célula
+        # travada não fica marcada cold nem warm (FR-009); a célula seguinte
+        # é cold start de novo, pois o container foi recriado.
+        assert timed_out[0].is_cold_start is None
+        assert completed[0].is_cold_start is True
 
         # Sem retry: só 1 chamada ao client para a célula travada + 1 para a que sucedeu
         assert mock_ollama_instance.generate_response.call_count == 2
