@@ -238,6 +238,14 @@ class BenchmarkExecutor:
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
+
+                    # US-13b (FR-001/FR-002): só atualiza o modelo residente
+                    # quando a célula realmente completou — se falhou/expirou
+                    # timeout/foi pulada, o modelo não chegou a carregar com
+                    # sucesso, então a próxima tentativa do mesmo modelo
+                    # continua candidata a cold start (spec.md, Edge Cases).
+                    if result_data.get("status") == ExecutionStatus.COMPLETED:
+                        current_loaded_model = task["model_name"]
                     logger.info(
                         "Célula processada",
                         extra={
