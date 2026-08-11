@@ -53,7 +53,7 @@ Reaproveitando o mesmo mecanismo de força de OOM/timeout já usado na validaç�
 
 ```bash
 cd Backend
-.\.venv\Scripts\pytest tests/benchmarks/test_executor.py tests/benchmarks/test_analytics_service.py -v
+.\.venv\Scripts\pytest tests/benchmarks/test_executor.py tests/benchmarks/test_analytics_io.py -v
 ```
 
 Cobre, com mocks do client `ollama`/SDK `docker` (sem depender de medir residência de memória real):

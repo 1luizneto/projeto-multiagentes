@@ -19,7 +19,7 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 **Purpose**: Corrigir a regressão pré-existente em `BenchmarkConfig.timeout_seconds` (research.md, Decisão 5) — hoje impede qualquer execução real de benchmark (`AttributeError`), e é pré-requisito pra testar esta feature de ponta a ponta. Incluída no escopo desta US por decisão do usuário (sessão de planejamento, 2026-08-11), embora não seja parte do critério de aceite da US-13b em si.
 
-- [ ] T001 Em `Backend/benchmarks/models/benchmark_config.py`: mover a declaração de `timeout_seconds` de dentro do método `clean()` (onde hoje é só uma variável local, nunca vira atributo real do model) para campo de classe de `BenchmarkConfig`, com a MESMA definição já registrada pela migration `0006_benchmarkconfig_timeout_seconds.py` (`models.PositiveIntegerField(default=120, help_text="Tempo máximo (em segundos) que uma inferência pode levar antes de ser abortada e marcada como TIMEOUT.")`); manter a validação `if self.timeout_seconds < 1` dentro de `clean()`, agora referenciando o atributo real
+- [X] T001 Em `Backend/benchmarks/models/benchmark_config.py`: mover a declaração de `timeout_seconds` de dentro do método `clean()` (onde hoje é só uma variável local, nunca vira atributo real do model) para campo de classe de `BenchmarkConfig`, com a MESMA definição já registrada pela migration `0006_benchmarkconfig_timeout_seconds.py` (`models.PositiveIntegerField(default=120, help_text="Tempo máximo (em segundos) que uma inferência pode levar antes de ser abortada e marcada como TIMEOUT.")`); manter a validação `if self.timeout_seconds < 1` dentro de `clean()`, agora referenciando o atributo real
 - [ ] T002 [P] Confirmar que nenhuma migration nova é necessária: `cd Backend && python manage.py makemigrations benchmarks --check` deve reportar "No changes detected" (o grafo de migrations já tem o campo desde a 0006 — só o `models.py` estava desalinhado); depende de T001
 
 **Checkpoint**: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_executor.py -v` — a suíte hoje quebrada no `main` (1 failed + 21 errors, todos `AttributeError: 'BenchmarkConfig' object has no attribute 'timeout_seconds'`) volta a passar 100% antes de qualquer código novo desta US ser escrito.
@@ -57,8 +57,9 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 - [ ] T009 [P] [US1] Em `test_executor.py`: `test_troca_de_modelo_produz_novo_cold_start` — dois modelos no mesmo perfil, N≥1 cada; assertar que a primeira execução do 2º modelo tem `is_cold_start=True`, mesmo com o 1º modelo já tendo `is_cold_start=False` registrado (depende de T007)
 - [ ] T010 [P] [US1] Em `test_executor.py`: estender `test_oom_failure_has_no_retry_and_restarts_container` e `test_timeout_failure_has_no_retry_and_restarts_container` (já existentes, US-12) — assertar que a célula processada logo após o reinício do container tem `is_cold_start=True`, mesmo que o modelo já tivesse `is_cold_start=False` antes da falha (depende de T007)
 - [ ] T011 [P] [US1] Em `test_executor.py`: `test_falha_na_primeira_tentativa_mantem_proxima_como_cold_start` — mock de `generate_response` falha na 1ª chamada (erro genérico, dentro do retry de `_process_task`) e sucede na 2ª chamada da MESMA `Execution`; assertar que essa `Execution` (que só teve sucesso na 2ª tentativa interna) tem `is_cold_start=True` — o retry interno não conta como "warm", pois o modelo nunca chegou a carregar com sucesso antes (depende de T007)
+- [ ] T012 [P] [US1] Em `test_executor.py`: `test_execucao_falhada_pulada_ou_timeout_mantem_is_cold_start_none` — três casos no mesmo teste: uma `Execution` que termina `FAILED` (erro genérico esgotando retries), uma `TIMEOUT`, e uma `SKIPPED` (multimodal em modelo texto); assertar `is_cold_start is None` nas três — cobre FR-009 na própria execução afetada, não só na célula seguinte (já coberta por T010) (depende de T007)
 
-**Checkpoint**: `pytest tests/benchmarks/test_executor.py -v` — classificação cold/warm correta e determinística; reinício de container e falha na 1ª tentativa continuam produzindo cold start na chamada seguinte. MVP entregável aqui.
+**Checkpoint**: `pytest tests/benchmarks/test_executor.py -v` — classificação cold/warm correta e determinística; reinício de container e falha na 1ª tentativa continuam produzindo cold start na chamada seguinte; execuções que não completam nunca ficam marcadas cold nem warm. MVP entregável aqui.
 
 ---
 
@@ -70,13 +71,13 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ### Implementação — US2
 
-- [ ] T012 [US2] Em `Backend/benchmarks/services/analytics_service.py`, `calculate_statistics`: manter `successful_runs` (filtro por `status=="COMPLETED"`) alimentando `sample_size`/`successful_executions`/`success_rate` sem alteração; adicionar `warm_runs = [e for e in successful_runs if (getattr(e, "is_cold_start", None) if not isinstance(e, dict) else e.get("is_cold_start")) is False]`; usar `warm_runs` (não `successful_runs`) para construir `times`/`tps_list`; adicionar ao dict de retorno `"cold_start_count": len(successful_runs) - len(warm_runs)`, `"warm_sample_size": len(warm_runs)`, `"has_sufficient_warm_samples": len(warm_runs) > 0` (depende de T003)
+- [ ] T013 [US2] Em `Backend/benchmarks/services/analytics_service.py`, `calculate_statistics`: manter `successful_runs` (filtro por `status=="COMPLETED"`) alimentando `sample_size`/`successful_executions`/`success_rate` sem alteração; adicionar `warm_runs = [e for e in successful_runs if (getattr(e, "is_cold_start", None) if not isinstance(e, dict) else e.get("is_cold_start")) is False]`; usar `warm_runs` (não `successful_runs`) para construir `times`/`tps_list`; adicionar ao dict de retorno `"cold_start_count": len(successful_runs) - len(warm_runs)`, `"warm_sample_size": len(warm_runs)`, `"has_sufficient_warm_samples": len(warm_runs) > 0` (depende de T003)
 
 ### Testes — US2
 
-- [ ] T013 [P] [US2] Em `Backend/tests/benchmarks/test_analytics_io.py`, `TestAnalyticsService`: `test_calculate_statistics_exclui_cold_start_da_latencia` — lista com 1 execução `is_cold_start=True` (response_time alto, ex. 10s) e 2 `is_cold_start=False` (response_time baixo, ex. 1s); assertar que `latency_seconds["mean"]`/`p95` refletem só as warm (não são puxados pra cima pela cold), e `cold_start_count == 1`, `warm_sample_size == 2` (depende de T012)
-- [ ] T014 [P] [US2] Em `test_analytics_io.py`: `test_calculate_statistics_sinaliza_amostra_warm_insuficiente` — lista com única execução `COMPLETED` e `is_cold_start=True` (célula com N=1); assertar `has_sufficient_warm_samples is False` e `warm_sample_size == 0` (depende de T012)
-- [ ] T015 [P] [US2] Em `test_analytics_io.py`: `test_success_rate_continua_incluindo_cold_start` — lista com execuções cold e warm, todas `COMPLETED`; assertar que `successful_executions`/`success_rate` contam todas (cold + warm), só `latency_seconds`/`throughput_tps` excluem a cold — regressão explícita pra não reduzir `success_rate` por engano (depende de T012)
+- [ ] T014 [P] [US2] Em `Backend/tests/benchmarks/test_analytics_io.py`, `TestAnalyticsService`: `test_calculate_statistics_exclui_cold_start_da_latencia` — lista com 1 execução `is_cold_start=True` (response_time alto, ex. 10s) e 2 `is_cold_start=False` (response_time baixo, ex. 1s); assertar que `latency_seconds["mean"]`/`p95` refletem só as warm (não são puxados pra cima pela cold), e `cold_start_count == 1`, `warm_sample_size == 2` (depende de T013)
+- [ ] T015 [P] [US2] Em `test_analytics_io.py`: `test_calculate_statistics_sinaliza_amostra_warm_insuficiente` — lista com única execução `COMPLETED` e `is_cold_start=True` (célula com N=1); assertar `has_sufficient_warm_samples is False` e `warm_sample_size == 0` (depende de T013)
+- [ ] T016 [P] [US2] Em `test_analytics_io.py`: `test_success_rate_continua_incluindo_cold_start` — lista com execuções cold e warm, todas `COMPLETED`; assertar que `successful_executions`/`success_rate` contam todas (cold + warm), só `latency_seconds`/`throughput_tps` excluem a cold — regressão explícita pra não reduzir `success_rate` por engano (depende de T013)
 
 **Checkpoint**: `pytest tests/benchmarks/test_analytics_io.py -v` — estatística principal de latência nunca contaminada por cold start; caso limite (só cold start, N=1) sinalizado sem erro nem zero enganoso.
 
@@ -84,23 +85,23 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ## Phase 5: User Story 3 — Gerenciar a residência do modelo em memória (keep_alive) (Priority: P2)
 
-**Goal**: Toda chamada de inferência despachada por `_run_profile_cells` passa `keep_alive=-1` explícito; ao trocar de modelo dentro do mesmo container, o modelo anterior é descarregado explicitamente (`keep_alive=0`, sem prompt) antes da primeira chamada do novo modelo — evita os dois residentes ao mesmo tempo em perfis de hardware restritos (Clarifications, Q2).
+**Goal**: Toda chamada de inferência despachada por `_run_profile_cells` passa `keep_alive=-1` explícito; ao trocar de modelo dentro do mesmo container, o sistema tenta descarregar explicitamente o modelo anterior (`keep_alive=0`, sem prompt) antes da primeira chamada do novo modelo — reduz o risco dos dois ficarem residentes ao mesmo tempo em perfis de hardware restritos (Clarifications, Q2), de forma best-effort (spec.md FR-004a, ver Assumptions sobre o risco residual se o descarregamento falhar).
 
 **Independent Test**: Mockar `generate_response`/`multimodal_chat` e assertar `keep_alive=-1` em toda chamada despachada por uma célula. Rodar um benchmark com 2 modelos no mesmo perfil e assertar que `unload_model` é chamado com o nome do 1º modelo antes da 1ª chamada do 2º modelo.
 
 ### Implementação — US3
 
-- [ ] T016 [US3] Em `Backend/benchmarks/services/ollama_service.py`: adicionar parâmetro `keep_alive: float | str | None = None` em `generate_response` e `multimodal_chat`, repassado para `self.client.generate(...)`/`self.client.chat(...)`; adicionar método `unload_model(self, model_name: str) -> None` que chama `self.client.generate(model=model_name, keep_alive=0)` (sem `prompt`) — mecanismo documentado do Ollama pra descarregar um modelo sem rodar inferência; envolver em `try/except Exception as e: logger.warning(...)` — falha ao descarregar é best-effort, não deve propagar (depende de T001 apenas, arquivo independente das demais tasks desta fase)
-- [ ] T017 [US3] Em `_run_profile_cells` (`benchmark_executor.py`): nas chamadas a `svc.generate_response`/`svc.multimodal_chat` dentro de `_process_task` (via `medir_recursos_durante`), repassar `keep_alive=-1` sempre; antes de despachar uma task cuja `is_cold` é `True` **e** `current_loaded_model is not None` (ou seja, é troca de modelo, não o primeiro modelo do perfil), chamar `svc.unload_model(current_loaded_model)` (depende de T005, T007, T016)
+- [ ] T017 [US3] Em `Backend/benchmarks/services/ollama_service.py`: adicionar parâmetro `keep_alive: float | str | None = None` em `generate_response` e `multimodal_chat`, repassado para `self.client.generate(...)`/`self.client.chat(...)`; adicionar método `unload_model(self, model_name: str) -> None` que chama `self.client.generate(model=model_name, keep_alive=0)` (sem `prompt`) — mecanismo documentado do Ollama pra descarregar um modelo sem rodar inferência; envolver em `try/except Exception as e: logger.warning(...)` — falha ao descarregar é best-effort, não deve propagar (depende de T001 apenas, arquivo independente das demais tasks desta fase)
+- [ ] T018 [US3] Em `_run_profile_cells` (`benchmark_executor.py`): nas chamadas a `svc.generate_response`/`svc.multimodal_chat` dentro de `_process_task` (via `medir_recursos_durante`), repassar `keep_alive=-1` sempre; antes de despachar uma task cuja `is_cold` é `True` **e** `current_loaded_model is not None` (ou seja, é troca de modelo, não o primeiro modelo do perfil), chamar `svc.unload_model(current_loaded_model)` (depende de T005, T007, T017)
 
 ### Testes — US3
 
-- [ ] T018 [P] [US3] Em `Backend/tests/benchmarks/test_core_services.py`, `TestOllamaService`: `test_generate_response_repassa_keep_alive` e `test_unload_model_chama_generate_com_keep_alive_zero` — assertar que `keep_alive` chega até `mock_ollama_module.generate`/`.chat` com o valor esperado, e que `unload_model` chama `generate(model=..., keep_alive=0)` sem `prompt` (depende de T016)
-- [ ] T019 [P] [US3] Em `test_executor.py`: `test_keep_alive_explicito_em_toda_chamada_de_inferencia` — célula com N≥2 repetições; assertar `mock_ollama_instance.generate_response.call_args` (todas as chamadas) inclui `keep_alive=-1` (depende de T017)
-- [ ] T020 [P] [US3] Em `test_executor.py`: `test_troca_de_modelo_descarrega_modelo_anterior_antes_de_trocar` — dois modelos no mesmo perfil; assertar `mock_ollama_instance.unload_model.assert_called_once_with(<nome_do_1º_modelo>)`, chamado antes da 1ª chamada de `generate_response` do 2º modelo (ordem via `mock.mock_calls`) (depende de T017)
-- [ ] T021 [P] [US3] Em `test_executor.py`: `test_falha_ao_descarregar_modelo_nao_interrompe_celula_seguinte` — `mock_ollama_instance.unload_model.side_effect = Exception("falha ao descarregar")`; assertar que a célula seguinte (do novo modelo) ainda é processada normalmente e vira `COMPLETED` (depende de T017)
+- [ ] T019 [P] [US3] Em `Backend/tests/benchmarks/test_core_services.py`, `TestOllamaService`: `test_generate_response_repassa_keep_alive` e `test_unload_model_chama_generate_com_keep_alive_zero` — assertar que `keep_alive` chega até `mock_ollama_module.generate`/`.chat` com o valor esperado, e que `unload_model` chama `generate(model=..., keep_alive=0)` sem `prompt` (depende de T017)
+- [ ] T020 [P] [US3] Em `test_executor.py`: `test_keep_alive_explicito_em_toda_chamada_de_inferencia` — célula com N≥2 repetições; assertar `mock_ollama_instance.generate_response.call_args` (todas as chamadas) inclui `keep_alive=-1` (depende de T018)
+- [ ] T021 [P] [US3] Em `test_executor.py`: `test_troca_de_modelo_descarrega_modelo_anterior_antes_de_trocar` — dois modelos no mesmo perfil; assertar `mock_ollama_instance.unload_model.assert_called_once_with(<nome_do_1º_modelo>)`, chamado antes da 1ª chamada de `generate_response` do 2º modelo (ordem via `mock.mock_calls`) (depende de T018)
+- [ ] T022 [P] [US3] Em `test_executor.py`: `test_falha_ao_descarregar_modelo_nao_interrompe_celula_seguinte` — `mock_ollama_instance.unload_model.side_effect = Exception("falha ao descarregar")`; assertar que a célula seguinte (do novo modelo) ainda é processada normalmente e vira `COMPLETED` — cobre explicitamente o comportamento best-effort documentado em FR-004a (depende de T018)
 
-**Checkpoint**: `pytest tests/benchmarks/test_core_services.py tests/benchmarks/test_executor.py -v` — residência de modelo gerenciada explicitamente em toda chamada; troca de modelo nunca deixa dois residentes ao mesmo tempo; falha ao descarregar não derruba a célula seguinte.
+**Checkpoint**: `pytest tests/benchmarks/test_core_services.py tests/benchmarks/test_executor.py -v` — residência de modelo gerenciada explicitamente em toda chamada; troca de modelo tenta evitar os dois residentes ao mesmo tempo; falha ao descarregar não derruba a célula seguinte (risco residual aceito, ver spec.md Assumptions).
 
 ---
 
@@ -112,12 +113,12 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ### Implementação — US4
 
-- [ ] T022 [US4] Em `Backend/benchmarks/serializers/execution_serializer.py`, `ExecutionSerializer.Meta.fields`: adicionar `"is_cold_start"` à lista (já coberto por `read_only_fields = fields`, sem mudança adicional necessária) (depende de T003)
+- [ ] T023 [US4] Em `Backend/benchmarks/serializers/execution_serializer.py`, `ExecutionSerializer.Meta.fields`: adicionar `"is_cold_start"` à lista (já coberto por `read_only_fields = fields`, sem mudança adicional necessária) (depende de T003)
 
 ### Testes — US4
 
-- [ ] T023 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py`: `test_execution_serializer_expoe_is_cold_start` — serializar `Execution` com `is_cold_start=True`, depois `False`, depois `None` (default); assertar que a chave `is_cold_start` aparece no `.data` com o valor correspondente nos três casos (depende de T022)
-- [ ] T024 [P] [US4] Em `Backend/tests/benchmarks/test_api.py`, `TestExecutionAPI`: `test_list_executions_inclui_is_cold_start` — requisitar a listagem de execuções via API e conferir que cada item do payload tem a chave `is_cold_start` (depende de T022)
+- [ ] T024 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py`: `test_execution_serializer_expoe_is_cold_start` — serializar `Execution` com `is_cold_start=True`, depois `False`, depois `None` (default); assertar que a chave `is_cold_start` aparece no `.data` com o valor correspondente nos três casos (depende de T023)
+- [ ] T025 [P] [US4] Em `Backend/tests/benchmarks/test_api.py`, `TestExecutionAPI`: `test_list_executions_inclui_is_cold_start` — requisitar a listagem de execuções via API e conferir que cada item do payload tem a chave `is_cold_start` (depende de T023)
 
 **Checkpoint**: `pytest tests/benchmarks/test_execution_serializer.py tests/benchmarks/test_api.py -v` — cold/warm consultável por célula via API, sem quebrar consumidores existentes do contrato (chave aditiva).
 
@@ -125,9 +126,10 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ## Phase Final: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — confirma que o bugfix de T001 realmente resolveu a regressão (suíte inteira volta a passar) e que nenhuma task desta US quebrou testes pré-existentes
-- [ ] T026 [P] Validar manualmente os cenários 1–3 de `specs/013b-cold-start-warm-inference/quickstart.md` (classificação cold/warm, troca de modelo, estatísticas excluindo cold start) contra um servidor Django real com Docker + Ollama ativos
-- [ ] T027 [P] Validar o cenário 4 do mesmo quickstart (reclassificação após reinício de container forçado) — reaproveita o mecanismo de força de OOM/timeout já documentado no quickstart da US-12
+- [ ] T026 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — confirma que o bugfix de T001 realmente resolveu a regressão (suíte inteira volta a passar) e que nenhuma task desta US quebrou testes pré-existentes
+- [ ] T027 [P] Em `test_executor.py` (ou `test_model.py`): `test_prepare_executions_nao_gera_repeticao_extra_por_causa_do_cold_start` — regressão de FR-006a: benchmark com N configurado, assertar que `prepare_executions` continua gerando exatamente N `Execution` por célula (modelo × perfil × prompt), independente da classificação cold/warm introduzida por esta US — protege contra uma futura mudança acidental que tente compensar o cold start com uma repetição extra
+- [ ] T028 [P] Validar manualmente os cenários 1–3 de `specs/013b-cold-start-warm-inference/quickstart.md` (classificação cold/warm, troca de modelo, estatísticas excluindo cold start) contra um servidor Django real com Docker + Ollama ativos
+- [ ] T029 [P] Validar o cenário 4 do mesmo quickstart (reclassificação após reinício de container forçado) — reaproveita o mecanismo de força de OOM/timeout já documentado no quickstart da US-12
 
 ---
 
@@ -154,31 +156,32 @@ T003 → T004 (model → migration)
 T003 → T005 (is_cold_start precisa existir antes de ser setado)
 T005 → T006 (is_cold computado → _process_task recebe e usa)
 T005, T006 → T007 (result_data com is_cold_start → atualização de current_loaded_model)
-T007 → T008, T009, T010, T011 (testes de US1 dependem da implementação completa)
+T007 → T008, T009, T010, T011, T012 (testes de US1 dependem da implementação completa)
 
-T003 → T012 (is_cold_start precisa existir antes de ser filtrado)
-T012 → T013, T014, T015
+T003 → T013 (is_cold_start precisa existir antes de ser filtrado)
+T013 → T014, T015, T016
 
-T001 → T016 (ollama_service.py independente das demais tasks de execução)
-T005, T007, T016 → T017 (precisa de current_loaded_model + unload_model já existindo)
-T016 → T018
-T017 → T019, T020, T021
+T001 → T017 (ollama_service.py independente das demais tasks de execução)
+T005, T007, T017 → T018 (precisa de current_loaded_model + unload_model já existindo)
+T017 → T019
+T018 → T020, T021, T022
 
-T003 → T022
-T022 → T023, T024
+T003 → T023
+T023 → T024, T025
 ```
 
 ### Oportunidades de Paralelismo
 
 - T002 pode ser conferido em paralelo com o início da Phase 2 (não bloqueia T003, só valida T001)
-- T008, T009, T010, T011 podem ser escritos em paralelo (funções de teste independentes, mesmo arquivo)
-- T013, T014, T015 podem ser escritos em paralelo entre si
-- T016 pode ser feito em paralelo com T003/T004 (arquivos diferentes: `ollama_service.py` vs `execution.py`/migrations)
-- T018 pode ser escrito em paralelo com T005–T011 (arquivo/classe de teste diferente: `test_core_services.py` vs `test_executor.py`)
-- T019, T020, T021 podem ser escritos em paralelo entre si
-- T022 pode ser feito em paralelo com Phase 3/4/5 inteiras (arquivo isolado, só depende de T003)
-- T023, T024 podem ser escritos em paralelo entre si
-- T026 e T027 são validações manuais independentes
+- T008, T009, T010, T011, T012 podem ser escritos em paralelo (funções de teste independentes, mesmo arquivo)
+- T014, T015, T016 podem ser escritos em paralelo entre si
+- T017 pode ser feito em paralelo com T003/T004 (arquivos diferentes: `ollama_service.py` vs `execution.py`/migrations)
+- T019 pode ser escrito em paralelo com T005–T012 (arquivo/classe de teste diferente: `test_core_services.py` vs `test_executor.py`)
+- T020, T021, T022 podem ser escritos em paralelo entre si
+- T023 pode ser feito em paralelo com Phase 3/4/5 inteiras (arquivo isolado, só depende de T003)
+- T024, T025 podem ser escritos em paralelo entre si
+- T027 pode ser escrito em paralelo com o resto da Phase Final (arquivo/cenário isolado)
+- T028 e T029 são validações manuais independentes
 
 ---
 
@@ -186,7 +189,7 @@ T022 → T023, T024
 
 ```
 Sequencial: T005 → T006 → T007 (mesmo arquivo, mesma função/fluxo de dados)
-Paralelo (depois de T007 pronto): T008, T009, T010, T011 — testes independentes
+Paralelo (depois de T007 pronto): T008, T009, T010, T011, T012 — testes independentes
 ```
 
 ---
@@ -197,7 +200,7 @@ Paralelo (depois de T007 pronto): T008, T009, T010, T011 — testes independente
 
 1. Completar Phase 1: T001 → T002
 2. Completar Phase 2: T003 → T004
-3. Completar Phase 3: T005 → T006 → T007 → T008/T009/T010/T011
+3. Completar Phase 3: T005 → T006 → T007 → T008/T009/T010/T011/T012
 4. **PARAR E VALIDAR**: `pytest tests/benchmarks/test_executor.py -v` — confirmar que a classificação cold/warm é determinística e sobrevive a troca de modelo e reinício de container (o problema central que a US-13b existe pra resolver)
 
 ### Entrega Incremental
@@ -206,9 +209,9 @@ Paralelo (depois de T007 pronto): T008, T009, T010, T011 — testes independente
 2. Phase 2 → campo `is_cold_start` disponível
 3. Phase 3 → US1 pronta (classificação cold/warm correta) → demo — **MVP aqui**
 4. Phase 4 → US2 pronta (estatísticas de latência nunca contaminadas por cold start)
-5. Phase 5 → US3 pronta (residência de memória gerenciada explicitamente, sem risco de OOM na troca de modelo)
+5. Phase 5 → US3 pronta (residência de memória gerenciada explicitamente, risco de OOM na troca de modelo reduzido de forma best-effort)
 6. Phase 6 → US4 pronta (cold/warm consultável por API)
-7. Polish → suíte completa + validação manual
+7. Polish → suíte completa + regressão de FR-006a + validação manual
 
 ---
 
@@ -216,4 +219,5 @@ Paralelo (depois de T007 pronto): T008, T009, T010, T011 — testes independente
 
 - `AnalyticsService.calculate_statistics` já existia antes desta US (calcula sobre a lista de execuções recebida, sem agrupar por célula internamente) — a agregação "por célula" de verdade (mediana/IQR/p95 formal) é escopo da US-20 (Sprint 4); esta US só garante que, qualquer que seja a lista passada, cold start nunca entra na amostra de latência (ver research.md, Decisão 4).
 - A correção de `BenchmarkConfig.timeout_seconds` (T001) não é parte do critério de aceite oficial da US-13b — está aqui por decisão explícita do usuário, por ser pré-requisito bloqueante pra testar qualquer execução real (ver research.md, Decisão 5).
-- `keep_alive=-1` (residência indefinida) é controlado inteiramente pelo executor via descarregamento explícito (T017) — não depende do timeout implícito do Ollama em nenhum momento do processamento de um perfil.
+- `keep_alive=-1` (residência indefinida) é controlado inteiramente pelo executor via descarregamento explícito (T018) — não depende do timeout implícito do Ollama em nenhum momento do processamento de um perfil.
+- O descarregamento explícito na troca de modelo (T017/T018) é best-effort por decisão explícita (spec.md FR-004a, atualizado após `/speckit-analyze` sinalizar a tensão entre a redação original "MUST NOT" e o design — ver spec.md Assumptions para o risco residual aceito); T022 testa exatamente esse caminho de falha.
