@@ -394,6 +394,7 @@ class BenchmarkExecutor:
         options: dict[str, Any],
         ollama_service: OllamaService | None = None,
         oom_check: Any = None,
+        is_cold_start: bool | None = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
         svc = ollama_service or self.ollama
@@ -474,6 +475,12 @@ class BenchmarkExecutor:
                     "response_time": round(elapsed, 4),
                     "generated_tokens": tokens,
                     "metrics": metrics,
+                    # US-13b (FR-005/FR-009): só a execução que efetivamente
+                    # completou carrega a classificação cold/warm — os demais
+                    # branches (OOM, timeout, skip, falha genérica) não
+                    # incluem essa chave, deixando Execution.is_cold_start no
+                    # default None do model.
+                    "is_cold_start": is_cold_start,
                 }
 
             except Exception as e:
