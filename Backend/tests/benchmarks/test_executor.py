@@ -394,6 +394,59 @@ class TestBenchmarkExecutorHardwareProfiles:
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
     @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_falha_na_primeira_tentativa_mantem_proxima_como_cold_start(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-13b (US1, Edge Case): quando a 1ª tentativa de uma célula
+        falha com erro genérico e só sucede numa retentativa interna do
+        próprio _process_task, essa Execution continua sendo cold start —
+        o modelo só chegou a carregar de verdade na tentativa que teve
+        sucesso, então o retry não vira "warm" por engano."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        # Célula 1: falha na 1ª tentativa (erro genérico), sucede na retry
+        # interna seguinte. Célula 2: sucede de primeira.
+        mock_ollama_instance.generate_response.side_effect = [
+            Exception("erro transitório de rede"),
+            {"response": "ok", "eval_count": 5},
+            {"response": "ok2", "eval_count": 6},
+        ]
+
+        executor = BenchmarkExecutor()
+        with patch("time.sleep"):
+            executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        executions = list(executor_setup.executions.order_by("attempt_number"))
+        assert len(executions) == 2
+        assert all(e.status == ExecutionStatus.COMPLETED for e in executions)
+
+        # A célula 1 só teve sucesso na 2ª tentativa interna, mas continua
+        # cold start (era a 1ª vez que o modelo carregava com sucesso).
+        assert executions[0].is_cold_start is True
+        # A célula 2 é warm — o modelo já estava residente desde a célula 1.
+        assert executions[1].is_cold_start is False
+
+        # 3 chamadas ao client: 2 pra célula 1 (1 falha + 1 retry) + 1 pra célula 2
+        assert mock_ollama_instance.generate_response.call_count == 3
+        # Nenhuma falha chega a derrubar o container (erro genérico não é
+        # OOM nem timeout) -> container nunca recriado.
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
     def test_primeira_execucao_de_um_modelo_e_cold_start_demais_warm(
         self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
     ):
@@ -491,6 +544,83 @@ class TestBenchmarkExecutorHardwareProfiles:
         # Nenhuma falha -> container nunca recriado, os dois modelos
         # processados no mesmo container restrito.
         assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_execucao_falhada_pulada_ou_timeout_mantem_is_cold_start_none(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, db
+    ):
+        """US-13b (US1, FR-009 — achado E1 do /speckit-analyze): uma
+        execução que termina FAILED, TIMEOUT ou SKIPPED nunca fica marcada
+        cold nem warm nela mesma (diferente de T010, que só verifica a
+        célula SEGUINTE ao reinício)."""
+        mock_docker_running.return_value = True
+
+        params = GenerationParameters.objects.create(temperature=0.7)
+        benchmark = BenchmarkConfig.objects.create(
+            name="FR-009 Test", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:fr009",
+            model_type=ModelType.TEXT, family="ollama", size="7B",
+        )
+        benchmark.slm_models.add(model)
+        profile = HardwareProfile.objects.create(name="perfil-fr009", vcpus=2, ram_mb=2048)
+        benchmark.hardware_profiles.add(profile)
+        TextPrompt.objects.create(
+            benchmark_config=benchmark, label="falha", text="prompt que falha"
+        )
+        TextPrompt.objects.create(
+            benchmark_config=benchmark, label="trava", text="prompt que trava"
+        )
+        tiny_png_base64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
+            "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        )
+        MultimodalPrompt.objects.create(
+            benchmark_config=benchmark,
+            label="pulavel",
+            text="Analise",
+            image_base64=tiny_png_base64,
+            image_size=len(tiny_png_base64),
+            can_be_skipped=True,
+        )
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        def _fake_generate_response(*, model_name, prompt, options=None):
+            # side_effect por conteúdo do prompt, não por posição — não
+            # depende da ordem de iteração entre os 3 prompts.
+            if prompt == "prompt que falha":
+                raise Exception("erro genérico transitório")
+            if prompt == "prompt que trava":
+                raise httpx.ReadTimeout("timed out")
+            return {"response": "não deveria chegar aqui", "eval_count": 1}
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.side_effect = _fake_generate_response
+
+        executor = BenchmarkExecutor()
+        with patch("time.sleep"):
+            executor.execute_all(benchmark)
+
+        benchmark.refresh_from_db()
+        by_label = {e.prompt.label: e for e in benchmark.executions.select_related("prompt")}
+        assert by_label["falha"].status == ExecutionStatus.FAILED
+        assert by_label["trava"].status == ExecutionStatus.TIMEOUT
+        assert by_label["pulavel"].status == ExecutionStatus.SKIPPED
+
+        assert by_label["falha"].is_cold_start is None
+        assert by_label["trava"].is_cold_start is None
+        assert by_label["pulavel"].is_cold_start is None
 
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
