@@ -32,7 +32,7 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 **⚠️ CRITICAL**: Nenhuma user story pode começar antes desta fase.
 
-- [ ] T003 Em `Backend/benchmarks/models/execution.py`, `Execution`: adicionar `is_cold_start = models.BooleanField(null=True, blank=True)` (`True`=cold start, `False`=warm inference, `None`=não se aplica — ver data-model.md); depende de T001 (mesmo app, evita duas migrations concorrentes)
+- [X] T003 Em `Backend/benchmarks/models/execution.py`, `Execution`: adicionar `is_cold_start = models.BooleanField(null=True, blank=True)` (`True`=cold start, `False`=warm inference, `None`=não se aplica — ver data-model.md); depende de T001 (mesmo app, evita duas migrations concorrentes)
 - [ ] T004 Gerar a migration com `cd Backend && python manage.py makemigrations benchmarks`; revisar o arquivo gerado em `Backend/benchmarks/migrations/0007_execution_is_cold_start.py` e confirmar que só adiciona o campo `is_cold_start` (sem alteração de outros campos); depende de T003
 
 **Checkpoint**: `python manage.py migrate` aplica limpo; `Execution.objects.create(..., is_cold_start=None)` funciona sem erro. User stories podem começar.
