@@ -192,6 +192,10 @@ class BenchmarkExecutor:
         )
 
         while remaining:
+            # US-13b (FR-003): resetado a cada (re)criação do container —
+            # um container novo não tem nenhum modelo residente em memória,
+            # então a próxima chamada de qualquer modelo aqui é cold start.
+            current_loaded_model: str | None = None
             with executor_container.iniciar_servico_restrito(
                 imagem="ollama/ollama",
                 perfil=perfil_simples,
@@ -224,11 +228,13 @@ class BenchmarkExecutor:
 
                 processed = []
                 for task in remaining:
+                    is_cold = task["model_name"] != current_loaded_model
                     exec_id, result_data = self._process_task(
                         task,
                         options,
                         ollama_service=svc,
                         oom_check=lambda c=container: executor_container.verificou_oom(c),
+                        is_cold_start=is_cold,
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
