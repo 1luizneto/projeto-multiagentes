@@ -179,6 +179,29 @@ def two_profile_setup(db):
     return benchmark
 
 
+@pytest.fixture
+def two_models_one_profile_setup(db):
+    """2 Modelos, 1 Perfil de Hardware, 1 Prompt, N=2 (matriz 2x1x1x2 = 4
+    células, ambos os modelos no mesmo container restrito) — US-13b."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Dois Modelos Um Perfil Test", number_of_executions=2, generation_parameters=params
+    )
+    model_a = SlmModel.objects.create(
+        name="llama3", tag="latest", exact_version="sha256:aaa", model_type=ModelType.TEXT, family="ollama", size="7B"
+    )
+    model_b = SlmModel.objects.create(
+        name="phi3", tag="latest", exact_version="sha256:bbb", model_type=ModelType.TEXT, family="ollama", size="3B"
+    )
+    benchmark.slm_models.add(model_a, model_b)
+    profile = HardwareProfile.objects.create(name="perfil-unico", vcpus=2, ram_mb=2048)
+    benchmark.hardware_profiles.add(profile)
+    TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q1", text="Olá mundo", expected_response="Olá"
+    )
+    return benchmark
+
+
 def _mock_container_cm(container_mock):
     """Constrói um mock de context manager, como o retorno de iniciar_servico_restrito."""
     cm = MagicMock()
@@ -396,6 +419,66 @@ class TestBenchmarkExecutorHardwareProfiles:
 
         # Nenhuma falha nesse cenário -> container nunca precisa ser
         # recriado; as duas células rodam no mesmo container.
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_troca_de_modelo_produz_novo_cold_start(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class,
+        two_models_one_profile_setup,
+    ):
+        """US-13b (US1): a primeira execução do 2º modelo é cold start,
+        mesmo que o 1º modelo já tivesse execuções warm registradas antes
+        da troca (spec.md, Acceptance Scenario 3)."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111"]
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 7
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_models_one_profile_setup)
+
+        two_models_one_profile_setup.refresh_from_db()
+        executions = list(
+            two_models_one_profile_setup.executions.order_by("created_at", "attempt_number")
+        )
+        assert len(executions) == 4
+        assert all(e.status == ExecutionStatus.COMPLETED for e in executions)
+
+        # Não assume qual modelo é processado primeiro — só que a ordem de
+        # processamento agrupa as 2 tentativas de cada modelo, e que cada
+        # grupo começa cold e termina warm, mesmo o 2º grupo (2º modelo)
+        # vindo depois de o 1º já estar warm.
+        first_model_name = executions[0].model.name
+        group_1 = sorted(
+            (e for e in executions if e.model.name == first_model_name),
+            key=lambda e: e.attempt_number,
+        )
+        group_2 = sorted(
+            (e for e in executions if e.model.name != first_model_name),
+            key=lambda e: e.attempt_number,
+        )
+        assert len(group_1) == 2
+        assert len(group_2) == 2
+        assert group_1[0].is_cold_start is True
+        assert group_1[1].is_cold_start is False
+        assert group_2[0].is_cold_start is True
+        assert group_2[1].is_cold_start is False
+
+        # Nenhuma falha -> container nunca recriado, os dois modelos
+        # processados no mesmo container restrito.
         assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
 
     @patch("benchmarks.services.benchmark_executor.OllamaService")
