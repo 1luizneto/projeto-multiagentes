@@ -360,6 +360,47 @@ class TestBenchmarkExecutorHardwareProfiles:
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
     @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_primeira_execucao_de_um_modelo_e_cold_start_demais_warm(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-13b (US1): a primeira execução bem-sucedida de um modelo,
+        dentro do ciclo de vida do container do perfil, é cold start; as
+        seguintes do mesmo modelo (mesmo container) são warm."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.side_effect = [
+            _mock_container_cm(container_1),
+        ]
+        mock_executor_instance.obter_porta_publicada.side_effect = ["1111"]
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 7
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        executor_setup.refresh_from_db()
+        executions = list(executor_setup.executions.order_by("attempt_number"))
+        assert len(executions) == 2
+        assert executions[0].status == ExecutionStatus.COMPLETED
+        assert executions[1].status == ExecutionStatus.COMPLETED
+        assert executions[0].is_cold_start is True
+        assert executions[1].is_cold_start is False
+
+        # Nenhuma falha nesse cenário -> container nunca precisa ser
+        # recriado; as duas células rodam no mesmo container.
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
     def test_model_load_failure_reason_e_distinguivel(
         self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
     ):
