@@ -488,6 +488,146 @@ class TestBenchmarkExecutorHardwareProfiles:
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
     @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_keep_alive_explicito_em_toda_chamada_de_inferencia(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class, executor_setup
+    ):
+        """US-13b (US3): toda chamada de inferência despachada por
+        _run_profile_cells passa keep_alive=-1 explícito (FR-004) — não
+        depende do timeout implícito de residência do Ollama."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 7
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(executor_setup)
+
+        assert mock_ollama_instance.generate_response.call_count == 2
+        for call in mock_ollama_instance.generate_response.call_args_list:
+            assert call.kwargs["keep_alive"] == -1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_troca_de_modelo_descarrega_modelo_anterior_antes_de_trocar(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class,
+        two_models_one_profile_setup,
+    ):
+        """US-13b (US3, FR-004a): ao trocar de modelo dentro do mesmo
+        container, o modelo anterior é descarregado explicitamente antes
+        da 1ª chamada do novo modelo."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 7
+        }
+
+        executor = BenchmarkExecutor()
+        executor.execute_all(two_models_one_profile_setup)
+
+        two_models_one_profile_setup.refresh_from_db()
+        executions = list(
+            two_models_one_profile_setup.executions.order_by("created_at", "attempt_number")
+        )
+        # task["model_name"] (o que chega em generate_response/unload_model)
+        # é get_exact_version(), não model.name puro.
+        first_model_name = executions[0].model.get_exact_version()
+        second_model_name = next(
+            e.model.get_exact_version()
+            for e in executions
+            if e.model.get_exact_version() != first_model_name
+        )
+
+        # unload_model chamado exatamente 1x — só na troca (1º->2º modelo);
+        # nunca ao trocar entre repetições do MESMO modelo, nem no fim.
+        mock_ollama_instance.unload_model.assert_called_once_with(first_model_name)
+
+        # Ordem: o unload do 1º modelo acontece antes da 1ª chamada de
+        # generate_response cujo model_name já é o 2º modelo.
+        unload_call_index = None
+        first_call_of_second_model_index = None
+        for i, call in enumerate(mock_ollama_instance.mock_calls):
+            name = call[0]
+            if name == "unload_model" and unload_call_index is None:
+                unload_call_index = i
+            if (
+                name == "generate_response"
+                and call.kwargs.get("model_name") == second_model_name
+                and first_call_of_second_model_index is None
+            ):
+                first_call_of_second_model_index = i
+        assert unload_call_index is not None
+        assert first_call_of_second_model_index is not None
+        assert unload_call_index < first_call_of_second_model_index
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_falha_ao_descarregar_modelo_nao_interrompe_celula_seguinte(
+        self, mock_docker_running, mock_executor_class, mock_ollama_class,
+        two_models_one_profile_setup,
+    ):
+        """US-13b (US3, FR-004a): unload_model é best-effort — se falhar,
+        a célula seguinte (do novo modelo) ainda é processada normalmente,
+        em vez de derrubar o processamento do perfil."""
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="c1")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+        mock_ollama_instance.generate_response.return_value = {
+            "response": "ok", "eval_count": 7
+        }
+        mock_ollama_instance.unload_model.side_effect = Exception(
+            "falha ao descarregar"
+        )
+
+        executor = BenchmarkExecutor()
+        # A própria falha do unload_model não deve propagar até aqui —
+        # OllamaService.unload_model já é best-effort (T017), mas o
+        # executor não deveria precisar de proteção extra pra isso.
+        executor.execute_all(two_models_one_profile_setup)
+
+        two_models_one_profile_setup.refresh_from_db()
+        executions = list(two_models_one_profile_setup.executions.all())
+        assert len(executions) == 4
+        assert all(e.status == ExecutionStatus.COMPLETED for e in executions)
+        # Container nunca precisou ser recriado — a falha do unload não é
+        # tratada como OOM/timeout.
+        assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
     def test_troca_de_modelo_produz_novo_cold_start(
         self, mock_docker_running, mock_executor_class, mock_ollama_class,
         two_models_one_profile_setup,
@@ -595,7 +735,7 @@ class TestBenchmarkExecutorHardwareProfiles:
         mock_executor_instance.obter_porta_publicada.return_value = "1111"
         mock_executor_instance.verificou_oom.return_value = False
 
-        def _fake_generate_response(*, model_name, prompt, options=None):
+        def _fake_generate_response(*, model_name, prompt, options=None, **_kwargs):
             # side_effect por conteúdo do prompt, não por posição — não
             # depende da ordem de iteração entre os 3 prompts.
             if prompt == "prompt que falha":

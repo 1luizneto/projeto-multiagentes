@@ -229,6 +229,31 @@ class BenchmarkExecutor:
                 processed = []
                 for task in remaining:
                     is_cold = task["model_name"] != current_loaded_model
+                    if is_cold and current_loaded_model is not None:
+                        # US-13b (FR-004a): troca de modelo dentro do mesmo
+                        # container — descarrega o modelo anterior antes de
+                        # carregar o novo, pra reduzir o risco de os dois
+                        # ficarem residentes ao mesmo tempo em perfis de
+                        # hardware restritos. Best-effort de ponta a ponta:
+                        # OllamaService.unload_model já protege a chamada
+                        # real ao Ollama (T017), mas o próprio ponto de
+                        # despacho também precisa tolerar uma falha aqui
+                        # (ex.: um client customizado que não seja o
+                        # OllamaService padrão) — sem isso, uma exceção
+                        # nesse passo de housekeeping derrubaria o perfil
+                        # inteiro como se fosse falha de infraestrutura.
+                        try:
+                            svc.unload_model(current_loaded_model)
+                        except Exception as e:
+                            logger.warning(
+                                "Falha ao descarregar modelo anterior ao"
+                                " trocar; seguindo mesmo assim.",
+                                extra={
+                                    "hardware_profile_id": profile.id,
+                                    "model_name": current_loaded_model,
+                                    "error": str(e),
+                                },
+                            )
                     exec_id, result_data = self._process_task(
                         task,
                         options,
@@ -434,6 +459,9 @@ class BenchmarkExecutor:
         for attempt in range(max_retries + 1):
             try:
                 start_t = time.perf_counter()
+                # US-13b (FR-004): keep_alive=-1 -> residência indefinida,
+                # controlada só pelo executor (unload_model explícito ao
+                # trocar de modelo), nunca pelo timeout implícito do Ollama.
                 if task["is_multimodal"]:
                     res, amostragem = medir_recursos_durante(
                         svc.multimodal_chat,
@@ -441,6 +469,7 @@ class BenchmarkExecutor:
                         prompt=task["prompt_text"],
                         images_base64=[task["image_base64"]],
                         options=options,
+                        keep_alive=-1,
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
@@ -449,6 +478,7 @@ class BenchmarkExecutor:
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
                         options=options,
+                        keep_alive=-1,
                     )
                     raw_text = res.get("response", "")
 

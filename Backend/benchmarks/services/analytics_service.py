@@ -103,10 +103,23 @@ class AnalyticsService:
             if status == "COMPLETED":
                 successful_runs.append(e)
 
+        # US-13b (FR-006/FR-006a): a amostra principal de latência/throughput
+        # exclui execuções de cold start — só warm entra em times/tps_list.
+        # successful_runs (acima) continua intacto para sample_size/
+        # successful_executions/success_rate, que não distinguem cold/warm.
+        def _is_cold_start(e: Any) -> Any:
+            return (
+                getattr(e, "is_cold_start", None)
+                if not isinstance(e, dict)
+                else e.get("is_cold_start")
+            )
+
+        warm_runs = [e for e in successful_runs if _is_cold_start(e) is False]
+
         times = []
         tps_list = []
 
-        for e in successful_runs:
+        for e in warm_runs:
             t = (
                 getattr(e, "response_time", None)
                 if not isinstance(e, dict)
@@ -154,4 +167,12 @@ class AnalyticsService:
                 ),
                 "max": round(max(tps_list), 2) if tps_list else 0.0,
             },
+            # US-13b (FR-006/FR-008): quantas execuções bem-sucedidas foram
+            # excluídas da amostra acima por serem cold start, quantas
+            # sobraram (warm) e se há amostra warm suficiente — quando
+            # False, latency_seconds/throughput_tps acima ficam zerados,
+            # mas esse flag deixa explícito que não é uma medição real.
+            "cold_start_count": len(successful_runs) - len(warm_runs),
+            "warm_sample_size": len(warm_runs),
+            "has_sufficient_warm_samples": len(warm_runs) > 0,
         }
