@@ -163,6 +163,20 @@ class TestExecutionAPI:
         returned_benchmark_ids = {str(item["benchmark"]) for item in response.data}
         assert returned_benchmark_ids == {str(base_setup["benchmark"].id)}
 
+    def test_list_executions_inclui_is_cold_start(self, api_client, base_setup):
+        """US-13b (US4): a chave is_cold_start aparece em cada item do
+        payload de listagem de execuções — mudança aditiva, não quebra o
+        contrato existente."""
+        url = reverse("execucao-list")
+        response = api_client.get(url, {"benchmark": str(base_setup["benchmark"].id)})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.data) >= 1
+        for item in response.data:
+            assert "is_cold_start" in item
+        # A execução do fixture está PENDING -> is_cold_start default é None.
+        assert response.data[0]["is_cold_start"] is None
+
 
 @pytest.mark.django_db
 class TestConfigurationAPI:
