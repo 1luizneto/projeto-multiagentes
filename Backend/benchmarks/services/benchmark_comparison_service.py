@@ -11,7 +11,7 @@ specs/021-comparar-benchmarks-distintos/).
 
 from typing import Any, Optional
 
-from benchmarks.models import BenchmarkConfig
+from benchmarks.models import BenchmarkConfig, ExecutionStatus
 from benchmarks.services.analytics_service import AnalyticsService
 
 
@@ -19,6 +19,7 @@ class BenchmarkComparisonService:
     def compare(
         self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
     ) -> dict[str, Any]:
+        self._validate(benchmark_a, benchmark_b)
         return {
             "benchmark_a": {"id": str(benchmark_a.id), "name": benchmark_a.name},
             "benchmark_b": {"id": str(benchmark_b.id), "name": benchmark_b.name},
@@ -97,6 +98,24 @@ class BenchmarkComparisonService:
             "models": sets_diff["models"],
             "hardware_profiles": sets_diff["hardware_profiles"],
         }
+
+    @staticmethod
+    def _validate(benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig) -> None:
+        """FR-002/FR-004: recusa a comparação antes de montar métricas/diff
+        (T017). "Não encontrado" (FR-003) e formato de parâmetro ficam na
+        view (T018) — aqui os dois já chegam resolvidos como BenchmarkConfig."""
+        if benchmark_a.pk == benchmark_b.pk:
+            raise ValueError("Não é possível comparar um benchmark consigo mesmo.")
+
+        for benchmark in (benchmark_a, benchmark_b):
+            has_completed = benchmark.executions.filter(
+                status=ExecutionStatus.COMPLETED
+            ).exists()
+            if not has_completed:
+                raise ValueError(
+                    f"O benchmark '{benchmark.name}' ({benchmark.pk}) ainda não"
+                    " tem execuções concluídas para comparar."
+                )
 
     @staticmethod
     def _favorable(

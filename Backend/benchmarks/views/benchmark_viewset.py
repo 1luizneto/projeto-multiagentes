@@ -1,4 +1,5 @@
 import logging
+import uuid
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -19,6 +20,14 @@ from benchmarks.services import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _is_valid_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
 
 CREATE_VALIDATION_ERROR_RESPONSE = OpenApiResponse(
     response=OpenApiTypes.OBJECT,
@@ -204,14 +213,45 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="comparar")
     def compare(self, request):
-        # US-21 (T003, foundational): lookup simples por ora — validação
-        # fina de parâmetro ausente/UUID inválido, mesmo benchmark e
-        # benchmark sem execução concluída entra em T018 (US3).
+        # US-21 (T018, US3): benchmark_a/benchmark_b ausentes ou não-UUID
+        # -> 400; id que não existe -> 404; mesmo benchmark ou sem execução
+        # concluída (validado dentro do serviço) -> 400.
         benchmark_a_id = request.query_params.get("benchmark_a")
         benchmark_b_id = request.query_params.get("benchmark_b")
 
-        benchmark_a = BenchmarkConfig.objects.get(pk=benchmark_a_id)
-        benchmark_b = BenchmarkConfig.objects.get(pk=benchmark_b_id)
+        for label, raw_id in (("benchmark_a", benchmark_a_id), ("benchmark_b", benchmark_b_id)):
+            if not raw_id or not _is_valid_uuid(raw_id):
+                logger.warning(
+                    "Comparação de benchmarks rejeitada: parâmetro inválido/ausente",
+                    extra={"param": label, "value": raw_id},
+                )
+                return Response(
+                    {
+                        "error": (
+                            "Parâmetros 'benchmark_a' e 'benchmark_b' são"
+                            " obrigatórios e devem ser UUIDs válidos."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        try:
+            benchmark_a = BenchmarkConfig.objects.get(pk=benchmark_a_id)
+            benchmark_b = BenchmarkConfig.objects.get(pk=benchmark_b_id)
+        except BenchmarkConfig.DoesNotExist:
+            missing_id = (
+                benchmark_a_id
+                if not BenchmarkConfig.objects.filter(pk=benchmark_a_id).exists()
+                else benchmark_b_id
+            )
+            logger.warning(
+                "Comparação de benchmarks rejeitada: benchmark não encontrado",
+                extra={"benchmark_id": missing_id},
+            )
+            return Response(
+                {"error": f"Benchmark '{missing_id}' não encontrado."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         logger.info(
             "Comparação de benchmarks solicitada",
@@ -221,5 +261,17 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
             },
         )
 
-        data = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+        try:
+            data = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+        except ValueError as e:
+            logger.warning(
+                "Comparação de benchmarks rejeitada",
+                extra={
+                    "benchmark_a_id": str(benchmark_a.id),
+                    "benchmark_b_id": str(benchmark_b.id),
+                    "error": str(e),
+                },
+            )
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
         return Response(data)

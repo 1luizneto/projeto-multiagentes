@@ -394,3 +394,66 @@ class TestBenchmarkComparisonAPI:
         assert config_diff["differences"] == []
         assert config_diff["models"]["only_a"] == []
         assert config_diff["models"]["only_b"] == []
+
+    def test_comparar_benchmark_consigo_mesmo_retorna_400(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T016 (US3, FR-002)."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_a.id)}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "error" in response.data
+
+    def test_comparar_benchmark_sem_execucao_concluida_retorna_400(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T016 (US3, FR-004)."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        params_pending = GenerationParameters.objects.create(temperature=0.5)
+        benchmark_pending = BenchmarkConfig.objects.create(
+            name="Ainda Não Rodou API", number_of_executions=5, generation_parameters=params_pending
+        )
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_pending.id), "benchmark_b": str(benchmark_a.id)}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Ainda Não Rodou API" in response.data["error"]
+
+    def test_comparar_benchmark_inexistente_retorna_404(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T016 (US3, FR-003)."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url,
+            {
+                "benchmark_a": str(benchmark_a.id),
+                "benchmark_b": "00000000-0000-0000-0000-000000000000",
+            },
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert "error" in response.data
+
+    def test_comparar_sem_parametro_retorna_400(self, api_client, two_benchmarks_for_comparison):
+        """T016 (US3): parâmetro ausente ou UUID inválido."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        url = reverse("benchmark-compare")
+
+        response_ausente = api_client.get(url, {"benchmark_a": str(benchmark_a.id)})
+        assert response_ausente.status_code == status.HTTP_400_BAD_REQUEST
+
+        response_invalido = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": "nao-e-um-uuid"}
+        )
+        assert response_invalido.status_code == status.HTTP_400_BAD_REQUEST

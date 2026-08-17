@@ -127,3 +127,31 @@ class TestDiffSets:
 
         assert diff["models"]["only_b"] == [extra_model.get_exact_version()]
         assert diff["models"]["only_a"] == []
+
+
+@pytest.mark.django_db
+class TestCompareValidation:
+    """T015 (US3): FR-002/FR-004 — compare() recusa entradas inválidas."""
+
+    def test_recusa_comparar_benchmark_consigo_mesmo(self, two_benchmarks_same_config):
+        benchmark_a = two_benchmarks_same_config["a"]
+
+        with pytest.raises(ValueError, match="consigo mesmo"):
+            BenchmarkComparisonService().compare(benchmark_a, benchmark_a)
+
+    def test_recusa_benchmark_sem_execucao_concluida(self, two_benchmarks_same_config):
+        benchmark_a = two_benchmarks_same_config["a"]
+        prompt = TextPrompt.objects.create(benchmark_config=benchmark_a, label="q", text="Oi")
+        Execution.objects.create(
+            benchmark=benchmark_a, model=two_benchmarks_same_config["model"],
+            hardware_profile=two_benchmarks_same_config["profile"], prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10,
+        )
+        params_pending = GenerationParameters.objects.create(temperature=0.5)
+        benchmark_pending = BenchmarkConfig.objects.create(
+            name="Ainda Não Rodou", number_of_executions=5, generation_parameters=params_pending
+        )
+
+        with pytest.raises(ValueError, match="Ainda Não Rodou"):
+            BenchmarkComparisonService().compare(benchmark_pending, benchmark_a)

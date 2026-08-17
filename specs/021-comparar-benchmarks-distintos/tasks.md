@@ -98,13 +98,13 @@ Rodar: `pytest Backend/tests/benchmarks/test_benchmark_comparison_service.py Bac
 
 ### Testes para User Story 3
 
-- [ ] T015 [P] [US3] Escrever testes unitários de validação em `test_benchmark_comparison_service.py`: `compare()` levanta `ValueError` quando `benchmark_a.pk == benchmark_b.pk` (FR-002); levanta `ValueError` quando um dos dois não tem nenhuma `Execution` `COMPLETED`, com o nome/id do benchmark afetado na mensagem (FR-004)
-- [ ] T016 [P] [US3] Escrever testes de contrato em `test_api.py`: 400 ao comparar benchmark consigo mesmo; 400 quando um benchmark não tem execução concluída; 404 quando um id não existe; 400 quando `benchmark_a`/`benchmark_b` está ausente ou não é UUID válido
+- [X] T015 [P] [US3] Escrever testes unitários de validação em `test_benchmark_comparison_service.py`: `compare()` levanta `ValueError` quando `benchmark_a.pk == benchmark_b.pk` (FR-002); levanta `ValueError` quando um dos dois não tem nenhuma `Execution` `COMPLETED`, com o nome/id do benchmark afetado na mensagem (FR-004)
+- [X] T016 [P] [US3] Escrever testes de contrato em `test_api.py`: 400 ao comparar benchmark consigo mesmo; 400 quando um benchmark não tem execução concluída; 404 quando um id não existe; 400 quando `benchmark_a`/`benchmark_b` está ausente ou não é UUID válido
 
 ### Implementação para User Story 3
 
-- [ ] T017 [US3] Implementar validação no início de `BenchmarkComparisonService.compare()`: `ValueError("Não é possível comparar um benchmark consigo mesmo.")` se mesmo pk (FR-002); `ValueError` citando nome/id do benchmark sem execuções `COMPLETED` (FR-004) — chamada antes de montar `metrics`/`config_diff` (depende de T015 falhando)
-- [ ] T018 [US3] Atualizar o action `compare` em `benchmark_viewset.py`: validar presença/formato UUID de `benchmark_a`/`benchmark_b` (400), capturar `BenchmarkConfig.DoesNotExist` → 404 com o id que faltou, capturar `ValueError` do serviço → 400 com `{"error": str(e)}`, `logger.warning` estruturado em cada rejeição (mesmo padrão do action `execute`) (depende de T003, T016 falhando, T017)
+- [X] T017 [US3] Implementar validação no início de `BenchmarkComparisonService.compare()`: `ValueError("Não é possível comparar um benchmark consigo mesmo.")` se mesmo pk (FR-002); `ValueError` citando nome/id do benchmark sem execuções `COMPLETED` (FR-004) — chamada antes de montar `metrics`/`config_diff` (depende de T015 falhando)
+- [X] T018 [US3] Atualizar o action `compare` em `benchmark_viewset.py`: validar presença/formato UUID de `benchmark_a`/`benchmark_b` (400), capturar `BenchmarkConfig.DoesNotExist` → 404 com o id que faltou, capturar `ValueError` do serviço → 400 com `{"error": str(e)}`, `logger.warning` estruturado em cada rejeição (mesmo padrão do action `execute`) (depende de T003, T016 falhando, T017)
 
 **Checkpoint**: User Stories 1, 2 e 3 funcionam de forma independente — comparação recusa corretamente entradas inválidas, sem quebrar os casos válidos já cobertos por US1/US2.
 

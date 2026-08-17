@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from benchmarks.models import (
     BenchmarkConfig,
+    Execution,
     ExecutionStatus,
     FileFormat,
     GenerationParameters,
@@ -16,6 +17,7 @@ from benchmarks.services import (
     ConfigurationExporter,
     ConfigurationImporter,
 )
+from ollama_metrics.models import ResourceUsageSample
 
 
 @pytest.fixture
@@ -184,6 +186,117 @@ class TestAnalyticsService:
         # Só a amostra de latência exclui a cold.
         assert stats["warm_sample_size"] == 1
         assert stats["cold_start_count"] == 1
+
+
+@pytest.mark.django_db
+class TestAggregateResourceUsage:
+    """T019 (US-21/US4): AnalyticsService.aggregate_resource_usage."""
+
+    def test_agrega_pico_de_ram_e_media_de_cpu(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1", peak_ram_mb=1000.0, avg_cpu_percent=40.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+        ResourceUsageSample.objects.create(
+            execution_id="exec-2", peak_ram_mb=1800.0, avg_cpu_percent=60.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1", "exec-2"])
+
+        assert result["available"] is True
+        assert result["peak_ram_mb"] == 1800.0  # max, não média
+        assert result["avg_cpu_percent"] == 50.0  # média das médias
+
+    def test_agrega_clock_temperatura_e_throttling(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1", peak_ram_mb=1000.0, avg_cpu_percent=40.0,
+            avg_cpu_freq_mhz=2400.0, avg_temperature_celsius=60.0,
+            throttling_suspected=False,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+        ResourceUsageSample.objects.create(
+            execution_id="exec-2", peak_ram_mb=1200.0, avg_cpu_percent=45.0,
+            avg_cpu_freq_mhz=2000.0, avg_temperature_celsius=70.0,
+            throttling_suspected=True,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1", "exec-2"])
+
+        assert result["avg_cpu_freq_mhz"] == 2200.0
+        assert result["avg_temperature_celsius"] == 65.0
+        # Qualquer amostra com throttling suspeito -> sinaliza no agregado.
+        assert result["throttling_suspected"] is True
+
+    def test_retorna_available_false_quando_nao_ha_amostra(self):
+        result = AnalyticsService.aggregate_resource_usage(["exec-inexistente"])
+        assert result == {"available": False}
+
+    def test_retorna_available_false_quando_todas_sao_unavailable(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1",
+            sampling_method=ResourceUsageSample.SamplingMethod.UNAVAILABLE,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1"])
+
+        assert result == {"available": False}
+
+
+@pytest.mark.django_db
+class TestAggregateResponseQuality:
+    """T020 (US-21/US4): AnalyticsService.aggregate_response_quality."""
+
+    def test_agrega_exact_match_rate_e_jaccard_so_sobre_ground_truth(
+        self, base_benchmark_with_relations
+    ):
+        model = base_benchmark_with_relations.slm_models.first()
+        prompt_com_gt = base_benchmark_with_relations.prompts.first()  # expected_response="Gabarito"
+        prompt_sem_gt = TextPrompt.objects.create(
+            benchmark_config=base_benchmark_with_relations, label="q2", text="Sem gabarito"
+        )
+        profile = None
+        exec_match = Execution.objects.create(
+            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
+            prompt=prompt_com_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
+            generated_response="Gabarito",
+        )
+        exec_no_match = Execution.objects.create(
+            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
+            prompt=prompt_com_gt, attempt_number=2, status=ExecutionStatus.COMPLETED,
+            generated_response="Resposta totalmente diferente",
+        )
+        exec_sem_gt = Execution.objects.create(
+            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
+            prompt=prompt_sem_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
+            generated_response="Qualquer coisa",
+        )
+
+        result = AnalyticsService.aggregate_response_quality(
+            [exec_match, exec_no_match, exec_sem_gt]
+        )
+
+        assert result["available"] is True
+        # Só exec_match e exec_no_match entram (têm ground-truth) -> 1/2 = 50%.
+        assert result["exact_match_rate"] == 0.5
+
+    def test_retorna_available_false_quando_nenhuma_execucao_tem_ground_truth(
+        self, base_benchmark_with_relations
+    ):
+        model = base_benchmark_with_relations.slm_models.first()
+        prompt_sem_gt = TextPrompt.objects.create(
+            benchmark_config=base_benchmark_with_relations, label="q2", text="Sem gabarito"
+        )
+        execution = Execution.objects.create(
+            benchmark=base_benchmark_with_relations, model=model, hardware_profile=None,
+            prompt=prompt_sem_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
+            generated_response="Qualquer coisa",
+        )
+
+        result = AnalyticsService.aggregate_response_quality([execution])
+
+        assert result == {"available": False}
 
 
 @pytest.mark.django_db
