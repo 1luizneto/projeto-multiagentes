@@ -102,12 +102,12 @@ Rodar: `pytest Backend/tests/benchmarks/test_prompt_library.py Backend/tests/ben
 
 ### Testes para User Story 3
 
-- [ ] T019 [P] [US3] Escrever testes em `test_prompt_library.py`: editar um prompt da biblioteca depois de `clone_for_benchmark` não altera a cópia; excluir o prompt da biblioteca depois de clonado não apaga a cópia e `source_prompt` da cópia vira `None` (`SET_NULL`); repetir para multimodal
-- [ ] T020 [P] [US3] Escrever teste de contrato de ponta a ponta em `test_api.py`: `POST /prompts/` → `POST /benchmarks/benchmarks/` (referenciando o `id`) → `PATCH /prompts/{id}/` → `GET /benchmarks/benchmarks/{id}/` confirma prompt do benchmark inalterado → `DELETE /prompts/{id}/` → `GET /benchmarks/benchmarks/{id}/` confirma benchmark ainda funcional
+- [X] T019 [P] [US3] Escrever testes em `test_prompt_library.py`: editar um prompt da biblioteca depois de `clone_for_benchmark` não altera a cópia; excluir o prompt da biblioteca depois de clonado não apaga a cópia e `source_prompt` da cópia vira `None` (`SET_NULL`); repetir para multimodal
+- [X] T020 [P] [US3] Escrever teste de contrato de ponta a ponta em `test_api.py`: `POST /prompts/` → `POST /benchmarks/benchmarks/` (referenciando o `id`) → `PATCH /prompts/{id}/` → `GET /benchmarks/benchmarks/{id}/` confirma prompt do benchmark inalterado → `DELETE /prompts/{id}/` → `GET /benchmarks/benchmarks/{id}/` confirma benchmark ainda funcional
 
 ### Implementação para User Story 3
 
-- [ ] T021 [US3] Nenhuma implementação nova esperada — a proteção é estrutural (research.md, Decisão 8: `PromptViewSet` só enxerga `benchmark_config__isnull=True`; cópias são linhas de banco independentes desde `clone_for_benchmark`, T015). Rodar T019/T020 e, se algo falhar, é regressão a corrigir nas tasks anteriores, não uma feature nova a construir (depende de T017, T019, T020)
+- [X] T021 [US3] Nenhuma implementação nova esperada — a proteção é estrutural (research.md, Decisão 8: `PromptViewSet` só enxerga `benchmark_config__isnull=True`; cópias são linhas de banco independentes desde `clone_for_benchmark`, T015). Rodar T019/T020 e, se algo falhar, é regressão a corrigir nas tasks anteriores, não uma feature nova a construir (depende de T017, T019, T020)
 
 **Checkpoint**: User Stories 1, 2 e 3 funcionam de forma independente — a garantia central da mudança (biblioteca livre + benchmarks antigos protegidos) está confirmada por teste automatizado, não só por argumento de design.
 

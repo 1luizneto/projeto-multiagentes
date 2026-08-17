@@ -17,6 +17,7 @@ TINY_PNG_BASE64 = (
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
     "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
 )
+TINY_GIF_BASE64 = "R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 
 
 @pytest.mark.django_db
@@ -139,3 +140,58 @@ class TestCloneForBenchmark:
         segunda_copia = primeira_copia.clone_for_benchmark(outro_benchmark)
 
         assert segunda_copia.source_prompt_id == primeira_copia.id
+
+
+@pytest.mark.django_db
+class TestBibliotecaNaoAfetaCopiasExistentes:
+    """T019 (US3): editar/excluir um prompt da biblioteca nunca afeta
+    cópias já feitas por benchmarks anteriores."""
+
+    def test_editar_prompt_da_biblioteca_nao_altera_copia_ja_feita(self, benchmark):
+        original = TextPrompt.objects.create(label="q1", text="Texto original")
+        copia = original.clone_for_benchmark(benchmark)
+
+        original.text = "Texto editado depois da cópia"
+        original.save()
+
+        copia.refresh_from_db()
+        assert copia.text == "Texto original"
+
+    def test_excluir_prompt_da_biblioteca_nao_apaga_copia_e_zera_source_prompt(self, benchmark):
+        original = TextPrompt.objects.create(label="q1", text="Texto original")
+        copia = original.clone_for_benchmark(benchmark)
+        original_id = original.id
+
+        original.delete()
+
+        copia.refresh_from_db()
+        assert copia.text == "Texto original"
+        assert copia.source_prompt_id is None
+        assert not TextPrompt.objects.filter(id=original_id).exists()
+
+    def test_editar_prompt_multimodal_da_biblioteca_nao_altera_copia(self, benchmark):
+        original = MultimodalPrompt.objects.create(
+            label="img1", text="Descreva", image_base64=TINY_PNG_BASE64,
+            image_format=ImageFormat.PNG, image_size=len(TINY_PNG_BASE64),
+        )
+        copia = original.clone_for_benchmark(benchmark)
+
+        original.multimodalprompt.image_base64 = TINY_GIF_BASE64
+        original.multimodalprompt.image_size = len(TINY_GIF_BASE64)
+        original.multimodalprompt.save()
+
+        copia.refresh_from_db()
+        assert copia.multimodalprompt.image_base64 == TINY_PNG_BASE64
+
+    def test_excluir_prompt_multimodal_da_biblioteca_nao_apaga_copia(self, benchmark):
+        original = MultimodalPrompt.objects.create(
+            label="img1", text="Descreva", image_base64=TINY_PNG_BASE64,
+            image_format=ImageFormat.PNG, image_size=len(TINY_PNG_BASE64),
+        )
+        copia = original.clone_for_benchmark(benchmark)
+
+        original.delete()
+
+        copia.refresh_from_db()
+        assert copia.multimodalprompt.image_base64 == TINY_PNG_BASE64
+        assert copia.source_prompt_id is None

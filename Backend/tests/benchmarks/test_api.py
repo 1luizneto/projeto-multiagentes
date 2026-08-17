@@ -692,3 +692,51 @@ class TestPromptLibraryAPI:
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not TextPrompt.objects.filter(id=prompt.id).exists()
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_editar_e_excluir_na_biblioteca_nao_afeta_benchmark_ja_criado(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """T020 (US3): ponta a ponta — criar prompt -> criar benchmark
+        reaproveitando -> editar o original -> benchmark continua com o
+        conteúdo antigo -> excluir o original -> benchmark continua
+        funcionando."""
+        mock_list_models.return_value = []
+
+        create_prompt_url = reverse("prompt-list")
+        prompt_response = api_client.post(
+            create_prompt_url,
+            data={"label": "e2e", "text": "Texto original e2e", "type": "TEXT"},
+            format="json",
+        )
+        prompt_id = prompt_response.data["id"]
+
+        create_benchmark_url = reverse("benchmark-list")
+        benchmark_payload = {
+            "name": "Bench E2E US3",
+            "number_of_executions": 5,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"id": prompt_id}],
+        }
+        benchmark_response = api_client.post(
+            create_benchmark_url, data=json.dumps(benchmark_payload), content_type="application/json"
+        )
+        benchmark_id = benchmark_response.data["id"]
+
+        edit_url = reverse("prompt-detail", kwargs={"pk": prompt_id})
+        edit_response = api_client.patch(edit_url, data={"text": "Texto editado e2e"}, format="json")
+        assert edit_response.status_code == status.HTTP_200_OK
+
+        detail_url = reverse("benchmark-detail", kwargs={"pk": benchmark_id})
+        detail_response = api_client.get(detail_url)
+        assert detail_response.data["prompts"][0]["text"] == "Texto original e2e"
+
+        delete_url = reverse("prompt-detail", kwargs={"pk": prompt_id})
+        delete_response = api_client.delete(delete_url)
+        assert delete_response.status_code == status.HTTP_204_NO_CONTENT
+
+        detail_after_delete = api_client.get(detail_url)
+        assert detail_after_delete.status_code == status.HTTP_200_OK
+        assert detail_after_delete.data["prompts"][0]["text"] == "Texto original e2e"
