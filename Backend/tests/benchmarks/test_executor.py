@@ -250,6 +250,27 @@ class TestBenchmarkExecutorHardwareProfiles:
             two_profile_setup.hardware_profiles.values_list("id", flat=True)
         )
 
+    def test_prepare_executions_nao_gera_repeticao_extra_por_causa_do_cold_start(
+        self, executor_setup
+    ):
+        """US-13b (FR-006a, achado E2 do /speckit-analyze): o cold start
+        consome uma das N repetições configuradas — prepare_executions
+        continua gerando exatamente N Execution por célula, sem nenhuma
+        repetição extra pra compensar a exclusão do cold start das
+        estatísticas (US2). Regressão contra uma futura mudança acidental
+        em prepare_executions que tente "compensar" isso."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        executor = BenchmarkExecutor()
+
+        created_count = executor.prepare_executions(executor_setup)
+
+        assert created_count == executor_setup.number_of_executions == 2
+        assert executor_setup.executions.count() == 2
+        attempt_numbers = sorted(
+            executor_setup.executions.values_list("attempt_number", flat=True)
+        )
+        assert attempt_numbers == [1, 2]
+
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
     @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
