@@ -47,6 +47,8 @@ Reaproveitando o mesmo mecanismo de força de OOM/timeout já usado na validaç�
 
 **Resultado esperado**: a célula seguinte do mesmo modelo, após o reinício do container do perfil, volta a ter `is_cold_start=true` — mesmo que esse modelo já tivesse execuções warm antes da falha.
 
+⚠️ **Achado durante a validação real (T029)**: esse cenário não é praticável de ponta a ponta com timeout real — o tempo de carregamento a frio do modelo (ex.: ~16s medido para `llama3.2:1b` neste hardware) é também o tempo que qualquer tentativa *após* o reinício do container vai levar (ela também é cold, num container novo). Não existe uma janela de `timeout_seconds` pequena o bastante pra estourar na 1ª tentativa mas grande o bastante pra deixar a 2ª (cold, pós-reinício) completar — ambas vão estourar igual. A validação determinística real deste comportamento é via testes automatizados com mock (`test_oom_failure_has_no_retry_and_restarts_container`/`test_timeout_failure_has_no_retry_and_restarts_container`, US-12/US-13b), que controlam o tempo de resposta artificialmente em vez de depender de quanto um modelo real leva pra carregar.
+
 ---
 
 ## Verificação via testes automatizados

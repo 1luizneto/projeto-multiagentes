@@ -20,7 +20,7 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 **Purpose**: Corrigir a regressão pré-existente em `BenchmarkConfig.timeout_seconds` (research.md, Decisão 5) — hoje impede qualquer execução real de benchmark (`AttributeError`), e é pré-requisito pra testar esta feature de ponta a ponta. Incluída no escopo desta US por decisão do usuário (sessão de planejamento, 2026-08-11), embora não seja parte do critério de aceite da US-13b em si.
 
 - [X] T001 Em `Backend/benchmarks/models/benchmark_config.py`: mover a declaração de `timeout_seconds` de dentro do método `clean()` (onde hoje é só uma variável local, nunca vira atributo real do model) para campo de classe de `BenchmarkConfig`, com a MESMA definição já registrada pela migration `0006_benchmarkconfig_timeout_seconds.py` (`models.PositiveIntegerField(default=120, help_text="Tempo máximo (em segundos) que uma inferência pode levar antes de ser abortada e marcada como TIMEOUT.")`); manter a validação `if self.timeout_seconds < 1` dentro de `clean()`, agora referenciando o atributo real
-- [ ] T002 [P] Confirmar que nenhuma migration nova é necessária: `cd Backend && python manage.py makemigrations benchmarks --check` deve reportar "No changes detected" (o grafo de migrations já tem o campo desde a 0006 — só o `models.py` estava desalinhado); depende de T001
+- [X] T002 [P] Confirmar que nenhuma migration nova é necessária: `cd Backend && python manage.py makemigrations benchmarks --check` deve reportar "No changes detected" (o grafo de migrations já tem o campo desde a 0006 — só o `models.py` estava desalinhado); depende de T001
 
 **Checkpoint**: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_executor.py -v` — a suíte hoje quebrada no `main` (1 failed + 21 errors, todos `AttributeError: 'BenchmarkConfig' object has no attribute 'timeout_seconds'`) volta a passar 100% antes de qualquer código novo desta US ser escrito.
 
@@ -117,8 +117,8 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ### Testes — US4
 
-- [ ] T024 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py`: `test_execution_serializer_expoe_is_cold_start` — serializar `Execution` com `is_cold_start=True`, depois `False`, depois `None` (default); assertar que a chave `is_cold_start` aparece no `.data` com o valor correspondente nos três casos (depende de T023)
-- [ ] T025 [P] [US4] Em `Backend/tests/benchmarks/test_api.py`, `TestExecutionAPI`: `test_list_executions_inclui_is_cold_start` — requisitar a listagem de execuções via API e conferir que cada item do payload tem a chave `is_cold_start` (depende de T023)
+- [X] T024 [P] [US4] Em `Backend/tests/benchmarks/test_execution_serializer.py`: `test_execution_serializer_expoe_is_cold_start` — serializar `Execution` com `is_cold_start=True`, depois `False`, depois `None` (default); assertar que a chave `is_cold_start` aparece no `.data` com o valor correspondente nos três casos (depende de T023)
+- [X] T025 [P] [US4] Em `Backend/tests/benchmarks/test_api.py`, `TestExecutionAPI`: `test_list_executions_inclui_is_cold_start` — requisitar a listagem de execuções via API e conferir que cada item do payload tem a chave `is_cold_start` (depende de T023)
 
 **Checkpoint**: `pytest tests/benchmarks/test_execution_serializer.py tests/benchmarks/test_api.py -v` — cold/warm consultável por célula via API, sem quebrar consumidores existentes do contrato (chave aditiva).
 
@@ -126,10 +126,10 @@ description: "Task list for US-13b — Separar Cold Start de Warm Inference"
 
 ## Phase Final: Polish & Cross-Cutting Concerns
 
-- [ ] T026 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — confirma que o bugfix de T001 realmente resolveu a regressão (suíte inteira volta a passar) e que nenhuma task desta US quebrou testes pré-existentes
-- [ ] T027 [P] Em `test_executor.py` (ou `test_model.py`): `test_prepare_executions_nao_gera_repeticao_extra_por_causa_do_cold_start` — regressão de FR-006a: benchmark com N configurado, assertar que `prepare_executions` continua gerando exatamente N `Execution` por célula (modelo × perfil × prompt), independente da classificação cold/warm introduzida por esta US — protege contra uma futura mudança acidental que tente compensar o cold start com uma repetição extra
-- [ ] T028 [P] Validar manualmente os cenários 1–3 de `specs/013b-cold-start-warm-inference/quickstart.md` (classificação cold/warm, troca de modelo, estatísticas excluindo cold start) contra um servidor Django real com Docker + Ollama ativos
-- [ ] T029 [P] Validar o cenário 4 do mesmo quickstart (reclassificação após reinício de container forçado) — reaproveita o mecanismo de força de OOM/timeout já documentado no quickstart da US-12
+- [X] T026 Rodar a suíte completa: `cd Backend && .\.venv\Scripts\pytest tests/ execucao_benchmark/tests.py ollama_metrics/tests.py -m "not integration"` — confirma que o bugfix de T001 realmente resolveu a regressão (suíte inteira volta a passar) e que nenhuma task desta US quebrou testes pré-existentes
+- [X] T027 [P] Em `test_executor.py` (ou `test_model.py`): `test_prepare_executions_nao_gera_repeticao_extra_por_causa_do_cold_start` — regressão de FR-006a: benchmark com N configurado, assertar que `prepare_executions` continua gerando exatamente N `Execution` por célula (modelo × perfil × prompt), independente da classificação cold/warm introduzida por esta US — protege contra uma futura mudança acidental que tente compensar o cold start com uma repetição extra
+- [X] T028 [P] Validar manualmente os cenários 1–3 de `specs/013b-cold-start-warm-inference/quickstart.md` (classificação cold/warm, troca de modelo, estatísticas excluindo cold start) contra um servidor Django real com Docker + Ollama ativos
+- [X] T029 [P] Validar o cenário 4 do mesmo quickstart (reclassificação após reinício de container forçado) — **não praticável de ponta a ponta com o modelo/hardware disponíveis nesta validação**: `llama3.2:1b` leva ~16s pra carregar frio (medido no Cenário 1, T028) e ~2s quando warm; qualquer timeout curto o bastante pra forçar TIMEOUT na 1ª tentativa também força TIMEOUT em qualquer tentativa seguinte (que é cold de novo, pós-reinício de container) — não há janela de tempo em que "a 1ª trava, a 2ª cold-mas-com-tempo-de-sobra completa". Coberto de forma determinística (independente de timing real) por `test_oom_failure_has_no_retry_and_restarts_container`/`test_timeout_failure_has_no_retry_and_restarts_container` (T010), que usam mocks — mesma limitação já documentada no quickstart da US-12 pra esse tipo de cenário
 
 ---
 
@@ -181,7 +181,7 @@ T023 → T024, T025
 - T023 pode ser feito em paralelo com Phase 3/4/5 inteiras (arquivo isolado, só depende de T003)
 - T024, T025 podem ser escritos em paralelo entre si
 - T027 pode ser escrito em paralelo com o resto da Phase Final (arquivo/cenário isolado)
-- T028 e T029 são validações manuais independentes
+- T028 e T029 são validações manuais independentes (T029 fechada como não-praticável de ponta a ponta com timeout real — ver nota na task e em quickstart.md; coberta pelos testes automatizados de T010)
 
 ---
 
