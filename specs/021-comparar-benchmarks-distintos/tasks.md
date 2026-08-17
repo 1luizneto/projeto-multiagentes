@@ -120,18 +120,18 @@ Rodar: `pytest Backend/tests/benchmarks/test_benchmark_comparison_service.py Bac
 
 ### Testes para User Story 4
 
-- [ ] T019 [P] [US4] Escrever testes unitários de `AnalyticsService.aggregate_resource_usage` em `Backend/tests/benchmarks/test_analytics_io.py`: agrega `peak_ram_mb` (max), `avg_cpu_percent`/`avg_cpu_freq_mhz`/`avg_temperature_celsius` (média) a partir de `ResourceUsageSample`s simuladas; `throttling_suspected` vira `True` se qualquer amostra tiver `True`; retorna `{"available": False}` quando não há amostra (ou todas `sampling_method=unavailable`) — método chamado **uma vez por benchmark** (não recebe os dois de uma vez)
-- [ ] T020 [P] [US4] Escrever testes unitários de `AnalyticsService.aggregate_response_quality` em `test_analytics_io.py`: agrega `exact_match_rate`/`avg_jaccard_similarity` só sobre execuções cujo prompt tem `expected_response`; retorna `{"available": False}` quando nenhuma execução tem ground-truth — mesma observação de T019 (uma chamada por benchmark)
-- [ ] T021 [P] [US4] Escrever testes unitários dos blocos `metrics.resources`/`metrics.quality`/`metrics.disk` em `test_benchmark_comparison_service.py` (achado A1 do `/speckit-analyze`): `available_a`/`available_b` refletem corretamente o `available` retornado por cada chamada de T023/T024; `favorable` correto quando ambos disponíveis (RAM/CPU menor vence, clock/temperatura seguem FR-006, qualidade maior vence) e `None` quando só um lado disponível (`a`/`b` também vêm `None` para o lado sem dado); `disk.models` sem `favorable`
-- [ ] T022 [P] [US4] Escrever teste de contrato dos blocos `resources`/`quality`/`disk` em `test_api.py`, incluindo o caso de disponibilidade mista (`available_a=false`, `available_b=true`) — campos do lado sem dado vêm `null`, nunca `0` (FR-005a/FR-005b/SC-006), `favorable=null` nesse caso
+- [X] T019 [P] [US4] Escrever testes unitários de `AnalyticsService.aggregate_resource_usage` em `Backend/tests/benchmarks/test_analytics_io.py`: agrega `peak_ram_mb` (max), `avg_cpu_percent`/`avg_cpu_freq_mhz`/`avg_temperature_celsius` (média) a partir de `ResourceUsageSample`s simuladas; `throttling_suspected` vira `True` se qualquer amostra tiver `True`; retorna `{"available": False}` quando não há amostra (ou todas `sampling_method=unavailable`) — método chamado **uma vez por benchmark** (não recebe os dois de uma vez)
+- [X] T020 [P] [US4] Escrever testes unitários de `AnalyticsService.aggregate_response_quality` em `test_analytics_io.py`: agrega `exact_match_rate`/`avg_jaccard_similarity` só sobre execuções cujo prompt tem `expected_response`; retorna `{"available": False}` quando nenhuma execução tem ground-truth — mesma observação de T019 (uma chamada por benchmark)
+- [X] T021 [P] [US4] Escrever testes unitários dos blocos `metrics.resources`/`metrics.quality`/`metrics.disk` em `test_benchmark_comparison_service.py` (achado A1 do `/speckit-analyze`): `available_a`/`available_b` refletem corretamente o `available` retornado por cada chamada de T023/T024; `favorable` correto quando ambos disponíveis (RAM/CPU menor vence, clock/temperatura seguem FR-006, qualidade maior vence) e `None` quando só um lado disponível (`a`/`b` também vêm `None` para o lado sem dado); `disk.models` sem `favorable`
+- [X] T022 [P] [US4] Escrever teste de contrato dos blocos `resources`/`quality`/`disk` em `test_api.py`, incluindo o caso de disponibilidade mista (`available_a=false`, `available_b=true`) — campos do lado sem dado vêm `null`, nunca `0` (FR-005a/FR-005b/SC-006), `favorable=null` nesse caso
 
 ### Implementação para User Story 4
 
-- [ ] T023 [US4] Implementar `AnalyticsService.aggregate_resource_usage(execution_ids: list[str]) -> dict` em `Backend/benchmarks/services/analytics_service.py`, consultando `ollama_metrics.models.ResourceUsageSample.objects.filter(execution_id__in=execution_ids)`, retornando `{"available": bool, ...}` de **um** benchmark por chamada (depende de T019 falhando)
-- [ ] T024 [US4] Implementar `AnalyticsService.aggregate_response_quality(executions) -> dict` em `analytics_service.py`, reaproveitando `analyze_response_quality` já existente, filtrando por `prompt.expected_response` preenchido, retornando `{"available": bool, ...}` de um benchmark por chamada (depende de T020 falhando)
-- [ ] T025 [US4] Implementar `_compare_resources`/`_compare_quality` em `benchmark_comparison_service.py`: chama os dois métodos novos de `AnalyticsService` uma vez pra `benchmark_a` e uma vez pra `benchmark_b`, monta `available_a`/`available_b` a partir dos dois retornos, e aplica `_favorable` (T006, já retorna `None` quando falta valor) em cada métrica — sem eleger vencedor quando `available_a` ou `available_b` é `False` (depende de T006, T023, T024)
-- [ ] T026 [US4] Implementar `_compare_disk(benchmark_a, benchmark_b) -> dict` em `benchmark_comparison_service.py`, a partir de `OllamaMetric.model_disk_size_bytes` mais recente por modelo (US-16) — sem `favorable`
-- [ ] T027 [US4] Integrar `metrics.resources`/`metrics.quality`/`metrics.disk` no retorno de `compare()` (depende de T025, T026)
+- [X] T023 [US4] Implementar `AnalyticsService.aggregate_resource_usage(execution_ids: list[str]) -> dict` em `Backend/benchmarks/services/analytics_service.py`, consultando `ollama_metrics.models.ResourceUsageSample.objects.filter(execution_id__in=execution_ids)`, retornando `{"available": bool, ...}` de **um** benchmark por chamada (depende de T019 falhando)
+- [X] T024 [US4] Implementar `AnalyticsService.aggregate_response_quality(executions) -> dict` em `analytics_service.py`, reaproveitando `analyze_response_quality` já existente, filtrando por `prompt.expected_response` preenchido, retornando `{"available": bool, ...}` de um benchmark por chamada (depende de T020 falhando)
+- [X] T025 [US4] Implementar `_compare_resources`/`_compare_quality` em `benchmark_comparison_service.py`: chama os dois métodos novos de `AnalyticsService` uma vez pra `benchmark_a` e uma vez pra `benchmark_b`, monta `available_a`/`available_b` a partir dos dois retornos, e aplica `_favorable` (T006, já retorna `None` quando falta valor) em cada métrica — sem eleger vencedor quando `available_a` ou `available_b` é `False` (depende de T006, T023, T024)
+- [X] T026 [US4] Implementar `_compare_disk(benchmark_a, benchmark_b) -> dict` em `benchmark_comparison_service.py`, a partir de `OllamaMetric.model_disk_size_bytes` mais recente por modelo (US-16) — sem `favorable`
+- [X] T027 [US4] Integrar `metrics.resources`/`metrics.quality`/`metrics.disk` no retorno de `compare()` (depende de T025, T026)
 
 **Checkpoint**: Todas as 4 User Stories completas e independentemente testáveis — comparação completa (desempenho + recursos + qualidade + disco + diff de configuração + validação de entrada).
 
@@ -141,10 +141,10 @@ Rodar: `pytest Backend/tests/benchmarks/test_benchmark_comparison_service.py Bac
 
 **Purpose**: Validação final, documentação da API, regressão.
 
-- [ ] T028 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_benchmark_comparison_service.py tests/benchmarks/test_analytics_io.py tests/benchmarks/test_api.py -v`
-- [ ] T029 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
-- [ ] T030 [P] Documentar o endpoint via `@extend_schema` (drf-spectacular) no action `compare` em `benchmark_viewset.py`, seguindo o padrão já usado em `executar`/`progresso`/`resultados` — summary, description, exemplos de erro (400×3, 404), `tags=["Benchmarks"]`
-- [ ] T031 Validar os 7 cenários de `specs/021-comparar-benchmarks-distintos/quickstart.md` manualmente (curl)
+- [X] T028 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_benchmark_comparison_service.py tests/benchmarks/test_analytics_io.py tests/benchmarks/test_api.py -v`
+- [X] T029 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
+- [X] T030 [P] Documentar o endpoint via `@extend_schema` (drf-spectacular) no action `compare` em `benchmark_viewset.py`, seguindo o padrão já usado em `executar`/`progresso`/`resultados` — summary, description, exemplos de erro (400×3, 404), `tags=["Benchmarks"]`
+- [X] T031 Validar os 7 cenários de `specs/021-comparar-benchmarks-distintos/quickstart.md` manualmente (curl)
 
 ---
 

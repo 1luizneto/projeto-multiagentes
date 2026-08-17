@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from benchmarks.models import BenchmarkConfig, ExecutionStatus
 from benchmarks.services.analytics_service import AnalyticsService
+from ollama_metrics.models import OllamaMetric
 
 
 class BenchmarkComparisonService:
@@ -25,6 +26,9 @@ class BenchmarkComparisonService:
             "benchmark_b": {"id": str(benchmark_b.id), "name": benchmark_b.name},
             "metrics": {
                 "performance": self._compare_performance(benchmark_a, benchmark_b),
+                "resources": self._compare_resources(benchmark_a, benchmark_b),
+                "quality": self._compare_quality(benchmark_a, benchmark_b),
+                "disk": self._compare_disk(benchmark_a, benchmark_b),
             },
             "config_diff": self._diff_config(benchmark_a, benchmark_b),
         }
@@ -201,4 +205,103 @@ class BenchmarkComparisonService:
                 "a": stats_a["sample_size"],
                 "b": stats_b["sample_size"],
             },
+        }
+
+    @staticmethod
+    def _execution_ids(benchmark: BenchmarkConfig) -> list[str]:
+        return [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+
+    def _compare_resources(
+        self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
+    ) -> dict[str, Any]:
+        """FR-005a: RAM/CPU/clock/temperatura lado a lado. Disponibilidade
+        é por lado (`available_a`/`available_b`, achado A1 do
+        /speckit-analyze) — cada chamada de `aggregate_resource_usage` é de
+        UM benchmark; a combinação dos dois acontece aqui."""
+        res_a = AnalyticsService.aggregate_resource_usage(self._execution_ids(benchmark_a))
+        res_b = AnalyticsService.aggregate_resource_usage(self._execution_ids(benchmark_b))
+        available_a = res_a["available"]
+        available_b = res_b["available"]
+
+        def _entry(field: str, higher_is_better: bool) -> dict[str, Any]:
+            value_a = res_a.get(field) if available_a else None
+            value_b = res_b.get(field) if available_b else None
+            return {
+                "a": value_a,
+                "b": value_b,
+                "favorable": self._favorable(value_a, value_b, higher_is_better),
+            }
+
+        return {
+            "available_a": available_a,
+            "available_b": available_b,
+            "peak_ram_mb": _entry("peak_ram_mb", higher_is_better=False),
+            "avg_cpu_percent": _entry("avg_cpu_percent", higher_is_better=False),
+            # Menos throttling (clock mais alto/estável) é favorável.
+            "avg_cpu_freq_mhz": _entry("avg_cpu_freq_mhz", higher_is_better=True),
+            "avg_temperature_celsius": _entry("avg_temperature_celsius", higher_is_better=False),
+            "throttling_suspected": {
+                "a": res_a.get("throttling_suspected") if available_a else None,
+                "b": res_b.get("throttling_suspected") if available_b else None,
+            },
+        }
+
+    def _compare_quality(
+        self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
+    ) -> dict[str, Any]:
+        """FR-005b: indicador simplificado de qualidade lado a lado — mesma
+        regra de disponibilidade por lado do `_compare_resources`."""
+        executions_a = list(benchmark_a.executions.select_related("prompt").all())
+        executions_b = list(benchmark_b.executions.select_related("prompt").all())
+        qual_a = AnalyticsService.aggregate_response_quality(executions_a)
+        qual_b = AnalyticsService.aggregate_response_quality(executions_b)
+        available_a = qual_a["available"]
+        available_b = qual_b["available"]
+
+        def _entry(field: str) -> dict[str, Any]:
+            value_a = qual_a.get(field) if available_a else None
+            value_b = qual_b.get(field) if available_b else None
+            return {
+                "a": value_a,
+                "b": value_b,
+                "favorable": self._favorable(value_a, value_b, higher_is_better=True),
+            }
+
+        return {
+            "available_a": available_a,
+            "available_b": available_b,
+            "exact_match_rate": _entry("exact_match_rate"),
+            "avg_jaccard_similarity": _entry("avg_jaccard_similarity"),
+        }
+
+    @staticmethod
+    def _model_disk_sizes(benchmark: BenchmarkConfig) -> dict[str, int]:
+        """Tamanho em disco mais recente por modelo (US-16), a partir dos
+        `OllamaMetric` das execuções deste benchmark."""
+        execution_ids = [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+        metrics = (
+            OllamaMetric.objects.filter(
+                execution_id__in=execution_ids, model_disk_size_bytes__isnull=False
+            )
+            .order_by("model_name", "-created_at")
+        )
+        sizes: dict[str, int] = {}
+        for metric in metrics:
+            sizes.setdefault(metric.model_name, metric.model_disk_size_bytes)
+        return sizes
+
+    def _compare_disk(
+        self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
+    ) -> dict[str, Any]:
+        """FR-005c: tamanho em disco por modelo — sem `favorable` (não há
+        direção de "melhor" pra tamanho em disco, FR-006)."""
+        sizes_a = self._model_disk_sizes(benchmark_a)
+        sizes_b = self._model_disk_sizes(benchmark_b)
+        model_names = sorted(set(sizes_a) | set(sizes_b))
+
+        return {
+            "models": [
+                {"model_name": name, "a": sizes_a.get(name), "b": sizes_b.get(name)}
+                for name in model_names
+            ]
         }

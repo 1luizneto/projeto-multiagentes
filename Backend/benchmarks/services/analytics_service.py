@@ -2,6 +2,8 @@ import math
 import statistics
 from typing import Any
 
+from ollama_metrics.models import ResourceUsageSample
+
 
 class AnalyticsService:
     @staticmethod
@@ -175,4 +177,72 @@ class AnalyticsService:
             "cold_start_count": len(successful_runs) - len(warm_runs),
             "warm_sample_size": len(warm_runs),
             "has_sufficient_warm_samples": len(warm_runs) > 0,
+        }
+
+    @staticmethod
+    def aggregate_resource_usage(execution_ids: list[str]) -> dict[str, Any]:
+        """
+        US-21 (T023): agrega RAM/CPU/clock/temperatura de UM benchmark a
+        partir das `ResourceUsageSample` das suas execuções (US-15/15b).
+        Chamado uma vez por benchmark — quem combina os dois lados numa
+        comparação é `BenchmarkComparisonService._compare_resources`.
+        """
+        samples = list(
+            ResourceUsageSample.objects.filter(
+                execution_id__in=execution_ids
+            ).exclude(sampling_method=ResourceUsageSample.SamplingMethod.UNAVAILABLE)
+        )
+        if not samples:
+            return {"available": False}
+
+        ram_values = [s.peak_ram_mb for s in samples if s.peak_ram_mb is not None]
+        cpu_values = [s.avg_cpu_percent for s in samples if s.avg_cpu_percent is not None]
+        freq_values = [s.avg_cpu_freq_mhz for s in samples if s.avg_cpu_freq_mhz is not None]
+        temp_values = [
+            s.avg_temperature_celsius for s in samples if s.avg_temperature_celsius is not None
+        ]
+
+        return {
+            "available": True,
+            "peak_ram_mb": max(ram_values) if ram_values else None,
+            "avg_cpu_percent": (
+                round(statistics.mean(cpu_values), 2) if cpu_values else None
+            ),
+            "avg_cpu_freq_mhz": (
+                round(statistics.mean(freq_values), 2) if freq_values else None
+            ),
+            "avg_temperature_celsius": (
+                round(statistics.mean(temp_values), 2) if temp_values else None
+            ),
+            "throttling_suspected": any(s.throttling_suspected for s in samples),
+        }
+
+    @classmethod
+    def aggregate_response_quality(cls, executions: list[Any]) -> dict[str, Any]:
+        """
+        US-21 (T024): indicador simplificado de qualidade de UM benchmark —
+        proxy baseado em `analyze_response_quality` já existente, só sobre
+        execuções cujo prompt tem resposta esperada (ground-truth). Não é a
+        US-22 completa (sem rubrica/LLM-as-judge). Chamado uma vez por
+        benchmark, mesma observação de `aggregate_resource_usage`.
+        """
+        evaluated = []
+        for execution in executions:
+            prompt = getattr(execution, "prompt", None)
+            expected = getattr(prompt, "expected_response", None) if prompt else None
+            if not expected or not expected.strip():
+                continue
+            generated = getattr(execution, "generated_response", None)
+            evaluated.append(cls.analyze_response_quality(generated, expected))
+
+        if not evaluated:
+            return {"available": False}
+
+        exact_matches = [r["exact_match"] for r in evaluated]
+        jaccard_values = [r["jaccard_similarity"] for r in evaluated]
+
+        return {
+            "available": True,
+            "exact_match_rate": round(sum(exact_matches) / len(exact_matches), 4),
+            "avg_jaccard_similarity": round(statistics.mean(jaccard_values), 4),
         }

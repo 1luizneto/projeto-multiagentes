@@ -4,6 +4,7 @@ import uuid
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
+    OpenApiParameter,
     OpenApiResponse,
     extend_schema,
 )
@@ -211,6 +212,60 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
         data = BenchmarkExecutor().generate_results(benchmark)
         return Response(data)
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Comparar dois benchmarks distintos (US-21)",
+        description=(
+            "Compara dois benchmarks salvos: métricas de desempenho, consumo de recursos, "
+            "qualidade de resposta (proxy simplificado) e tamanho em disco lado a lado, com "
+            "indicação de qual lado foi mais favorável em cada métrica — e diferenças de "
+            "configuração (modelos, perfis, N, parâmetros de geração, timeout) sinalizadas "
+            "explicitamente. Métricas de recursos/qualidade indicam `available_a`/`available_b` "
+            "quando um dos dois lados não tem o dado (nunca um valor zerado enganoso)."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="benchmark_a", type=OpenApiTypes.UUID, location=OpenApiParameter.QUERY,
+                required=True, description="Id de um dos dois benchmarks a comparar.",
+            ),
+            OpenApiParameter(
+                name="benchmark_b", type=OpenApiTypes.UUID, location=OpenApiParameter.QUERY,
+                required=True, description="Id do outro benchmark a comparar.",
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Comparação completa — ver contracts/comparar-benchmarks.md.",
+            ),
+            400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description=(
+                    "Parâmetro ausente/inválido, mesmo benchmark nos dois lados, ou um dos"
+                    " dois benchmarks sem execução concluída."
+                ),
+                examples=[
+                    OpenApiExample(
+                        "Mesmo benchmark nos dois lados",
+                        value={"error": "Não é possível comparar um benchmark consigo mesmo."},
+                    ),
+                    OpenApiExample(
+                        "Benchmark sem execução concluída",
+                        value={"error": "O benchmark 'Meu Benchmark' (<uuid>) ainda não tem execuções concluídas para comparar."},
+                    ),
+                    OpenApiExample(
+                        "Parâmetro ausente ou inválido",
+                        value={"error": "Parâmetros 'benchmark_a' e 'benchmark_b' são obrigatórios e devem ser UUIDs válidos."},
+                    ),
+                ],
+            ),
+            404: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Um dos dois ids não corresponde a um benchmark existente.",
+                examples=[OpenApiExample("Não encontrado", value={"error": "Benchmark '<uuid>' não encontrado."})],
+            ),
+        },
+    )
     @action(detail=False, methods=["get"], url_path="comparar")
     def compare(self, request):
         # US-21 (T018, US3): benchmark_a/benchmark_b ausentes ou não-UUID

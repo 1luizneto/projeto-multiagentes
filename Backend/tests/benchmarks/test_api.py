@@ -15,6 +15,7 @@ from benchmarks.models import (
     TextPrompt,
 )
 from hardware_profiles.models import HardwareProfile
+from ollama_metrics.models import OllamaMetric, ResourceUsageSample
 
 
 @pytest.fixture
@@ -457,3 +458,76 @@ class TestBenchmarkComparisonAPI:
             url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": "nao-e-um-uuid"}
         )
         assert response_invalido.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_comparar_retorna_resources_quality_disk_com_disponibilidade_mista(
+        self, api_client
+    ):
+        """T022 (US4): FR-005a/FR-005b/FR-005c com disponibilidade só de um
+        lado — nunca 0 enganoso, sempre available_a/available_b (achado A1)."""
+        params_a = GenerationParameters.objects.create(temperature=0.7)
+        benchmark_a = BenchmarkConfig.objects.create(
+            name="Recursos A", number_of_executions=1, generation_parameters=params_a
+        )
+        model_a = SlmModel.objects.create(
+            name="model-recursos-a", tag="latest", exact_version="sha256:r1",
+            model_type=ModelType.TEXT, family="ollama", size="7B",
+        )
+        profile_a = HardwareProfile.objects.create(name="perfil-recursos-a", vcpus=2, ram_mb=2048)
+        prompt_a = TextPrompt.objects.create(
+            benchmark_config=benchmark_a, label="q", text="Pergunta", expected_response="Certo"
+        )
+        benchmark_a.slm_models.add(model_a)
+        benchmark_a.hardware_profiles.add(profile_a)
+        execution_a = Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10, generated_response="Certo",
+        )
+        ResourceUsageSample.objects.create(
+            execution_id=str(execution_a.id), peak_ram_mb=1500.0, avg_cpu_percent=50.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+        OllamaMetric.objects.create(
+            execution_id=str(execution_a.id), model_name="model-recursos-a", repetition_number=1,
+            model_disk_size_bytes=1_300_000_000,
+        )
+
+        params_b = GenerationParameters.objects.create(temperature=0.7)
+        benchmark_b = BenchmarkConfig.objects.create(
+            name="Recursos B", number_of_executions=1, generation_parameters=params_b
+        )
+        model_b = SlmModel.objects.create(
+            name="model-recursos-b", tag="latest", exact_version="sha256:r2",
+            model_type=ModelType.TEXT, family="ollama", size="3B",
+        )
+        profile_b = HardwareProfile.objects.create(name="perfil-recursos-b", vcpus=2, ram_mb=2048)
+        prompt_b = TextPrompt.objects.create(benchmark_config=benchmark_b, label="q", text="Pergunta sem gabarito")
+        benchmark_b.slm_models.add(model_b)
+        benchmark_b.hardware_profiles.add(profile_b)
+        Execution.objects.create(
+            benchmark=benchmark_b, model=model_b, hardware_profile=profile_b, prompt=prompt_b,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10, generated_response="Algo",
+        )
+
+        url = reverse("benchmark-compare")
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        metrics = response.data["metrics"]
+
+        assert metrics["resources"]["available_a"] is True
+        assert metrics["resources"]["available_b"] is False
+        assert metrics["resources"]["peak_ram_mb"]["a"] == 1500.0
+        assert metrics["resources"]["peak_ram_mb"]["b"] is None
+        assert metrics["resources"]["peak_ram_mb"]["favorable"] is None
+
+        assert metrics["quality"]["available_a"] is True
+        assert metrics["quality"]["available_b"] is False
+        assert metrics["quality"]["exact_match_rate"]["favorable"] is None
+
+        disk_models = {m["model_name"]: m for m in metrics["disk"]["models"]}
+        assert disk_models["model-recursos-a"]["a"] == 1_300_000_000
+        assert "favorable" not in disk_models["model-recursos-a"]

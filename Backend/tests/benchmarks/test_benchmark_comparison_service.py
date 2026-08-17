@@ -11,6 +11,7 @@ from benchmarks.models import (
 )
 from benchmarks.services import BenchmarkComparisonService
 from hardware_profiles.models import HardwareProfile
+from ollama_metrics.models import OllamaMetric, ResourceUsageSample
 
 
 class TestFavorable:
@@ -155,3 +156,146 @@ class TestCompareValidation:
 
         with pytest.raises(ValueError, match="Ainda Não Rodou"):
             BenchmarkComparisonService().compare(benchmark_pending, benchmark_a)
+
+
+@pytest.fixture
+def benchmark_com_recursos_e_qualidade(db):
+    """Um benchmark com 1 execução COMPLETED que tem amostra de recurso
+    (ResourceUsageSample), ground-truth no prompt e OllamaMetric com
+    tamanho em disco — usado como o lado "disponível" nos testes de US4."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Com Recursos", number_of_executions=1, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name="model-x", tag="latest", exact_version="sha256:xxx", model_type=ModelType.TEXT, family="ollama", size="7B"
+    )
+    profile = HardwareProfile.objects.create(name="perfil-x", vcpus=2, ram_mb=2048)
+    prompt = TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q", text="Pergunta", expected_response="Resposta certa"
+    )
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+    execution = Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+        attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+        response_time=1.0, generated_tokens=10, generated_response="Resposta certa",
+    )
+    ResourceUsageSample.objects.create(
+        execution_id=str(execution.id), peak_ram_mb=1500.0, avg_cpu_percent=50.0,
+        sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+    )
+    OllamaMetric.objects.create(
+        execution_id=str(execution.id), model_name="model-x", repetition_number=1,
+        model_disk_size_bytes=1_300_000_000,
+    )
+    return {"benchmark": benchmark, "model": model, "execution": execution}
+
+
+@pytest.fixture
+def benchmark_sem_recursos_e_qualidade(db):
+    """Um benchmark com 1 execução COMPLETED SEM amostra de recurso e SEM
+    ground-truth — usado como o lado "indisponível" nos testes de US4."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Sem Recursos", number_of_executions=1, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name="model-y", tag="latest", exact_version="sha256:yyy", model_type=ModelType.TEXT, family="ollama", size="3B"
+    )
+    profile = HardwareProfile.objects.create(name="perfil-y", vcpus=2, ram_mb=2048)
+    prompt = TextPrompt.objects.create(benchmark_config=benchmark, label="q", text="Pergunta sem gabarito")
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+    Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+        attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+        response_time=1.0, generated_tokens=10, generated_response="Qualquer resposta",
+    )
+    return {"benchmark": benchmark, "model": model}
+
+
+@pytest.mark.django_db
+class TestCompareResourcesQualityDisk:
+    """T021 (US4): FR-005a/FR-005b/FR-005c — achado A1 do /speckit-analyze:
+    disponibilidade por lado (available_a/available_b), não um único
+    `available`."""
+
+    def test_compare_resources_disponibilidade_mista(
+        self, benchmark_com_recursos_e_qualidade, benchmark_sem_recursos_e_qualidade
+    ):
+        service = BenchmarkComparisonService()
+        result = service._compare_resources(
+            benchmark_com_recursos_e_qualidade["benchmark"],
+            benchmark_sem_recursos_e_qualidade["benchmark"],
+        )
+
+        assert result["available_a"] is True
+        assert result["available_b"] is False
+        assert result["peak_ram_mb"]["a"] == 1500.0
+        assert result["peak_ram_mb"]["b"] is None
+        # Sem dado dos dois lados -> não elege vencedor (achado A1).
+        assert result["peak_ram_mb"]["favorable"] is None
+
+    def test_compare_resources_ambos_disponiveis_elege_favoravel(
+        self, benchmark_com_recursos_e_qualidade
+    ):
+        # Segundo benchmark com RAM maior -> o primeiro (menor RAM) vence.
+        params = GenerationParameters.objects.create(temperature=0.7)
+        benchmark_b = BenchmarkConfig.objects.create(
+            name="Com Recursos B", number_of_executions=1, generation_parameters=params
+        )
+        model_b = SlmModel.objects.create(
+            name="model-z", tag="latest", exact_version="sha256:zzz", model_type=ModelType.TEXT, family="ollama", size="7B"
+        )
+        profile_b = HardwareProfile.objects.create(name="perfil-z", vcpus=2, ram_mb=2048)
+        prompt_b = TextPrompt.objects.create(benchmark_config=benchmark_b, label="q", text="Pergunta B")
+        benchmark_b.slm_models.add(model_b)
+        benchmark_b.hardware_profiles.add(profile_b)
+        execution_b = Execution.objects.create(
+            benchmark=benchmark_b, model=model_b, hardware_profile=profile_b, prompt=prompt_b,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10,
+        )
+        ResourceUsageSample.objects.create(
+            execution_id=str(execution_b.id), peak_ram_mb=3000.0, avg_cpu_percent=80.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        service = BenchmarkComparisonService()
+        result = service._compare_resources(
+            benchmark_com_recursos_e_qualidade["benchmark"], benchmark_b
+        )
+
+        assert result["available_a"] is True
+        assert result["available_b"] is True
+        assert result["peak_ram_mb"]["favorable"] == "a"  # 1500 < 3000
+
+    def test_compare_quality_disponibilidade_mista(
+        self, benchmark_com_recursos_e_qualidade, benchmark_sem_recursos_e_qualidade
+    ):
+        service = BenchmarkComparisonService()
+        result = service._compare_quality(
+            benchmark_com_recursos_e_qualidade["benchmark"],
+            benchmark_sem_recursos_e_qualidade["benchmark"],
+        )
+
+        assert result["available_a"] is True
+        assert result["available_b"] is False
+        assert result["exact_match_rate"]["a"] == 1.0
+        assert result["exact_match_rate"]["b"] is None
+        assert result["exact_match_rate"]["favorable"] is None
+
+    def test_compare_disk_sem_favorable(
+        self, benchmark_com_recursos_e_qualidade, benchmark_sem_recursos_e_qualidade
+    ):
+        service = BenchmarkComparisonService()
+        result = service._compare_disk(
+            benchmark_com_recursos_e_qualidade["benchmark"],
+            benchmark_sem_recursos_e_qualidade["benchmark"],
+        )
+
+        models_by_name = {m["model_name"]: m for m in result["models"]}
+        assert models_by_name["model-x"]["a"] == 1_300_000_000
+        assert models_by_name["model-x"]["b"] is None
+        assert "favorable" not in models_by_name["model-x"]
