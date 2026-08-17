@@ -77,16 +77,16 @@ Rodar: `pytest Backend/tests/benchmarks/test_prompt_library.py Backend/tests/ben
 
 ### Testes para User Story 2
 
-- [ ] T012 [P] [US2] Escrever testes de `TextPrompt.clone_for_benchmark(benchmark)` em `test_prompt_library.py`: cópia textual e multimodal, `source_prompt` apontando pro original, `id` diferente, mesmo conteúdo, `benchmark_config` da cópia preenchido
-- [ ] T013 [P] [US2] Escrever testes de contrato em `test_api.py`: `POST /benchmarks/benchmarks/` com um item de `prompts` contendo `{"id": "<uuid>"}` cria uma cópia do prompt da biblioteca referenciado; item sem `id` continua criando prompt novo (comportamento atual) **e** esse prompt novo passa a aparecer em `GET /prompts/` (FR-008); `id` inexistente retorna `400`
-- [ ] T014 [P] [US2] Escrever teste do `ConfigurationImporter` em `Backend/tests/benchmarks/test_analytics_io.py` (`TestConfigurationImporter`): prompts de um manifesto importado passam a existir na biblioteca (`TextPrompt.objects.library()`), além de na cópia do benchmark importado
+- [X] T012 [P] [US2] Escrever testes de `TextPrompt.clone_for_benchmark(benchmark)` em `test_prompt_library.py`: cópia textual e multimodal, `source_prompt` apontando pro original, `id` diferente, mesmo conteúdo, `benchmark_config` da cópia preenchido
+- [X] T013 [P] [US2] Escrever testes de contrato em `test_api.py`: `POST /benchmarks/benchmarks/` com um item de `prompts` contendo `{"id": "<uuid>"}` cria uma cópia do prompt da biblioteca referenciado; item sem `id` continua criando prompt novo (comportamento atual) **e** esse prompt novo passa a aparecer em `GET /prompts/` (FR-008); `id` inexistente retorna `400`
+- [X] T014 [P] [US2] Escrever teste do `ConfigurationImporter` em `Backend/tests/benchmarks/test_analytics_io.py` (`TestConfigurationImporter`): prompts de um manifesto importado passam a existir na biblioteca (`TextPrompt.objects.library()`), além de na cópia do benchmark importado
 
 ### Implementação para User Story 2
 
-- [ ] T015 [US2] Implementar `TextPrompt.clone_for_benchmark(self, benchmark) -> TextPrompt` em `text_prompt_model.py`: cria `MultimodalPrompt`/`TextPrompt` novo com `benchmark_config=benchmark`, `source_prompt=self`, copiando os campos (via `hasattr(self, "multimodalprompt")`, mesmo padrão de `PromptSerializer`/`configuration_exporter.py`) (depende de T012 falhando, T002)
-- [ ] T016 [US2] Adicionar campo `id` opcional (não obrigatório, aceito na entrada) em `PromptSerializer` (`prompt_serializer.py`)
-- [ ] T017 [US2] Atualizar `BenchmarkSerializer.create()` (`benchmark_serializer.py`): para cada item de `prompts`, se `id` presente → busca na biblioteca (`TextPrompt.objects.library()`) e chama `clone_for_benchmark`, levantando `serializers.ValidationError` se não encontrado; se ausente → cria o prompt novo primeiro na biblioteca (`benchmark_config=None`) e depois clona pro benchmark, em vez de criar direto com `benchmark_config=benchmark` (depende de T013 falhando, T015, T016)
-- [ ] T018 [US2] Atualizar `ConfigurationImporter._process_import` (`configuration_importer.py`) pra seguir a mesma regra de T017 (cria na biblioteca primeiro, depois clona) em vez de `TextPrompt.objects.create(benchmark_config=benchmark, ...)` direto; confirmar T012/T013/T014 passam (depende de T014 falhando, T015)
+- [X] T015 [US2] Implementar `TextPrompt.clone_for_benchmark(self, benchmark) -> TextPrompt` em `text_prompt_model.py`: cria `MultimodalPrompt`/`TextPrompt` novo com `benchmark_config=benchmark`, `source_prompt=self`, copiando os campos (via `hasattr(self, "multimodalprompt")`, mesmo padrão de `PromptSerializer`/`configuration_exporter.py`) (depende de T012 falhando, T002)
+- [X] T016 [US2] Adicionar campo `id` opcional (não obrigatório, aceito na entrada) em `PromptSerializer` (`prompt_serializer.py`)
+- [X] T017 [US2] Atualizar `BenchmarkSerializer.create()` (`benchmark_serializer.py`): para cada item de `prompts`, se `id` presente → busca na biblioteca (`TextPrompt.objects.library()`) e chama `clone_for_benchmark`, levantando `serializers.ValidationError` se não encontrado; se ausente → cria o prompt novo primeiro na biblioteca (`benchmark_config=None`) e depois clona pro benchmark, em vez de criar direto com `benchmark_config=benchmark` (depende de T013 falhando, T015, T016)
+- [X] T018 [US2] Atualizar `ConfigurationImporter._process_import` (`configuration_importer.py`) pra seguir a mesma regra de T017 (cria na biblioteca primeiro, depois clona) em vez de `TextPrompt.objects.create(benchmark_config=benchmark, ...)` direto; confirmar T012/T013/T014 passam (depende de T014 falhando, T015)
 
 **Checkpoint**: User Stories 1 e 2 funcionam de forma independente — biblioteca com CRUD **e** reuso na criação de benchmark (via API e via import).
 

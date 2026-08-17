@@ -104,3 +104,31 @@ class TextPrompt(models.Model):
         """006c: True quando este prompt nunca pertenceu a um benchmark
         (está na biblioteca, sempre editável/excluível)."""
         return self.benchmark_config_id is None
+
+    def clone_for_benchmark(self, benchmark: BenchmarkConfig) -> "TextPrompt":
+        """
+        006c (US-2): cria uma cópia independente do conteúdo deste prompt
+        (biblioteca ou outra cópia), pertencente exclusivamente a
+        `benchmark`, com `source_prompt` apontando pra este (referência
+        informativa — ver Clarifications da spec). Nunca altera `self`.
+        """
+        base_fields = {
+            "benchmark_config": benchmark,
+            "source_prompt": self,
+            "label": self.label,
+            "text": self.text,
+            "expected_response": self.expected_response,
+            "is_active": self.is_active,
+        }
+        if hasattr(self, "multimodalprompt"):
+            from .multimodal_prompt import MultimodalPrompt
+            mp = self.multimodalprompt
+            return MultimodalPrompt.objects.create(
+                **base_fields,
+                image_base64=mp.image_base64,
+                image_format=mp.image_format,
+                image_size=mp.image_size,
+                can_be_skipped=mp.can_be_skipped,
+                skip_reason=mp.skip_reason,
+            )
+        return TextPrompt.objects.create(**base_fields)

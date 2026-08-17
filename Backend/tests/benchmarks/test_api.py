@@ -91,6 +91,83 @@ class TestBenchmarkAPI:
         assert len(response.data["prompts"]) == 2
         assert "validation_warnings" in response.data
 
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_reaproveitando_prompt_da_biblioteca(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """T013 (006c/US2): item de `prompts` com `id` reaproveita um
+        prompt existente da biblioteca, criando uma cópia pro benchmark."""
+        mock_list_models.return_value = []
+        library_prompt = TextPrompt.objects.create(
+            label="da-biblioteca", text="Pergunta da biblioteca", expected_response="R"
+        )
+
+        url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Reuso API",
+            "number_of_executions": 5,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"id": str(library_prompt.id)}],
+        }
+
+        response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert len(response.data["prompts"]) == 1
+        copia_id = response.data["prompts"][0]["id"]
+        assert copia_id != str(library_prompt.id)
+        assert response.data["prompts"][0]["text"] == "Pergunta da biblioteca"
+
+        copia = TextPrompt.objects.get(id=copia_id)
+        assert copia.source_prompt_id == library_prompt.id
+        assert copia.benchmark_config.name == "Bench Reuso API"
+        # o original da biblioteca continua livre.
+        library_prompt.refresh_from_db()
+        assert library_prompt.is_library_prompt is True
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_prompt_inline_tambem_persiste_na_biblioteca(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """T013 (006c/US2, FR-008): prompt criado na hora (sem `id`)
+        continua funcionando, e passa a existir na biblioteca também."""
+        mock_list_models.return_value = []
+        url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Prompt Inline API",
+            "number_of_executions": 5,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"label": "inline1", "text": "Prompt criado na hora", "type": "TEXT"}],
+        }
+
+        response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert TextPrompt.objects.library().filter(label="inline1").exists()
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_com_id_de_prompt_inexistente_retorna_400(
+        self, mock_list_models, api_client, base_setup
+    ):
+        mock_list_models.return_value = []
+        url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Id Invalido",
+            "number_of_executions": 5,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"id": "00000000-0000-0000-0000-000000000000"}],
+        }
+
+        response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
     @patch("benchmarks.services.benchmark_executor.BenchmarkExecutor.execute_all")
     def test_execute_benchmark_action(self, mock_execute_all, api_client, base_setup):
         mock_execute_all.return_value = {"percentage": 100.0, "status": "COMPLETED"}

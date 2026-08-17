@@ -77,3 +77,65 @@ class TestLibraryQuerySet:
         TextPrompt.objects.create(label="mesmo-rotulo", text="Versão 2")
 
         assert TextPrompt.objects.library().filter(label="mesmo-rotulo").count() == 2
+
+
+@pytest.fixture
+def benchmark(db):
+    params = GenerationParameters.objects.create(temperature=0.5)
+    return BenchmarkConfig.objects.create(
+        name="Bench Clone Test", number_of_executions=1, generation_parameters=params
+    )
+
+
+@pytest.mark.django_db
+class TestCloneForBenchmark:
+    """T012 (US2): TextPrompt.clone_for_benchmark — cria cópia independente."""
+
+    def test_clona_prompt_textual(self, benchmark):
+        original = TextPrompt.objects.create(
+            label="q1", text="Pergunta original", expected_response="Resposta"
+        )
+
+        copia = original.clone_for_benchmark(benchmark)
+
+        assert copia.id != original.id
+        assert copia.benchmark_config_id == benchmark.id
+        assert copia.source_prompt_id == original.id
+        assert copia.label == original.label
+        assert copia.text == original.text
+        assert copia.expected_response == original.expected_response
+        # o original continua na biblioteca, intocado.
+        original.refresh_from_db()
+        assert original.benchmark_config_id is None
+
+    def test_clona_prompt_multimodal(self, benchmark):
+        original = MultimodalPrompt.objects.create(
+            label="img1", text="Descreva", image_base64=TINY_PNG_BASE64,
+            image_format=ImageFormat.PNG, image_size=len(TINY_PNG_BASE64),
+            can_be_skipped=True,
+        )
+
+        copia = original.clone_for_benchmark(benchmark)
+
+        assert copia.id != original.id
+        assert copia.benchmark_config_id == benchmark.id
+        assert copia.source_prompt_id == original.id
+        assert hasattr(copia, "multimodalprompt")
+        mp_copia = copia.multimodalprompt
+        assert mp_copia.image_base64 == TINY_PNG_BASE64
+        assert mp_copia.can_be_skipped is True
+
+    def test_clonar_uma_copia_tambem_funciona(self, benchmark):
+        """Clonar não exige que a origem seja necessariamente uma entrada
+        de biblioteca "pura" — clonar uma cópia também funciona (spec não
+        proíbe), source_prompt aponta pra ela mesma."""
+        original = TextPrompt.objects.create(label="q1", text="Original")
+        primeira_copia = original.clone_for_benchmark(benchmark)
+
+        params = GenerationParameters.objects.create(temperature=0.1)
+        outro_benchmark = BenchmarkConfig.objects.create(
+            name="Outro Bench", number_of_executions=1, generation_parameters=params
+        )
+        segunda_copia = primeira_copia.clone_for_benchmark(outro_benchmark)
+
+        assert segunda_copia.source_prompt_id == primeira_copia.id

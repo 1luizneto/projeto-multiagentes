@@ -355,6 +355,25 @@ class TestConfigurationImporter:
         assert benchmark.snapshot is not None
 
     @patch("benchmarks.services.configuration_importer.ModelFactory")
+    def test_prompts_importados_persistem_na_biblioteca(self, mock_factory_class, valid_import_payload):
+        """T014 (006c/US2): prompt de um manifesto importado passa a
+        existir também na biblioteca (mesma regra do prompt criado inline
+        via API, FR-008), além da cópia pertencente ao benchmark importado."""
+        real_model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:12345", family="ollama", size="7B"
+        )
+        mock_factory = mock_factory_class.return_value
+        mock_factory.create_ollama_model.return_value = real_model
+
+        importer = ConfigurationImporter()
+        benchmark = importer.import_from_json(json.dumps(valid_import_payload))
+
+        assert TextPrompt.objects.library().filter(label="q1").exists()
+        copia = benchmark.prompts.get(label="q1")
+        assert copia.source_prompt_id is not None
+        assert copia.source_prompt.is_library_prompt is True
+
+    @patch("benchmarks.services.configuration_importer.ModelFactory")
     def test_sha256_divergence_blocks_import(self, mock_factory_class, valid_import_payload):
         # Simulando que o modelo instalado localmente tem uma versão diferente da exigida no payload
         mock_factory = mock_factory_class.return_value
