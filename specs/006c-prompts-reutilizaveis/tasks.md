@@ -121,11 +121,11 @@ Rodar: `pytest Backend/tests/benchmarks/test_prompt_library.py Backend/tests/ben
 
 ### Testes para User Story 4
 
-- [ ] T022 [P] [US4] Escrever teste em `test_api.py`: `GET /prompts/` inclui prompts já usados por benchmarks (criados via T013) e prompts pré-existentes (resultado do backfill de T005 — usar um `TextPrompt` de fixture criado antes da migration rodar, ou validar contra os dados gerados por T005 no ambiente de teste)
+- [X] T022 [P] [US4] Escrever teste em `test_api.py`: `GET /prompts/` inclui prompts já usados por benchmarks (criados via T013) e prompts pré-existentes (resultado do backfill de T005 — usar um `TextPrompt` de fixture criado antes da migration rodar, ou validar contra os dados gerados por T005 no ambiente de teste)
 
 ### Implementação para User Story 4
 
-- [ ] T023 [US4] Nenhuma implementação nova esperada — `GET /prompts/` já é a ação `list` padrão do `PromptViewSet` (T010); confirmar T022 passa (depende de T010, T022)
+- [X] T023 [US4] Nenhuma implementação nova esperada — `GET /prompts/` já é a ação `list` padrão do `PromptViewSet` (T010); confirmar T022 passa (depende de T010, T022)
 
 **Checkpoint**: Todas as 4 User Stories completas e independentemente testáveis.
 

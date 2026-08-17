@@ -740,3 +740,37 @@ class TestPromptLibraryAPI:
         detail_after_delete = api_client.get(detail_url)
         assert detail_after_delete.status_code == status.HTTP_200_OK
         assert detail_after_delete.data["prompts"][0]["text"] == "Texto original e2e"
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_listar_biblioteca_inclui_prompts_ja_usados_por_benchmark(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """T022 (US4): GET /prompts/ inclui prompts já usados por algum
+        benchmark — a biblioteca nunca "esconde" um prompt por estar em
+        uso (não existe esse conceito de bloqueio)."""
+        mock_list_models.return_value = []
+        prompt = TextPrompt.objects.create(label="ja-usado", text="Prompt já usado")
+
+        create_benchmark_url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Listagem US4",
+            "number_of_executions": 5,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"id": str(prompt.id)}],
+        }
+        create_response = api_client.post(
+            create_benchmark_url, data=json.dumps(payload), content_type="application/json"
+        )
+        assert create_response.status_code == status.HTTP_201_CREATED
+
+        list_url = reverse("prompt-list")
+        list_response = api_client.get(list_url)
+
+        assert list_response.status_code == status.HTTP_200_OK
+        ids_na_biblioteca = {item["id"] for item in list_response.data}
+        assert str(prompt.id) in ids_na_biblioteca
+        # a cópia do benchmark (id diferente) não deve aparecer na biblioteca.
+        copia_id = create_response.data["prompts"][0]["id"]
+        assert copia_id not in ids_na_biblioteca
