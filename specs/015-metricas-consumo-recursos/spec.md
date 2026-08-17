@@ -4,20 +4,20 @@
 
 **Created**: 2026-08-11 (documentação retroativa — implementado antes desta data)
 
-**Status**: Implemented, com uma ressalva importante de comportamento real (ver "⚠️ Gap Conhecido" abaixo) — documentação SDD escrita depois da implementação (feita por Arthur Taveira, sem seguir o processo Spec Kit), a pedido do usuário.
+**Status**: Implemented. Gap de integração real (abaixo) identificado na documentação retroativa em 2026-08-11 e **corrigido em 2026-08-17** — ver "✅ Gap Resolvido".
 
 **Input**: User description: "US-15 — Coletar métricas de consumo de recursos. Como sistema, quero coletar RAM pico e CPU% durante a inferência, para avaliar o custo computacional. Critérios de aceitação (Backlog Edge AI PDF, EP-04/US-15): (1) RAM pico e CPU% médio são amostrados durante cada inferência (loop de amostragem via cgroup/docker stats); (2) A frequência de amostragem é suficiente para captar o pico; (3) Os valores são associados à célula e repetição corretas."
 
-## ⚠️ Gap Conhecido (achado durante a documentação retroativa, 2026-08-11)
+## ✅ Gap Resolvido (achado em 2026-08-11, corrigido em 2026-08-17)
 
-O mecanismo de amostragem (`ResourceSampler`) **está implementado e testado com mocks**, mas na configuração real de execução do benchmark (container por perfil, US-10/US-11b) ele **nunca consegue coletar uma amostra de verdade**:
+O mecanismo de amostragem (`ResourceSampler`) **está implementado e testado com mocks**, mas até 2026-08-17 a configuração real de execução do benchmark (container por perfil, US-10/US-11b) **nunca conseguia coletar uma amostra de verdade**:
 
-- A estratégia `docker_stats` depende da variável de ambiente `OLLAMA_CONTAINER_NAME` apontar para o container certo — mas `benchmark_executor.py` nunca define essa variável (nem passa `container_ref` explicitamente para `medir_recursos_durante`), e cada execução cria um container Ollama com um **ID dinâmico diferente**, então não há como uma env var estática apontar pro container certo.
+- A estratégia `docker_stats` depende de um `container_ref` apontando para o container certo — mas `benchmark_executor.py` nunca passava `container_ref` explicitamente para `medir_recursos_durante`, e cada execução cria um container Ollama com um **ID dinâmico diferente**, então não havia como resolver o container certo.
 - O fallback via `psutil` no host procura um processo chamado "ollama" **no host** — mas o Ollama roda **dentro** do container Docker, num namespace de processo separado que o `psutil` do host não enxerga.
-- Resultado: `ResourceSampler._resolve_target()` sempre cai em `sampling_method="unavailable"`, e `peak_ram_mb`/`avg_cpu_percent` ficam `None` em toda execução real.
-- **Confirmado empiricamente** nesta sessão: o log `"Nenhuma fonte de métricas de recursos disponível (nem Docker, nem processo local do Ollama)."` apareceu em toda inferência real durante a validação manual da US-13b (2026-08-11).
+- Resultado: `ResourceSampler._resolve_target()` sempre caía em `sampling_method="unavailable"`, e `peak_ram_mb`/`avg_cpu_percent` ficavam `None` em toda execução real.
+- **Confirmado empiricamente** durante a documentação retroativa: o log `"Nenhuma fonte de métricas de recursos disponível (nem Docker, nem processo local do Ollama)."` apareceu em toda inferência real durante a validação manual da US-13b (2026-08-11).
 
-Isso não invalida a implementação (o mecanismo funciona corretamente quando testado isoladamente, com mocks, e a tabela/schema de persistência está correta) — mas significa que **os critérios de aceite desta US não são cumpridos de ponta a ponta na configuração real do sistema hoje**. Fica registrado aqui como trabalho pendente para quem for integrar de verdade (provavelmente exigirá `benchmark_executor.py` passar o `container.id` do container recém-criado como `container_ref` para `medir_recursos_durante`).
+**Correção**: `BenchmarkExecutor._run_profile_cells` agora repassa `container.id` (do container Docker recém-criado para o perfil, já disponível no `with executor_container.iniciar_servico_restrito(...) as container:`) como `container_ref` para `_process_task`, que por sua vez o repassa para as duas chamadas de `medir_recursos_durante` (texto e multimodal). Isso permite que `_resolve_target()` resolva `docker_stats` com sucesso no fluxo real, já que `client.containers.get()` aceita tanto nome quanto ID de container. Coberto por `test_process_task_repassa_container_id_real_para_o_resource_sampler` em `Backend/tests/benchmarks/test_executor.py`.
 
 ## User Scenarios & Testing *(mandatory)*
 

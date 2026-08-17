@@ -260,6 +260,12 @@ class BenchmarkExecutor:
                         ollama_service=svc,
                         oom_check=lambda c=container: executor_container.verificou_oom(c),
                         is_cold_start=is_cold,
+                        # US-15/US-15b (T019): container.id real do perfil,
+                        # repassado ao ResourceSampler pra que a estratégia
+                        # docker_stats consiga de fato resolver o container —
+                        # sem isso, _resolve_target() sempre cai em
+                        # "unavailable" (ver specs/015-metricas-consumo-recursos).
+                        container_ref=container.id,
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
@@ -428,6 +434,7 @@ class BenchmarkExecutor:
         ollama_service: OllamaService | None = None,
         oom_check: Any = None,
         is_cold_start: bool | None = None,
+        container_ref: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
         svc = ollama_service or self.ollama
@@ -470,6 +477,7 @@ class BenchmarkExecutor:
                         images_base64=[task["image_base64"]],
                         options=options,
                         keep_alive=-1,
+                        container_ref=container_ref,
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
@@ -479,6 +487,7 @@ class BenchmarkExecutor:
                         prompt=task["prompt_text"],
                         options=options,
                         keep_alive=-1,
+                        container_ref=container_ref,
                     )
                     raw_text = res.get("response", "")
 

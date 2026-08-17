@@ -6,7 +6,7 @@ description: "Task list (reconstrução retroativa) for US-15b — Registrar Clo
 
 **Input**: Design documents from `specs/015b-clock-temperatura-cpu/`
 
-**Nota**: Implementada por Arthur Taveira sem Spec Kit. Tasks reconstruídas retroativamente — todas já concluídas. Ver `specs/015-metricas-consumo-recursos/tasks.md`, T019, pro gap de integração real compartilhado (não duplicado aqui).
+**Nota**: Implementada por Arthur Taveira sem Spec Kit. Tasks reconstruídas retroativamente — todas já concluídas. Ver `specs/015-metricas-consumo-recursos/tasks.md`, T019, pro gap de integração real compartilhado (não duplicado aqui) — **resolvido em 2026-08-17**.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -76,4 +76,4 @@ description: "Task list (reconstrução retroativa) for US-15b — Registrar Clo
 ## Notas
 
 - Todas as 20 tasks acima já estavam concluídas antes desta documentação retroativa ser escrita.
-- Gap de integração real: ver `specs/015-metricas-consumo-recursos/tasks.md`, T019 (compartilhado entre US-15 e US-15b).
+- Gap de integração real: ver `specs/015-metricas-consumo-recursos/tasks.md`, T019 (compartilhado entre US-15 e US-15b) — **resolvido em 2026-08-17**.

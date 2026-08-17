@@ -71,13 +71,13 @@ description: "Task list (reconstrução retroativa) for US-15 — Coletar Métri
 
 ---
 
-## Phase Final: Gap Conhecido (não resolvido — fora do escopo desta documentação retroativa)
+## Phase Final: Gap Conhecido (resolvido em 2026-08-17)
 
-- [ ] T019 **NÃO CONCLUÍDA** — Integrar `benchmark_executor.py` com `ResourceSampler` passando o `container.id` real do container do perfil como `container_ref`, para que `_resolve_target()` consiga de fato resolver `docker_stats` no fluxo real de execução (hoje sempre cai em `unavailable`) — ver spec.md "Gap Conhecido" e plan.md "Complexity Tracking"
+- [X] T019 Integrar `benchmark_executor.py` com `ResourceSampler` passando o `container.id` real do container do perfil como `container_ref`, para que `_resolve_target()` consiga de fato resolver `docker_stats` no fluxo real de execução — ver spec.md "✅ Gap Resolvido" e plan.md "Complexity Tracking". Implementado em `_run_profile_cells`/`_process_task` (`Backend/benchmarks/services/benchmark_executor.py`), coberto por `test_process_task_repassa_container_id_real_para_o_resource_sampler` em `Backend/tests/benchmarks/test_executor.py`.
 
 ---
 
 ## Notas
 
 - Tasks T001–T018 já estavam concluídas antes desta documentação retroativa ser escrita.
-- T019 foi **descoberta** durante esta sessão de documentação (não fazia parte do escopo original de trabalho) e está deliberadamente marcada como não concluída — não foi implementada como parte deste trabalho de documentação, que é só de registro.
+- T019 foi **descoberta** durante a sessão de documentação retroativa (2026-08-11), deliberadamente deixada como não concluída naquele momento (fora do escopo do trabalho de documentação), e **implementada separadamente em 2026-08-17**.

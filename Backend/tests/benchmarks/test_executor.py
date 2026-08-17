@@ -18,6 +18,7 @@ from benchmarks.models import (
 from benchmarks.services import BenchmarkExecutor, ExecutionStrategy
 from benchmarks.services.benchmark_executor import INFERENCE_TIMEOUT_SECONDS
 from hardware_profiles.models import HardwareProfile
+from ollama_metrics.services import ResultadoAmostragem
 
 
 @pytest.fixture
@@ -464,6 +465,59 @@ class TestBenchmarkExecutorHardwareProfiles:
         # Nenhuma falha chega a derrubar o container (erro genérico não é
         # OOM nem timeout) -> container nunca recriado.
         assert mock_executor_instance.iniciar_servico_restrito.call_count == 1
+
+    @patch("benchmarks.services.benchmark_executor.medir_recursos_durante")
+    @patch("benchmarks.services.benchmark_executor.OllamaService")
+    @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_process_task_repassa_container_id_real_para_o_resource_sampler(
+        self,
+        mock_docker_running,
+        mock_executor_class,
+        mock_ollama_class,
+        mock_medir_recursos,
+        executor_setup,
+    ):
+        """US-15/US-15b (T019): o container.id real do perfil (retornado por
+        iniciar_servico_restrito) é repassado como container_ref para
+        medir_recursos_durante, pra que o ResourceSampler consiga de fato
+        resolver a estratégia docker_stats no fluxo real de execução — sem
+        isso, _resolve_target() sempre caía em "unavailable" (gap
+        documentado em specs/015-metricas-consumo-recursos, Gap Conhecido)."""
+        # executor_setup: 1 perfil, 1 modelo, 1 prompt, N=2 -> 2 células
+        mock_docker_running.return_value = True
+
+        mock_executor_instance = mock_executor_class.return_value
+        container_1 = MagicMock(id="container-real-abc123")
+        mock_executor_instance.iniciar_servico_restrito.return_value = _mock_container_cm(
+            container_1
+        )
+        mock_executor_instance.obter_porta_publicada.return_value = "1111"
+        mock_executor_instance.verificou_oom.return_value = False
+
+        mock_ollama_instance = mock_ollama_class.return_value
+        mock_ollama_instance.test_connection.return_value = True
+
+        mock_medir_recursos.return_value = (
+            {"response": "ok", "eval_count": 5},
+            ResultadoAmostragem(
+                peak_ram_mb=None,
+                avg_cpu_percent=None,
+                sample_count=0,
+                sampling_method="unavailable",
+                samples=[],
+            ),
+        )
+
+        executor = BenchmarkExecutor()
+        with patch("time.sleep"):
+            executor.execute_all(executor_setup)
+
+        # 2 células -> 2 chamadas a medir_recursos_durante, ambas com o
+        # container.id real do container recém-criado para o perfil.
+        assert mock_medir_recursos.call_count == 2
+        for call in mock_medir_recursos.call_args_list:
+            assert call.kwargs["container_ref"] == "container-real-abc123"
 
     @patch("benchmarks.services.benchmark_executor.OllamaService")
     @patch("benchmarks.services.benchmark_executor.ExecutorDeContainer")

@@ -78,4 +78,4 @@ Backend/
 
 | Gap | Impacto | Correção sugerida (fora do escopo desta documentação retroativa) |
 |-----|---------|------|
-| `benchmark_executor.py` não passa `container_ref` pro sampler | `peak_ram_mb`/`avg_cpu_percent` sempre `None` em execução real | Passar `container.id` do container do perfil (já disponível em `_run_profile_cells`) como `container_ref` em `medir_recursos_durante`, e possivelmente trocar a estratégia de `OLLAMA_CONTAINER_NAME` (env var estática) por um parâmetro explícito de container ID dinâmico |
+| ~~`benchmark_executor.py` não passa `container_ref` pro sampler~~ **RESOLVIDO em 2026-08-17** | ~~`peak_ram_mb`/`avg_cpu_percent` sempre `None` em execução real~~ | `_run_profile_cells` agora passa `container.id` do container do perfil como `container_ref` em `_process_task`/`medir_recursos_durante` (T019, `Backend/benchmarks/services/benchmark_executor.py`) |
