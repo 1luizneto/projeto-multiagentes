@@ -1,3 +1,5 @@
+import logging
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
@@ -10,7 +12,13 @@ from rest_framework.response import Response
 
 from benchmarks.models import BenchmarkConfig
 from benchmarks.serializers import BenchmarkSerializer
-from benchmarks.services import BenchmarkExecutor, ConfigurationValidator
+from benchmarks.services import (
+    BenchmarkComparisonService,
+    BenchmarkExecutor,
+    ConfigurationValidator,
+)
+
+logger = logging.getLogger(__name__)
 
 CREATE_VALIDATION_ERROR_RESPONSE = OpenApiResponse(
     response=OpenApiTypes.OBJECT,
@@ -192,4 +200,26 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
     def results(self, request, pk=None):
         benchmark = self.get_object()
         data = BenchmarkExecutor().generate_results(benchmark)
+        return Response(data)
+
+    @action(detail=False, methods=["get"], url_path="comparar")
+    def compare(self, request):
+        # US-21 (T003, foundational): lookup simples por ora — validação
+        # fina de parâmetro ausente/UUID inválido, mesmo benchmark e
+        # benchmark sem execução concluída entra em T018 (US3).
+        benchmark_a_id = request.query_params.get("benchmark_a")
+        benchmark_b_id = request.query_params.get("benchmark_b")
+
+        benchmark_a = BenchmarkConfig.objects.get(pk=benchmark_a_id)
+        benchmark_b = BenchmarkConfig.objects.get(pk=benchmark_b_id)
+
+        logger.info(
+            "Comparação de benchmarks solicitada",
+            extra={
+                "benchmark_a_id": str(benchmark_a.id),
+                "benchmark_b_id": str(benchmark_b.id),
+            },
+        )
+
+        data = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
         return Response(data)

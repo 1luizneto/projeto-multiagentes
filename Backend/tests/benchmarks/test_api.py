@@ -205,7 +205,192 @@ class TestConfigurationAPI:
         }
         
         response = api_client.post(url, data=payload, format="json")
-        
+
         assert response.status_code == status.HTTP_201_CREATED
         assert "benchmark_id" in response.data
         mock_import.assert_called_once_with('{"dummy": "json"}')
+
+
+@pytest.fixture
+def two_benchmarks_for_comparison(db):
+    """US-21: dois benchmarks com execuções COMPLETED warm, cada um com seu
+    próprio modelo/perfil/prompt (conjuntos totalmente disjuntos entre si —
+    cobre FR-011 de brinde). B é mais rápido que A em latência e throughput;
+    taxa de sucesso é 100% dos dois lados (empate)."""
+    params_a = GenerationParameters.objects.create(temperature=0.7)
+    benchmark_a = BenchmarkConfig.objects.create(
+        name="Comparação A", number_of_executions=2, generation_parameters=params_a
+    )
+    model_a = SlmModel.objects.create(
+        name="model-a", tag="latest", exact_version="sha256:aaa", model_type=ModelType.TEXT, family="ollama", size="7B"
+    )
+    profile_a = HardwareProfile.objects.create(name="perfil-a", vcpus=2, ram_mb=2048)
+    prompt_a = TextPrompt.objects.create(benchmark_config=benchmark_a, label="qa", text="Pergunta A")
+    benchmark_a.slm_models.add(model_a)
+    benchmark_a.hardware_profiles.add(profile_a)
+    for i in range(2):
+        Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=i + 1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=2.0, generated_tokens=20,
+        )
+
+    params_b = GenerationParameters.objects.create(temperature=0.7)
+    benchmark_b = BenchmarkConfig.objects.create(
+        name="Comparação B", number_of_executions=2, generation_parameters=params_b
+    )
+    model_b = SlmModel.objects.create(
+        name="model-b", tag="latest", exact_version="sha256:bbb", model_type=ModelType.TEXT, family="ollama", size="3B"
+    )
+    profile_b = HardwareProfile.objects.create(name="perfil-b", vcpus=4, ram_mb=4096)
+    prompt_b = TextPrompt.objects.create(benchmark_config=benchmark_b, label="qb", text="Pergunta B")
+    benchmark_b.slm_models.add(model_b)
+    benchmark_b.hardware_profiles.add(profile_b)
+    for i in range(2):
+        Execution.objects.create(
+            benchmark=benchmark_b, model=model_b, hardware_profile=profile_b, prompt=prompt_b,
+            attempt_number=i + 1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=20,
+        )
+
+    return {"a": benchmark_a, "b": benchmark_b}
+
+
+@pytest.mark.django_db
+class TestBenchmarkComparisonAPI:
+    def test_comparar_retorna_metrics_performance_lado_a_lado(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T005 (US1): FR-005/FR-006 — métricas de desempenho lado a lado,
+        com favorable correto. Conjuntos de modelo/perfil totalmente
+        disjuntos entre os dois benchmarks não impedem a comparação
+        (FR-011, achado G1)."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        benchmark_b = two_benchmarks_for_comparison["b"]
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        performance = response.data["metrics"]["performance"]
+
+        assert performance["has_sufficient_warm_samples"] == {"a": True, "b": True}
+        # B é mais rápido (menor latência, maior throughput) -> "b" vence.
+        assert performance["latency_seconds_mean"]["favorable"] == "b"
+        assert performance["latency_seconds_p95"]["favorable"] == "b"
+        assert performance["throughput_tps_mean"]["favorable"] == "b"
+        # Taxa de sucesso 100% dos dois lados -> empate.
+        assert performance["success_rate"]["favorable"] == "tie"
+        # sample_size é só informativo, sem favorable.
+        assert performance["sample_size"] == {"a": 2, "b": 2}
+        assert "favorable" not in performance["sample_size"]
+
+    def test_comparar_amostra_warm_insuficiente_omite_favorable_de_latencia(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T005 (US1, FR-006a): benchmark com todas as execuções cold start
+        não tem favorito em latência/throughput, mas success_rate continua
+        normal."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        params_c = GenerationParameters.objects.create(temperature=0.7)
+        benchmark_c = BenchmarkConfig.objects.create(
+            name="Só Cold Start", number_of_executions=1, generation_parameters=params_c
+        )
+        model_c = SlmModel.objects.create(
+            name="model-c", tag="latest", exact_version="sha256:ccc", model_type=ModelType.TEXT, family="ollama", size="1B"
+        )
+        profile_c = HardwareProfile.objects.create(name="perfil-c", vcpus=1, ram_mb=1024)
+        prompt_c = TextPrompt.objects.create(benchmark_config=benchmark_c, label="qc", text="Pergunta C")
+        benchmark_c.slm_models.add(model_c)
+        benchmark_c.hardware_profiles.add(profile_c)
+        Execution.objects.create(
+            benchmark=benchmark_c, model=model_c, hardware_profile=profile_c, prompt=prompt_c,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=True,
+            response_time=9.0, generated_tokens=10,
+        )
+
+        url = reverse("benchmark-compare")
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_c.id), "benchmark_b": str(benchmark_a.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        performance = response.data["metrics"]["performance"]
+
+        assert performance["has_sufficient_warm_samples"] == {"a": False, "b": True}
+        assert performance["latency_seconds_mean"]["favorable"] is None
+        assert performance["latency_seconds_p95"]["favorable"] is None
+        assert performance["throughput_tps_mean"]["favorable"] is None
+        # success_rate não é afetado pela regra FR-006a.
+        assert performance["success_rate"]["favorable"] == "tie"
+
+    def test_comparar_sinaliza_diferencas_de_configuracao(
+        self, api_client, two_benchmarks_for_comparison
+    ):
+        """T011 (US2): FR-007/FR-008/FR-009 — conjuntos de modelo/perfil
+        totalmente disjuntos (fixture já garante isso) aparecem em
+        only_a/only_b, sem nada em common."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        benchmark_b = two_benchmarks_for_comparison["b"]
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        config_diff = response.data["config_diff"]
+
+        assert config_diff["identical"] is False
+        assert config_diff["models"]["common"] == []
+        assert config_diff["hardware_profiles"]["common"] == []
+        assert len(config_diff["models"]["only_a"]) == 1
+        assert len(config_diff["models"]["only_b"]) == 1
+
+    def test_comparar_configuracao_identica_retorna_identical_true(self, api_client):
+        """T011 (US2, FR-010): mesma configuração nos dois lados -> nenhuma
+        diferença sinalizada."""
+        params_a = GenerationParameters.objects.create(temperature=0.5)
+        params_b = GenerationParameters.objects.create(temperature=0.5)
+        model = SlmModel.objects.create(
+            name="llama3.2", tag="1b", exact_version="sha256:ddd", model_type=ModelType.TEXT, family="ollama", size="1B"
+        )
+        profile = HardwareProfile.objects.create(name="perfil-identico", vcpus=2, ram_mb=2048)
+
+        benchmark_a = BenchmarkConfig.objects.create(
+            name="Idêntico A", number_of_executions=10, timeout_seconds=90, generation_parameters=params_a
+        )
+        benchmark_a.slm_models.add(model)
+        benchmark_a.hardware_profiles.add(profile)
+        prompt_a = TextPrompt.objects.create(benchmark_config=benchmark_a, label="q", text="Oi")
+        Execution.objects.create(
+            benchmark=benchmark_a, model=model, hardware_profile=profile, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10,
+        )
+
+        benchmark_b = BenchmarkConfig.objects.create(
+            name="Idêntico B", number_of_executions=10, timeout_seconds=90, generation_parameters=params_b
+        )
+        benchmark_b.slm_models.add(model)
+        benchmark_b.hardware_profiles.add(profile)
+        prompt_b = TextPrompt.objects.create(benchmark_config=benchmark_b, label="q", text="Oi")
+        Execution.objects.create(
+            benchmark=benchmark_b, model=model, hardware_profile=profile, prompt=prompt_b,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=False,
+            response_time=1.0, generated_tokens=10,
+        )
+
+        url = reverse("benchmark-compare")
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        config_diff = response.data["config_diff"]
+        assert config_diff["identical"] is True
+        assert config_diff["differences"] == []
+        assert config_diff["models"]["only_a"] == []
+        assert config_diff["models"]["only_b"] == []
