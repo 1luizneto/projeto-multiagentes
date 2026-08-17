@@ -135,9 +135,9 @@ Rodar: `pytest Backend/tests/benchmarks/test_prompt_library.py Backend/tests/ben
 
 **Purpose**: Validação final, regressão, quickstart.
 
-- [ ] T024 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_prompt_library.py tests/benchmarks/test_api.py tests/benchmarks/test_analytics_io.py -v`
-- [ ] T025 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
-- [ ] T026 Validar os 6 cenários de `specs/006c-prompts-reutilizaveis/quickstart.md` manualmente (curl)
+- [X] T024 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_prompt_library.py tests/benchmarks/test_api.py tests/benchmarks/test_analytics_io.py -v`
+- [X] T025 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
+- [X] T026 Validar os 6 cenários de `specs/006c-prompts-reutilizaveis/quickstart.md` manualmente (curl)
 
 ---
 
