@@ -53,14 +53,14 @@ Seguir ciclo Red-Green-Refactor: escrever testes → confirmar falha → impleme
 
 ### Testes para User Story 1
 
-- [ ] T007 [P] [US1] Escrever testes de contrato do `PromptViewSet` em `Backend/tests/benchmarks/test_api.py`: `GET /prompts/` lista, `POST /prompts/` cria (texto e multimodal), `PATCH /prompts/{id}/` edita (texto e campos multimodais), `DELETE /prompts/{id}/` exclui — todos sem restrição
-- [ ] T008 [P] [US1] Escrever testes de model em `Backend/tests/benchmarks/test_prompt_library.py` (novo arquivo): criar `TextPrompt`/`MultimodalPrompt` com `benchmark_config=None` não levanta mais `ValidationError` (regressão do `clean()` antigo); `TextPrompt.objects.library()` retorna só entradas com `benchmark_config=None`; `is_library_prompt` correto nos dois casos
+- [X] T007 [P] [US1] Escrever testes de contrato do `PromptViewSet` em `Backend/tests/benchmarks/test_api.py`: `GET /prompts/` lista, `POST /prompts/` cria (texto e multimodal), `PATCH /prompts/{id}/` edita (texto e campos multimodais), `DELETE /prompts/{id}/` exclui — todos sem restrição
+- [X] T008 [P] [US1] Escrever testes de model em `Backend/tests/benchmarks/test_prompt_library.py` (novo arquivo): criar `TextPrompt`/`MultimodalPrompt` com `benchmark_config=None` não levanta mais `ValidationError` (regressão do `clean()` antigo); `TextPrompt.objects.library()` retorna só entradas com `benchmark_config=None`; `is_library_prompt` correto nos dois casos
 
 ### Implementação para User Story 1
 
-- [ ] T009 [US1] Implementar `PromptSerializer.update()` em `Backend/benchmarks/serializers/prompt_serializer.py`: campos simples via `setattr`, campos multimodais (`image_base64`/`image_format`/`can_be_skipped`) aplicados em `instance.multimodalprompt` quando `hasattr(instance, "multimodalprompt")`, mesmo padrão já usado em `to_representation`/`create()` do `BenchmarkSerializer` (depende de T008 falhando)
-- [ ] T010 [US1] Implementar `PromptViewSet` (`ModelViewSet`) em `Backend/benchmarks/views/prompt_viewset.py`: `queryset = TextPrompt.objects.library()`, `serializer_class = PromptSerializer` (depende de T003, T009)
-- [ ] T011 [US1] Registrar `router.register(r"prompts", PromptViewSet, basename="prompt")` em `Backend/benchmarks/urls.py`; confirmar T007/T008 passam (depende de T010)
+- [X] T009 [US1] Implementar `PromptSerializer.update()` em `Backend/benchmarks/serializers/prompt_serializer.py`: campos simples via `setattr`, campos multimodais (`image_base64`/`image_format`/`can_be_skipped`) aplicados em `instance.multimodalprompt` quando `hasattr(instance, "multimodalprompt")`, mesmo padrão já usado em `to_representation`/`create()` do `BenchmarkSerializer` (depende de T008 falhando)
+- [X] T010 [US1] Implementar `PromptViewSet` (`ModelViewSet`) em `Backend/benchmarks/views/prompt_viewset.py`: `queryset = TextPrompt.objects.library()`, `serializer_class = PromptSerializer` (depende de T003, T009)
+- [X] T011 [US1] Registrar `router.register(r"prompts", PromptViewSet, basename="prompt")` em `Backend/benchmarks/urls.py`; confirmar T007/T008 passam (depende de T010)
 
 **Checkpoint**: User Story 1 totalmente funcional e testável de forma independente — biblioteca com CRUD completo, sem depender de nenhuma outra US.
 Rodar: `pytest Backend/tests/benchmarks/test_prompt_library.py Backend/tests/benchmarks/test_api.py -v -k prompt`

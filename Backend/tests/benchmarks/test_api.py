@@ -11,6 +11,7 @@ from benchmarks.models import (
     ExecutionStatus,
     GenerationParameters,
     ModelType,
+    MultimodalPrompt,
     SlmModel,
     TextPrompt,
 )
@@ -531,3 +532,86 @@ class TestBenchmarkComparisonAPI:
         disk_models = {m["model_name"]: m for m in metrics["disk"]["models"]}
         assert disk_models["model-recursos-a"]["a"] == 1_300_000_000
         assert "favorable" not in disk_models["model-recursos-a"]
+
+
+@pytest.mark.django_db
+class TestPromptLibraryAPI:
+    """T007 (006c/US1): PromptViewSet — CRUD completo sobre a biblioteca,
+    sempre sem restrição."""
+
+    def test_criar_prompt_textual_na_biblioteca(self, api_client):
+        url = reverse("prompt-list")
+        response = api_client.post(
+            url,
+            data={"label": "q1", "text": "Qual a capital da França?", "expected_response": "Paris", "type": "TEXT"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data["label"] == "q1"
+        assert response.data["type"] == "TEXT"
+
+    def test_criar_prompt_multimodal_na_biblioteca(self, api_client):
+        tiny_png_base64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwAC"
+            "TGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        )
+        url = reverse("prompt-list")
+        response = api_client.post(
+            url,
+            data={
+                "label": "img1", "text": "Descreva a imagem", "type": "MULTIMODAL",
+                "image_base64": tiny_png_base64, "image_format": "PNG",
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data["type"] == "MULTIMODAL"
+        assert response.data["image_base64"] == tiny_png_base64
+
+    def test_listar_biblioteca(self, api_client):
+        TextPrompt.objects.create(label="q1", text="Prompt 1")
+        TextPrompt.objects.create(label="q2", text="Prompt 2")
+
+        url = reverse("prompt-list")
+        response = api_client.get(url)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.data) >= 2
+
+    def test_editar_prompt_da_biblioteca_sem_restricao(self, api_client):
+        prompt = TextPrompt.objects.create(label="q1", text="Texto original")
+        url = reverse("prompt-detail", kwargs={"pk": prompt.id})
+
+        response = api_client.patch(url, data={"text": "Texto editado"}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK
+        prompt.refresh_from_db()
+        assert prompt.text == "Texto editado"
+
+    def test_editar_prompt_multimodal_da_biblioteca(self, api_client):
+        tiny_png_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg=="
+        outro_base64 = "R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+        prompt = MultimodalPrompt.objects.create(
+            label="img1", text="Descreva", image_base64=tiny_png_base64,
+            image_format="PNG", image_size=len(tiny_png_base64),
+        )
+        url = reverse("prompt-detail", kwargs={"pk": prompt.id})
+
+        response = api_client.patch(
+            url, data={"image_base64": outro_base64, "type": "MULTIMODAL"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        prompt.refresh_from_db()
+        assert prompt.multimodalprompt.image_base64 == outro_base64
+
+    def test_excluir_prompt_da_biblioteca_sem_restricao(self, api_client):
+        prompt = TextPrompt.objects.create(label="q1", text="Prompt a excluir")
+        url = reverse("prompt-detail", kwargs={"pk": prompt.id})
+
+        response = api_client.delete(url)
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not TextPrompt.objects.filter(id=prompt.id).exists()
