@@ -213,6 +213,60 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
         data = BenchmarkExecutor().generate_results(benchmark)
         return Response(data)
 
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Exportar resultados completos em JSON (US-19)",
+        description=(
+            "Monta, sob demanda, um documento JSON estruturado com a configuração usada no "
+            "benchmark (do snapshot imutável já persistido quando existir, ou reconstruída ao "
+            "vivo — `config_source` indica qual das duas) e uma entrada por execução já "
+            "registrada, com métricas de latência/throughput e consumo de recursos quando "
+            "disponíveis. Operação somente-leitura: nunca cria um snapshot novo como efeito "
+            "colateral. Funciona com o benchmark em qualquer estado — inclusive sem nenhuma "
+            "execução ainda (`results: []`, não é erro). Ver "
+            "`specs/019-exportar-resultados-json/contracts/exportar-resultados.md`."
+        ),
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Documento de exportação completo — ver contracts/exportar-resultados.md.",
+                examples=[
+                    OpenApiExample(
+                        "Benchmark com execuções",
+                        value={
+                            "benchmark": {
+                                "id": "<uuid>", "name": "bench-perfil-2gb",
+                                "description": "Benchmark de validação", "status": "COMPLETED",
+                                "number_of_executions": 20,
+                            },
+                            "config": {"benchmark_name": "bench-perfil-2gb", "models": ["..."], "prompts": ["..."]},
+                            "config_source": "snapshot",
+                            "config_checksum": "3f2a9c...",
+                            "hardware_profiles": [{"id": "1", "name": "2cpu-2gb", "vcpus": 2, "ram_mb": 2048}],
+                            "results": [
+                                {
+                                    "execution_id": "<uuid>", "model_name": "llama3.2:1b",
+                                    "prompt_label": "q1", "hardware_profile": {"id": "1", "name": "2cpu-2gb"},
+                                    "attempt_number": 1, "status": "COMPLETED",
+                                    "generated_response": "Paris.", "response_time": 1.42,
+                                    "generated_tokens": 18, "is_cold_start": True, "error": None,
+                                    "quality_metrics": {"exact_match": True},
+                                    "latency_metrics": {"tokens_per_second": 18.4, "ttft_ms": 230.5},
+                                    "resource_metrics": {"peak_ram_mb": 1820.5, "avg_cpu_percent": 65.2},
+                                }
+                            ],
+                            "exported_at": "2026-08-18T14:32:00Z",
+                        },
+                    ),
+                ],
+            ),
+            404: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Benchmark inexistente.",
+                examples=[OpenApiExample("Não encontrado", value={"error": "Benchmark '<uuid>' não encontrado."})],
+            ),
+        },
+    )
     @action(detail=True, methods=["get"], url_path="exportar-resultados")
     def export_results(self, request, pk=None):
         # US-19 (T003): lookup explícito (não self.get_object()) pra poder

@@ -73,10 +73,10 @@ Rodar: `pytest Backend/tests/benchmarks/test_results_export_service.py Backend/t
 
 **Purpose**: Validação final, documentação da API, regressão.
 
-- [ ] T014 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_results_export_service.py tests/benchmarks/test_api.py -v`
-- [ ] T015 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
-- [ ] T016 [P] Documentar o endpoint via `@extend_schema` (drf-spectacular) no action `export_results` em `benchmark_viewset.py`, seguindo o padrão já usado em `executar`/`progresso`/`resultados`/`comparar` — summary, description, exemplo de resposta 200, exemplo de 404, `tags=["Benchmarks"]`
-- [ ] T017 Validar os 7 cenários de `specs/019-exportar-resultados-json/quickstart.md` manualmente (curl)
+- [X] T014 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_results_export_service.py tests/benchmarks/test_api.py -v`
+- [X] T015 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
+- [X] T016 [P] Documentar o endpoint via `@extend_schema` (drf-spectacular) no action `export_results` em `benchmark_viewset.py`, seguindo o padrão já usado em `executar`/`progresso`/`resultados`/`comparar` — summary, description, exemplo de resposta 200, exemplo de 404, `tags=["Benchmarks"]`
+- [X] T017 Validar os 7 cenários de `specs/019-exportar-resultados-json/quickstart.md` manualmente (curl)
 
 ---
 
