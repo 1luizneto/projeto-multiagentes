@@ -774,3 +774,99 @@ class TestPromptLibraryAPI:
         # a cópia do benchmark (id diferente) não deve aparecer na biblioteca.
         copia_id = create_response.data["prompts"][0]["id"]
         assert copia_id not in ids_na_biblioteca
+
+
+@pytest.fixture
+def benchmark_para_exportar(db):
+    """T008 (US1): benchmark com 1 execução COMPLETED (métricas completas)
+    e 1 TIMEOUT (sem métricas, sem perfil) — contrato do endpoint
+    exportar-resultados/ (contracts/exportar-resultados.md)."""
+    params = GenerationParameters.objects.create(temperature=0.5, seed=7)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Bench Export API", number_of_executions=2, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name="llama3.2", tag="1b", exact_version="sha256:export-api",
+        model_type=ModelType.TEXT, family="ollama", size="1B",
+    )
+    profile = HardwareProfile.objects.create(name="perfil-export-api", vcpus=2, ram_mb=2048)
+    prompt = TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q1", text="Qual a capital da França?",
+        expected_response="Paris",
+    )
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+
+    completed = Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+        attempt_number=1, status=ExecutionStatus.COMPLETED, is_cold_start=True,
+        generated_response="Paris.", response_time=1.42, generated_tokens=18,
+        metrics={"exact_match": True},
+    )
+    OllamaMetric.objects.create(
+        execution_id=str(completed.id), model_name="llama3.2:1b", repetition_number=1,
+        total_duration_ns=1_420_000_000, eval_count=18, tokens_per_second=18.4, ttft_ms=230.5,
+    )
+    ResourceUsageSample.objects.create(
+        execution_id=str(completed.id), peak_ram_mb=1820.5, avg_cpu_percent=65.2,
+        sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+    )
+    Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=None, prompt=prompt,
+        attempt_number=2, status=ExecutionStatus.TIMEOUT,
+        error="Timeout: modelo não respondeu em 120s.",
+    )
+
+    return {"benchmark": benchmark, "completed": completed}
+
+
+@pytest.mark.django_db
+class TestResultsExportAPI:
+    """T008 (US1): contrato HTTP de GET .../{id}/exportar-resultados/
+    (contracts/exportar-resultados.md)."""
+
+    def test_exportar_benchmark_completo_retorna_200_com_todas_as_secoes(
+        self, api_client, benchmark_para_exportar
+    ):
+        benchmark = benchmark_para_exportar["benchmark"]
+        completed = benchmark_para_exportar["completed"]
+
+        response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/exportar-resultados/")
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.data
+        assert data["benchmark"]["id"] == str(benchmark.id)
+        assert data["config_source"] == "live"
+        assert len(data["hardware_profiles"]) == 1
+        assert len(data["results"]) == 2
+
+        completed_entry = next(r for r in data["results"] if r["execution_id"] == str(completed.id))
+        assert completed_entry["latency_metrics"]["tokens_per_second"] == 18.4
+        assert completed_entry["resource_metrics"]["peak_ram_mb"] == 1820.5
+
+        timed_out_entry = next(r for r in data["results"] if r["status"] == ExecutionStatus.TIMEOUT)
+        assert timed_out_entry["latency_metrics"] is None
+        assert timed_out_entry["resource_metrics"] is None
+        assert timed_out_entry["hardware_profile"] is None
+
+        # SC-004: o corpo inteiro precisa ser serializável em JSON puro.
+        json.dumps(data)
+
+    def test_exportar_benchmark_sem_execucoes_retorna_200_com_lista_vazia(self, api_client, db):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Bench Export Vazio", number_of_executions=1, generation_parameters=params
+        )
+
+        response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/exportar-resultados/")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["results"] == []
+
+    def test_exportar_benchmark_inexistente_retorna_404(self, api_client):
+        response = api_client.get(
+            "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/exportar-resultados/"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert "não encontrado" in response.data["error"]
