@@ -1,19 +1,14 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { useTheme } from "next-themes"
-import {
-  CalendarIcon,
-  HomeIcon,
-  ServerIcon,
-  SettingsIcon,
-  TerminalIcon,
-  CpuIcon,
-  SunIcon,
-  MoonIcon,
-} from "lucide-react"
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { 
+  Server, Activity, Moon, Sun, Cpu, PanelLeft, PanelRight, Settings, LogOut 
+} from "lucide-react";
+import { useTheme } from "next-themes";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect } from "react";
 
 import {
   Sidebar,
@@ -26,203 +21,177 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
-} from "@/components/ui/sidebar"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
+  useSidebar,
+} from "@/components/ui/sidebar";
 
-const data = {
-  navMain: [
-    {
-      title: "Geral",
-      items: [
-        {
-          title: "Dashboard",
-          url: "/",
-          icon: HomeIcon,
-        },
-        {
-          title: "Histórico",
-          url: "/history",
-          icon: CalendarIcon,
-        },
-      ],
-    },
-    {
-      title: "Borda",
-      items: [
-        {
-          title: "Hardware",
-          url: "/hardware",
-          icon: CpuIcon,
-        },
-        {
-          title: "Servidores",
-          url: "/servers",
-          icon: ServerIcon,
-        },
-        {
-          title: "Console",
-          url: "/console",
-          icon: TerminalIcon,
-        },
-      ],
-    },
-  ],
-}
+export function AppSidebar() {
+  const pathname = usePathname();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const { state, toggleSidebar } = useSidebar();
 
-function MenuItem({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "w-full cursor-pointer rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none",
-        className,
-      )}
-    >
-      {children}
-    </button>
-  )
-}
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const pathname = usePathname()
-  const { theme, setTheme } = useTheme()
+  const navItems = [
+    { title: "Hardware Profiles", icon: Server, url: "/hardware" },
+    { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
+  ];
 
   return (
-    <Sidebar {...props}>
+    <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/">
-                <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                  <CpuIcon className="size-4" />
+            <div className="flex items-center justify-between w-full">
+              <SidebarMenuButton
+                size="lg"
+                onClick={() => {
+                  if (state === "collapsed") toggleSidebar();
+                }}
+                className={`data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground flex-1 ${
+                  state === "collapsed" ? "cursor-pointer" : "cursor-default"
+                }`}
+              >
+                <div className="relative flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground overflow-hidden group/icon">
+                  {state === "expanded" ? (
+                    <Cpu className="size-5" />
+                  ) : (
+                    <>
+                      <Cpu className="absolute size-5 transition-transform duration-300 ease-in-out group-hover/icon:scale-0 group-hover/icon:-rotate-90" />
+                      <PanelRight className="absolute size-5 scale-0 rotate-90 transition-transform duration-300 ease-in-out group-hover/icon:scale-100 group-hover/icon:rotate-0" />
+                    </>
+                  )}
                 </div>
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">LLM Edge</span>
-                  <span className="text-xs opacity-70">Dashboard</span>
+
+                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-semibold tracking-tight">Acme Inc</span>
+                  <span className="truncate text-xs text-muted-foreground">Enterprise Edge</span>
                 </div>
-              </Link>
-            </SidebarMenuButton>
+              </SidebarMenuButton>
+
+              <button
+                onClick={toggleSidebar}
+                className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden mr-1 text-sidebar-foreground/70 transition-colors"
+                title="Colapsar Menu"
+              >
+                <PanelLeft className="h-5 w-5" />
+              </button>
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
-        {data.navMain.map((group) => (
-          <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => {
-                  const isActive =
-                    item.url === "/"
-                      ? pathname === "/"
-                      : pathname?.startsWith(item.url)
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton asChild isActive={isActive}>
-                        <Link href={item.url}>
-                          <item.icon className="size-4" />
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarGroupLabel className="font-mono text-[10px] tracking-widest">WORKSPACE</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname.startsWith(item.url) && (item.url !== "/" || pathname === "/")}
+                    tooltip={item.title}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <Popover>
-              <PopoverTrigger asChild>
-                <SidebarMenuButton className="cursor-pointer">
-                  <SettingsIcon className="size-4" />
-                  <span>Configurações</span>
-                </SidebarMenuButton>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                align="start"
-                sideOffset={0}
-                className="w-60 p-0"
+          <AnimatePresence>
+            {isSettingsOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 10, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: "auto" }}
+                exit={{ opacity: 0, y: 10, height: 0 }}
+                className="flex flex-col gap-1 overflow-hidden"
               >
-                <div className="px-2 py-1.5">
-                  <p className="text-sm font-semibold">Configurações</p>
-                  <p className="text-xs text-muted-foreground">
-                    LLM Edge Dashboard
-                  </p>
-                </div>
-
-                <div className="mx-2 h-px bg-border" />
-
-                <div className="grid grid-cols-2 gap-1 p-2">
-                  <button
-                    type="button"
-                    onClick={() => setTheme("light")}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium transition-colors",
-                      theme === "light"
-                        ? "bg-accent text-accent-foreground"
-                        : "hover:bg-accent/50 text-muted-foreground",
-                    )}
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                    tooltip="Mudar Tema"
                   >
-                    <SunIcon className="size-3.5" />
-                    Claro
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTheme("dark")}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium transition-colors",
-                      theme === "dark"
-                        ? "bg-accent text-accent-foreground"
-                        : "hover:bg-accent/50 text-muted-foreground",
-                    )}
-                  >
-                    <MoonIcon className="size-3.5" />
-                    Escuro
-                  </button>
-                </div>
+                    <div className="relative flex size-4 items-center justify-center shrink-0">
+                      {!mounted ? (
+                        <div className="size-4 opacity-0" />
+                      ) : (
+                        <>
+                          <motion.div
+                            initial={false}
+                            animate={{ scale: theme === "dark" ? 0 : 1, rotate: theme === "dark" ? -90 : 0 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="absolute"
+                          >
+                            <Sun className="size-4 text-primary" />
+                          </motion.div>
+                          <motion.div
+                            initial={false}
+                            animate={{ scale: theme === "dark" ? 1 : 0, rotate: theme === "dark" ? 0 : 90 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="absolute"
+                          >
+                            <Moon className="size-4 text-primary" />
+                          </motion.div>
+                        </>
+                      )}
+                    </div>
+                    <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
+                      {!mounted ? "Tema" : theme === "dark" ? "Light Mode" : "Dark Mode"}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
 
-                <div className="mx-2 h-px bg-border" />
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip="Sair" className="group text-destructive hover:text-destructive hover:bg-destructive/10">
+                    <motion.div
+                      whileHover={{ scale: 1.15 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 10 }}
+                      className="flex size-4 items-center justify-center shrink-0"
+                    >
+                      {/* O translate-x-0.5 no group-hover dá a sensação da porta/seta se movendo */}
+                      <LogOut className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </motion.div>
+                    <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
+                      Sair
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-                <div className="space-y-0.5 p-1">
-                  <MenuItem>Preferências</MenuItem>
-                  <MenuItem>Meu Perfil</MenuItem>
-                  <MenuItem>Organizações</MenuItem>
-                </div>
-
-                <div className="mx-2 h-px bg-border" />
-
-                <div className="p-1">
-                  <MenuItem className="text-red-500 hover:bg-red-500/10 hover:text-red-500 focus:bg-red-500/10 focus:text-red-500">
-                    Sair
-                  </MenuItem>
-                </div>
-              </PopoverContent>
-            </Popover>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              tooltip="Configurações"
+              className={isSettingsOpen ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}
+            >
+              <motion.div
+                animate={{ rotate: isSettingsOpen ? 90 : 0 }}
+                transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                className="flex size-4 items-center justify-center shrink-0"
+              >
+                <Settings className="size-4" />
+              </motion.div>
+              <span className="group-data-[collapsible=icon]:hidden font-mono text-xs uppercase tracking-wider">
+                Configurações
+              </span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
-
-      <SidebarRail />
     </Sidebar>
-  )
+  );
 }
