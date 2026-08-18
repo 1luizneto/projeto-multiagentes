@@ -54,7 +54,7 @@ Exporta os resultados completos de um benchmark — configuração usada + todas
       "generated_tokens": 18,
       "is_cold_start": true,
       "error": null,
-      "quality_metrics": {"exact_match": false, "jaccard_similarity": 0.71},
+      "quality_evaluation": {"score": 0.9, "rationale": "Corresponde ao gabarito.", "judge_model": "gemini-2.5-flash", "evaluated_at": "2026-08-18T14:32:00Z"},
       "latency_metrics": {
         "total_duration_ns": 1420000000,
         "load_duration_ns": 210000000,
@@ -87,7 +87,7 @@ Exporta os resultados completos de um benchmark — configuração usada + todas
       "generated_tokens": null,
       "is_cold_start": null,
       "error": "Timeout: modelo não respondeu em 120s.",
-      "quality_metrics": {},
+      "quality_evaluation": null,
       "latency_metrics": null,
       "resource_metrics": null
     }
@@ -104,6 +104,7 @@ Exporta os resultados completos de um benchmark — configuração usada + todas
 - `results` é uma lista vazia (`[]`) quando o benchmark ainda não tem nenhuma execução — não é um erro (spec.md, Acceptance Scenario 4).
 - `latency_metrics`/`resource_metrics` são `null` (bloco inteiro, nunca campos zerados) quando não há registro correspondente pra aquela execução — spec.md FR-008.
 - `hardware_profile` de uma entrada de `results` é `null` se a execução não tiver perfil associado (`Execution.hardware_profile` é `SET_NULL`).
+- **Atualização (US-22, 2026-08-18)**: `quality_metrics` (proxy ingênuo de sobreposição de texto, sempre presente ainda que vazio `{}`) foi substituído por `quality_evaluation` — a avaliação corrente do juiz de IA (`ResponseEvaluation`), ou `null` (bloco inteiro, nunca campo zerado) quando a execução ainda não foi avaliada. Ver `specs/022-avaliar-qualidade-respostas/contracts/avaliar-qualidade.md`.
 
 **Response 404 Not Found** (benchmark inexistente):
 

@@ -3,6 +3,7 @@ from .benchmark_configuration import BenchmarkConfiguration, FileFormat
 from .execution import Execution, ExecutionStatus
 from .generation_parameters import GenerationParameters
 from .multimodal_prompt import ImageFormat, MultimodalPrompt
+from .response_evaluation import ResponseEvaluation
 from .slm_model import ModelType, SlmModel
 from .text_prompt_model import TextPrompt
 
@@ -19,4 +20,5 @@ __all__ = [
     "BenchmarkStatus",
     "Execution",
     "ExecutionStatus",
+    "ResponseEvaluation",
 ]

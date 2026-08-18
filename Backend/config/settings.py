@@ -71,6 +71,14 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Parâmetro configurável (não hardcoded no validador) para facilitar ajuste futuro.
 MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
 
+# US-22: LLM-as-judge (Gemini) — exceção formal do Princípio I da
+# constituição (v1.1.0). Sem GEMINI_API_KEY (None), o endpoint de
+# avaliação recusa com mensagem clara (FR-005) em vez de falhar
+# silenciosamente. GEMINI_MODEL tem um default razoável, mas é sempre
+# configurável sem alterar código (research.md Decisão 8).
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

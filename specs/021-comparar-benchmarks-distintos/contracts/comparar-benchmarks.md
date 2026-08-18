@@ -44,8 +44,7 @@ Compara dois benchmarks salvos: métricas lado a lado (desempenho, consumo de re
     "quality": {
       "available_a": true,
       "available_b": true,
-      "exact_match_rate": {"a": 0.8, "b": 0.85, "favorable": "b"},
-      "avg_jaccard_similarity": {"a": 0.71, "b": 0.74, "favorable": "b"}
+      "avg_score": {"a": 0.8, "b": 0.9, "favorable": "b"}
     },
     "disk": {
       "models": [
@@ -119,3 +118,4 @@ Regra geral: sempre que `available_a`/`available_b` (FR-005a/FR-005b) ou `has_su
 - Endpoint somente leitura (`GET`), sem efeito colateral — nada é persistido pela comparação em si (spec.md, Key Entities: "Resultado de Comparação... não é necessariamente persistido").
 - `favorable` só aparece em métricas com direção conhecida de "melhor" (FR-006); `sample_size` e `disk.models` nunca têm `favorable`. Mesmo em métricas com direção conhecida, `favorable` vem `null` quando falta dado válido de um dos dois lados (FR-005a/FR-005b/FR-006a — ver exemplo de disponibilidade parcial acima).
 - Ordem de `benchmark_a`/`benchmark_b` não importa para o resultado em si (a comparação é simétrica), só para saber qual lado é `"a"` e qual é `"b"` no payload.
+- **Atualização (US-22, 2026-08-18)**: o bloco `metrics.quality` mudou de forma — `exact_match_rate`/`avg_jaccard_similarity` (proxy ingênuo de sobreposição de texto) foram substituídos por `avg_score` (média das avaliações correntes do juiz de IA/Gemini, `ResponseEvaluation`). `available_a`/`available_b` agora refletem se há pelo menos uma avaliação corrente naquele benchmark, não mais se há prompt com gabarito. Ver `specs/022-avaliar-qualidade-respostas/contracts/avaliar-qualidade.md`.
