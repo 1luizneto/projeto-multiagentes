@@ -76,8 +76,12 @@ MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
 # avaliação recusa com mensagem clara (FR-005) em vez de falhar
 # silenciosamente. GEMINI_MODEL tem um default razoável, mas é sempre
 # configurável sem alterar código (research.md Decisão 8).
+# gemini-2.5-flash (default original, research.md Decisão 8) foi
+# descontinuado para chaves novas em 2026-08 ("no longer available to new
+# users" — API recomenda gemini-3.6-flash) — validado manualmente nesta
+# data com uma chave real antes de trocar o default.
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
-GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.6-flash')
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

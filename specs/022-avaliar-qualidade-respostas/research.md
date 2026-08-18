@@ -60,7 +60,9 @@
 
 ## Decisão 8 — Configuração da chave e do modelo
 
-**Decision**: `config/settings.py` ganha `GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")` (sem default — `None` quando ausente) e `GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")`. `QualityJudgeService`/a view verificam `settings.GEMINI_API_KEY` antes de qualquer chamada — se `None`/vazio, recusa com uma mensagem clara (FR-005), sem tentar a chamada.
+**Decision**: `config/settings.py` ganha `GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")` (sem default — `None` quando ausente) e `GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")`. `QualityJudgeService`/a view verificam `settings.GEMINI_API_KEY` antes de qualquer chamada — se `None`/vazio, recusa com uma mensagem clara (FR-005), sem tentar a chamada.
+
+**Atualização (2026-08-18, validação manual com chave real)**: o default original desta decisão (`gemini-2.5-flash`) foi testado numa chave nova e retornou 404 — "This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.6-flash...". Trocado o default pra `gemini-3.6-flash`, confirmado funcional (`generateContent` 200 OK) na mesma validação. Reforça por que o modelo é configurável via env var (research.md original) em vez de hardcoded sem fallback: a API do Gemini descontinua modelos com o tempo, e o projeto precisa sobreviver a isso sem exigir alteração de código — só do valor de `GEMINI_MODEL`.
 
 **Rationale**: Mesmo padrão `os.environ.get` já usado para `SECRET_KEY`/`DJANGO_DB_PATH`/etc. em `config/settings.py` — nenhuma convenção nova introduzida. Modelo configurável (não hardcoded) permite trocar de versão do Gemini sem alterar código.
 

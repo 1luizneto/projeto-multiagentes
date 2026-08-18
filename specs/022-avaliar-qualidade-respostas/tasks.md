@@ -125,7 +125,7 @@ Rodar: `pytest Backend/tests/benchmarks/test_gemini_judge_client.py Backend/test
 - [X] T027 [P] Rodar a suíte desta US: `cd Backend && .\.venv\Scripts\pytest tests/benchmarks/test_gemini_judge_client.py tests/benchmarks/test_quality_judge_service.py tests/benchmarks/test_response_evaluation_model.py tests/benchmarks/test_api.py tests/benchmarks/test_benchmark_comparison_service.py tests/benchmarks/test_results_export_service.py -v`
 - [X] T028 Rodar a suíte completa do backend (regressão): `cd Backend && .\.venv\Scripts\pytest -q`
 - [X] T029 [P] Documentar os dois endpoints novos via `@extend_schema` (drf-spectacular) em `avaliar`/`avaliacoes` no `benchmark_viewset.py`, seguindo o padrão já usado em `executar`/`comparar`/`exportar-resultados` — summary, description, exemplos de erro (400, 404), `tags=["Benchmarks"]`
-- [ ] T030 Validar os 7 cenários de `specs/022-avaliar-qualidade-respostas/quickstart.md` manualmente (curl, com `GEMINI_API_KEY` real configurada)
+- [X] T030 Validar os 7 cenários de `specs/022-avaliar-qualidade-respostas/quickstart.md` manualmente (curl, com `GEMINI_API_KEY` real configurada)
 
 ---
 
