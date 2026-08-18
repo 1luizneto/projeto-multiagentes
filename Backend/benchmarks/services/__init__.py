@@ -6,6 +6,7 @@ from .configuration_importer import ConfigurationImporter
 from .analytics_service import AnalyticsService
 from .benchmark_executor import BenchmarkExecutor, ExecutionStrategy
 from .benchmark_comparison_service import BenchmarkComparisonService
+from .results_export_service import ResultsExportService
 
 __all__ = [
     "OllamaService",
@@ -17,5 +18,6 @@ __all__ = [
     "BenchmarkExecutor",
     "ExecutionStrategy",
     "BenchmarkComparisonService",
+    "ResultsExportService",
 
 ]

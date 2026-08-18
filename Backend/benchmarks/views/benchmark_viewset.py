@@ -18,6 +18,7 @@ from benchmarks.services import (
     BenchmarkComparisonService,
     BenchmarkExecutor,
     ConfigurationValidator,
+    ResultsExportService,
 )
 
 logger = logging.getLogger(__name__)
@@ -210,6 +211,35 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
     def results(self, request, pk=None):
         benchmark = self.get_object()
         data = BenchmarkExecutor().generate_results(benchmark)
+        return Response(data)
+
+    @action(detail=True, methods=["get"], url_path="exportar-resultados")
+    def export_results(self, request, pk=None):
+        # US-19 (T003): lookup explícito (não self.get_object()) pra poder
+        # emitir o mesmo formato de erro/log de compare() (US-21) — ver
+        # research.md "Nota (404)" e achado I1/I2 do /speckit-analyze.
+        # _is_valid_uuid evita 500 (ValidationError) em pk malformado —
+        # mesmo efeito prático que get_object_or_404 já daria via get_object().
+        try:
+            if not _is_valid_uuid(pk):
+                raise BenchmarkConfig.DoesNotExist
+            benchmark = BenchmarkConfig.objects.get(pk=pk)
+        except BenchmarkConfig.DoesNotExist:
+            logger.warning(
+                "Exportação de resultados rejeitada: benchmark não encontrado",
+                extra={"benchmark_id": pk},
+            )
+            return Response(
+                {"error": f"Benchmark '{pk}' não encontrado."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        logger.info(
+            "Exportação de resultados solicitada",
+            extra={"benchmark_id": str(benchmark.id)},
+        )
+
+        data = ResultsExportService().build_export_dict(benchmark)
         return Response(data)
 
     @extend_schema(
