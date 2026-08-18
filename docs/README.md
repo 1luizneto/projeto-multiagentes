@@ -30,6 +30,42 @@ de borda.
 | [frontend.md](./frontend.md) | Estrutura do frontend Next.js: telas, componentes, camada de conexão |
 | [setup.md](./setup.md) | Como rodar localmente e via Docker, variáveis de ambiente, como as partes se conectam |
 
+## Comandos (Makefile)
+
+Rode `make help` para listar todos os comandos disponíveis.
+
+### Setup
+
+| Comando | O que faz |
+|---------|-----------|
+| `make install` | Instala dependências do frontend **e** do backend |
+| `make front-install` | Instala apenas as dependências do frontend (`npm install`) |
+| `make back-install` | Instala apenas as dependências do backend (`pip install -r requirements.txt`) |
+
+### Frontend (Next.js)
+
+| Comando | O que faz |
+|---------|-----------|
+| `make front` | Roda o frontend em modo dev (`npm run dev` — http://localhost:3000) |
+| `make front-build` | Gera o build de produção |
+| `make front-lint` | Roda o lint |
+
+### Backend (Django)
+
+| Comando | O que faz |
+|---------|-----------|
+| `make back` | Roda o backend (`python manage.py runserver` — http://localhost:8000) |
+| `make back-migrate` | Aplica as migrações do banco de dados |
+| `make back-test` | Roda os testes (`pytest`) |
+
+### Docker
+
+| Comando | O que faz |
+|---------|-----------|
+| `make up` | Sobe os serviços via `docker compose up -d --build` |
+| `make down` | Derruba os serviços do docker-compose |
+| `make logs` | Acompanha os logs dos containers |
+
 ## Visão em uma imagem
 
 ```mermaid
