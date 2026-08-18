@@ -12,7 +12,7 @@ specs/019-exportar-resultados-json/).
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from benchmarks.models import BenchmarkConfig
+from benchmarks.models import BenchmarkConfig, ResponseEvaluation
 from benchmarks.services.configuration_exporter import ConfigurationExporter
 from hardware_profiles.models import HardwareProfile
 from ollama_metrics.models import OllamaMetric, ResourceUsageSample
@@ -87,6 +87,21 @@ class ResultsExportService:
         }
 
     @staticmethod
+    def _quality_evaluation(evaluation: Optional[ResponseEvaluation]) -> Optional[dict[str, Any]]:
+        """US-22 (FR-010/FR-011): avaliação real do juiz de IA, não mais o
+        proxy ingênuo de `Execution.metrics` — bloco inteiro `None` (nunca
+        campo zerado/inventado) quando a execução não tem nenhuma avaliação
+        corrente."""
+        if evaluation is None:
+            return None
+        return {
+            "score": evaluation.score,
+            "rationale": evaluation.rationale,
+            "judge_model": evaluation.judge_model,
+            "evaluated_at": evaluation.evaluated_at.isoformat(),
+        }
+
+    @staticmethod
     def _resource_metrics(sample: Optional[ResourceUsageSample]) -> Optional[dict[str, Any]]:
         if sample is None:
             return None
@@ -125,6 +140,11 @@ class ResultsExportService:
         for sample in ResourceUsageSample.objects.filter(execution_id__in=execution_ids):
             resource_by_id.setdefault(sample.execution_id, sample)
 
+        # US-22 (T024): avaliação corrente por execução, uma única chamada
+        # pra todas as execuções do benchmark — mesma técnica de query
+        # __in de latency_by_id/resource_by_id acima, sem N+1.
+        quality_by_id = ResponseEvaluation.objects.latest_per_execution(execution_ids)
+
         results = []
         for execution in executions:
             exec_id = str(execution.id)
@@ -140,7 +160,7 @@ class ResultsExportService:
                 "generated_tokens": execution.generated_tokens,
                 "is_cold_start": execution.is_cold_start,
                 "error": execution.error,
-                "quality_metrics": execution.metrics,
+                "quality_evaluation": self._quality_evaluation(quality_by_id.get(exec_id)),
                 "latency_metrics": self._latency_metrics(latency_by_id.get(exec_id)),
                 "resource_metrics": self._resource_metrics(resource_by_id.get(exec_id)),
             })

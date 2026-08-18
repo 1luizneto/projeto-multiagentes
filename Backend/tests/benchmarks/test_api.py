@@ -12,6 +12,7 @@ from benchmarks.models import (
     GenerationParameters,
     ModelType,
     MultimodalPrompt,
+    ResponseEvaluation,
     SlmModel,
     TextPrompt,
 )
@@ -588,6 +589,13 @@ class TestBenchmarkComparisonAPI:
             response_time=1.0, generated_tokens=10, generated_response="Algo",
         )
 
+        # T021 (US-22/US3): quality vem de ResponseEvaluation (avaliação
+        # real), não mais do proxy ingênuo — só o lado A tem avaliação.
+        ResponseEvaluation.objects.create(
+            execution=execution_a, score=0.9, rationale="Corresponde ao gabarito.",
+            judge_model="gemini-2.5-flash",
+        )
+
         url = reverse("benchmark-compare")
         response = api_client.get(
             url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
@@ -604,11 +612,30 @@ class TestBenchmarkComparisonAPI:
 
         assert metrics["quality"]["available_a"] is True
         assert metrics["quality"]["available_b"] is False
-        assert metrics["quality"]["exact_match_rate"]["favorable"] is None
+        assert metrics["quality"]["avg_score"]["a"] == 0.9
+        assert metrics["quality"]["avg_score"]["favorable"] is None
+        assert "exact_match_rate" not in metrics["quality"]
 
         disk_models = {m["model_name"]: m for m in metrics["disk"]["models"]}
         assert disk_models["model-recursos-a"]["a"] == 1_300_000_000
         assert "favorable" not in disk_models["model-recursos-a"]
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_comparar_nunca_chama_o_juiz_de_ia(
+        self, mock_client_class, api_client, two_benchmarks_for_comparison
+    ):
+        """T021 (FR-009/SC-004): GET .../comparar/ só lê ResponseEvaluation
+        já persistida — nunca dispara uma chamada ao Gemini."""
+        benchmark_a = two_benchmarks_for_comparison["a"]
+        benchmark_b = two_benchmarks_for_comparison["b"]
+        url = reverse("benchmark-compare")
+
+        response = api_client.get(
+            url, {"benchmark_a": str(benchmark_a.id), "benchmark_b": str(benchmark_b.id)}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not mock_client_class.return_value.judge.called
 
 
 @pytest.mark.django_db
@@ -830,6 +857,11 @@ class TestResultsExportAPI:
     ):
         benchmark = benchmark_para_exportar["benchmark"]
         completed = benchmark_para_exportar["completed"]
+        # T021 (US-22/US3): quality_evaluation substitui quality_metrics.
+        ResponseEvaluation.objects.create(
+            execution=completed, score=0.85, rationale="Corresponde ao gabarito.",
+            judge_model="gemini-2.5-flash",
+        )
 
         response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/exportar-resultados/")
 
@@ -843,14 +875,30 @@ class TestResultsExportAPI:
         completed_entry = next(r for r in data["results"] if r["execution_id"] == str(completed.id))
         assert completed_entry["latency_metrics"]["tokens_per_second"] == 18.4
         assert completed_entry["resource_metrics"]["peak_ram_mb"] == 1820.5
+        assert completed_entry["quality_evaluation"]["score"] == 0.85
+        assert "quality_metrics" not in completed_entry
 
         timed_out_entry = next(r for r in data["results"] if r["status"] == ExecutionStatus.TIMEOUT)
         assert timed_out_entry["latency_metrics"] is None
         assert timed_out_entry["resource_metrics"] is None
         assert timed_out_entry["hardware_profile"] is None
+        assert timed_out_entry["quality_evaluation"] is None
 
         # SC-004: o corpo inteiro precisa ser serializável em JSON puro.
         json.dumps(data)
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_exportar_nunca_chama_o_juiz_de_ia(
+        self, mock_client_class, api_client, benchmark_para_exportar
+    ):
+        """T021 (FR-009/SC-004): GET .../exportar-resultados/ só lê
+        ResponseEvaluation já persistida — nunca dispara chamada ao Gemini."""
+        benchmark = benchmark_para_exportar["benchmark"]
+
+        response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/exportar-resultados/")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not mock_client_class.return_value.judge.called
 
     def test_exportar_benchmark_sem_execucoes_retorna_200_com_lista_vazia(self, api_client, db):
         params = GenerationParameters.objects.create(temperature=0.5)
@@ -870,3 +918,194 @@ class TestResultsExportAPI:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "não encontrado" in response.data["error"]
+
+
+@pytest.fixture
+def gemini_settings(settings):
+    settings.GEMINI_API_KEY = "test-key"
+    settings.GEMINI_MODEL = "gemini-2.5-flash"
+    return settings
+
+
+@pytest.fixture
+def benchmark_para_avaliar(db):
+    """T008/T015 (US1/US2): benchmark com 1 execução elegível (COMPLETED +
+    gabarito) e 1 sem gabarito — contrato dos endpoints avaliar/avaliacoes
+    (contracts/avaliar-qualidade.md)."""
+    params = GenerationParameters.objects.create(temperature=0.5)
+    benchmark = BenchmarkConfig.objects.create(
+        name="Bench Avaliar API", number_of_executions=2, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name="llama3.2", tag="1b", exact_version="sha256:avaliar-api",
+        model_type=ModelType.TEXT, family="ollama", size="1B",
+    )
+    profile = HardwareProfile.objects.create(name="perfil-avaliar-api", vcpus=2, ram_mb=2048)
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+
+    prompt_com_gabarito = TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q1", text="Qual a capital da França?",
+        expected_response="Paris",
+    )
+    prompt_sem_gabarito = TextPrompt.objects.create(
+        benchmark_config=benchmark, label="q2", text="Pergunta sem gabarito",
+    )
+
+    elegivel = Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt_com_gabarito,
+        attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="A capital é Paris.",
+    )
+    sem_gabarito = Execution.objects.create(
+        benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt_sem_gabarito,
+        attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Qualquer coisa",
+    )
+
+    return {"benchmark": benchmark, "elegivel": elegivel, "sem_gabarito": sem_gabarito}
+
+
+@pytest.mark.django_db
+class TestQualityEvaluationAPI:
+    """T008 (US1): contrato HTTP de POST .../{id}/avaliar/
+    (contracts/avaliar-qualidade.md). FR-009/SC-004: GeminiJudgeClient só é
+    chamado a partir deste endpoint."""
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_avaliar_com_corpo_vazio_retorna_200_com_as_5_listas(
+        self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
+    ):
+        mock_client = mock_client_class.return_value
+        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        response = api_client.post(
+            f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/", data={}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.data
+        for key in ("evaluated", "kept", "missing_ground_truth", "not_completed", "failures"):
+            assert key in data
+
+        elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
+        sem_gabarito_id = str(benchmark_para_avaliar["sem_gabarito"].id)
+        assert elegivel_id in [e["execution_id"] for e in data["evaluated"]]
+        assert sem_gabarito_id in data["missing_ground_truth"]
+
+        # FR-009/SC-004: exatamente uma chamada ao juiz, só pra execução elegível.
+        assert mock_client.judge.call_count == 1
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_avaliar_com_forcar_reavaliacao_reprocessa(
+        self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
+    ):
+        mock_client = mock_client_class.return_value
+        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        benchmark = benchmark_para_avaliar["benchmark"]
+        url = f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/"
+
+        primeira = api_client.post(url, data={}, format="json")
+        assert primeira.status_code == status.HTTP_200_OK
+
+        segunda_sem_forcar = api_client.post(url, data={}, format="json")
+        elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
+        assert elegivel_id in [e["execution_id"] for e in segunda_sem_forcar.data["kept"]]
+
+        segunda_com_forcar = api_client.post(
+            url, data={"forcar_reavaliacao": True}, format="json"
+        )
+        assert elegivel_id in [e["execution_id"] for e in segunda_com_forcar.data["evaluated"]]
+        assert mock_client.judge.call_count == 2
+
+    def test_avaliar_sem_gemini_api_key_retorna_400(
+        self, api_client, settings, benchmark_para_avaliar
+    ):
+        settings.GEMINI_API_KEY = None
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        response = api_client.post(
+            f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/", data={}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "error" in response.data
+
+    def test_avaliar_benchmark_inexistente_retorna_404(self, api_client, gemini_settings):
+        response = api_client.post(
+            "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/avaliar/",
+            data={}, format="json",
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_avaliar_benchmark_sem_execucao_elegivel_retorna_200_vazio(
+        self, mock_client_class, api_client, gemini_settings, db
+    ):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Sem Elegiveis API", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="model-vazio", tag="latest", exact_version="sha256:vazio-api",
+            model_type=ModelType.TEXT, family="ollama", size="1B",
+        )
+        prompt = TextPrompt.objects.create(benchmark_config=benchmark, label="q", text="Sem gabarito")
+        Execution.objects.create(
+            benchmark=benchmark, model=model, prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="R",
+        )
+
+        response = api_client.post(
+            f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/", data={}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["evaluated"] == []
+        assert not mock_client_class.return_value.judge.called
+
+
+@pytest.mark.django_db
+class TestQualityEvaluationsQueryAPI:
+    """T015 (US2): contrato HTTP de GET .../{id}/avaliacoes/. SC-003:
+    nenhuma chamada ao juiz de IA em nenhum dos casos."""
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_avaliacoes_depois_de_avaliar_retorna_current_preenchido(
+        self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
+    ):
+        mock_client = mock_client_class.return_value
+        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        api_client.post(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/", data={}, format="json")
+        mock_client.judge.reset_mock()
+
+        response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliacoes/")
+
+        assert response.status_code == status.HTTP_200_OK
+        elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
+        current_by_id = {c["execution_id"]: c for c in response.data["current"]}
+        assert current_by_id[elegivel_id]["score"] == 0.9
+        assert not mock_client.judge.called
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_avaliacoes_benchmark_nunca_avaliado_retorna_200_nao_e_erro(
+        self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
+    ):
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliacoes/")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["current"] == []
+        elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
+        assert elegivel_id in response.data["never_evaluated"]
+        assert not mock_client_class.return_value.judge.called
+
+    def test_avaliacoes_benchmark_inexistente_retorna_404(self, api_client):
+        response = api_client.get(
+            "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/avaliacoes/"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND

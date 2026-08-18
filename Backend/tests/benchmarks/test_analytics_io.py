@@ -245,61 +245,6 @@ class TestAggregateResourceUsage:
 
 
 @pytest.mark.django_db
-class TestAggregateResponseQuality:
-    """T020 (US-21/US4): AnalyticsService.aggregate_response_quality."""
-
-    def test_agrega_exact_match_rate_e_jaccard_so_sobre_ground_truth(
-        self, base_benchmark_with_relations
-    ):
-        model = base_benchmark_with_relations.slm_models.first()
-        prompt_com_gt = base_benchmark_with_relations.prompts.first()  # expected_response="Gabarito"
-        prompt_sem_gt = TextPrompt.objects.create(
-            benchmark_config=base_benchmark_with_relations, label="q2", text="Sem gabarito"
-        )
-        profile = None
-        exec_match = Execution.objects.create(
-            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
-            prompt=prompt_com_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
-            generated_response="Gabarito",
-        )
-        exec_no_match = Execution.objects.create(
-            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
-            prompt=prompt_com_gt, attempt_number=2, status=ExecutionStatus.COMPLETED,
-            generated_response="Resposta totalmente diferente",
-        )
-        exec_sem_gt = Execution.objects.create(
-            benchmark=base_benchmark_with_relations, model=model, hardware_profile=profile,
-            prompt=prompt_sem_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
-            generated_response="Qualquer coisa",
-        )
-
-        result = AnalyticsService.aggregate_response_quality(
-            [exec_match, exec_no_match, exec_sem_gt]
-        )
-
-        assert result["available"] is True
-        # Só exec_match e exec_no_match entram (têm ground-truth) -> 1/2 = 50%.
-        assert result["exact_match_rate"] == 0.5
-
-    def test_retorna_available_false_quando_nenhuma_execucao_tem_ground_truth(
-        self, base_benchmark_with_relations
-    ):
-        model = base_benchmark_with_relations.slm_models.first()
-        prompt_sem_gt = TextPrompt.objects.create(
-            benchmark_config=base_benchmark_with_relations, label="q2", text="Sem gabarito"
-        )
-        execution = Execution.objects.create(
-            benchmark=base_benchmark_with_relations, model=model, hardware_profile=None,
-            prompt=prompt_sem_gt, attempt_number=1, status=ExecutionStatus.COMPLETED,
-            generated_response="Qualquer coisa",
-        )
-
-        result = AnalyticsService.aggregate_response_quality([execution])
-
-        assert result == {"available": False}
-
-
-@pytest.mark.django_db
 class TestConfigurationExporter:
     def test_export_to_json(self, base_benchmark_with_relations):
         json_str = ConfigurationExporter.export_to_json(base_benchmark_with_relations)

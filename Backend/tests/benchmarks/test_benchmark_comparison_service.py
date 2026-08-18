@@ -6,6 +6,7 @@ from benchmarks.models import (
     ExecutionStatus,
     GenerationParameters,
     ModelType,
+    ResponseEvaluation,
     SlmModel,
     TextPrompt,
 )
@@ -274,6 +275,14 @@ class TestCompareResourcesQualityDisk:
     def test_compare_quality_disponibilidade_mista(
         self, benchmark_com_recursos_e_qualidade, benchmark_sem_recursos_e_qualidade
     ):
+        """T019 (US-22/US3): bloco `metrics.quality` passa a vir de
+        `ResponseEvaluation` (avaliação real do juiz de IA), não mais do
+        proxy ingênuo de sobreposição de texto — data-model.md."""
+        ResponseEvaluation.objects.create(
+            execution=benchmark_com_recursos_e_qualidade["execution"],
+            score=0.9, rationale="Corresponde ao gabarito.", judge_model="gemini-2.5-flash",
+        )
+
         service = BenchmarkComparisonService()
         result = service._compare_quality(
             benchmark_com_recursos_e_qualidade["benchmark"],
@@ -282,9 +291,52 @@ class TestCompareResourcesQualityDisk:
 
         assert result["available_a"] is True
         assert result["available_b"] is False
-        assert result["exact_match_rate"]["a"] == 1.0
-        assert result["exact_match_rate"]["b"] is None
-        assert result["exact_match_rate"]["favorable"] is None
+        assert result["avg_score"]["a"] == 0.9
+        assert result["avg_score"]["b"] is None
+        assert result["avg_score"]["favorable"] is None
+        assert "exact_match_rate" not in result
+        assert "avg_jaccard_similarity" not in result
+
+    def test_compare_quality_ambos_disponiveis_elege_favoravel(
+        self, benchmark_com_recursos_e_qualidade
+    ):
+        """T019 (US-22/US3): maior `avg_score` vence quando os dois lados
+        têm avaliação corrente."""
+        ResponseEvaluation.objects.create(
+            execution=benchmark_com_recursos_e_qualidade["execution"],
+            score=0.5, rationale="Parcial.", judge_model="gemini-2.5-flash",
+        )
+
+        params_b = GenerationParameters.objects.create(temperature=0.7)
+        benchmark_b = BenchmarkConfig.objects.create(
+            name="Com Qualidade B", number_of_executions=1, generation_parameters=params_b
+        )
+        model_b = SlmModel.objects.create(
+            name="model-qual-b", tag="latest", exact_version="sha256:qualb",
+            model_type=ModelType.TEXT, family="ollama", size="7B",
+        )
+        profile_b = HardwareProfile.objects.create(name="perfil-qual-b", vcpus=2, ram_mb=2048)
+        prompt_b = TextPrompt.objects.create(
+            benchmark_config=benchmark_b, label="q", text="Pergunta B", expected_response="Gabarito B"
+        )
+        benchmark_b.slm_models.add(model_b)
+        benchmark_b.hardware_profiles.add(profile_b)
+        execution_b = Execution.objects.create(
+            benchmark=benchmark_b, model=model_b, hardware_profile=profile_b, prompt=prompt_b,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Resposta B",
+        )
+        ResponseEvaluation.objects.create(
+            execution=execution_b, score=0.95, rationale="Ótima.", judge_model="gemini-2.5-flash",
+        )
+
+        service = BenchmarkComparisonService()
+        result = service._compare_quality(
+            benchmark_com_recursos_e_qualidade["benchmark"], benchmark_b
+        )
+
+        assert result["available_a"] is True
+        assert result["available_b"] is True
+        assert result["avg_score"]["favorable"] == "b"  # 0.95 > 0.5
 
     def test_compare_disk_sem_favorable(
         self, benchmark_com_recursos_e_qualidade, benchmark_sem_recursos_e_qualidade

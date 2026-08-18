@@ -217,32 +217,3 @@ class AnalyticsService:
             "throttling_suspected": any(s.throttling_suspected for s in samples),
         }
 
-    @classmethod
-    def aggregate_response_quality(cls, executions: list[Any]) -> dict[str, Any]:
-        """
-        US-21 (T024): indicador simplificado de qualidade de UM benchmark —
-        proxy baseado em `analyze_response_quality` já existente, só sobre
-        execuções cujo prompt tem resposta esperada (ground-truth). Não é a
-        US-22 completa (sem rubrica/LLM-as-judge). Chamado uma vez por
-        benchmark, mesma observação de `aggregate_resource_usage`.
-        """
-        evaluated = []
-        for execution in executions:
-            prompt = getattr(execution, "prompt", None)
-            expected = getattr(prompt, "expected_response", None) if prompt else None
-            if not expected or not expected.strip():
-                continue
-            generated = getattr(execution, "generated_response", None)
-            evaluated.append(cls.analyze_response_quality(generated, expected))
-
-        if not evaluated:
-            return {"available": False}
-
-        exact_matches = [r["exact_match"] for r in evaluated]
-        jaccard_values = [r["jaccard_similarity"] for r in evaluated]
-
-        return {
-            "available": True,
-            "exact_match_rate": round(sum(exact_matches) / len(exact_matches), 4),
-            "avg_jaccard_similarity": round(statistics.mean(jaccard_values), 4),
-        }

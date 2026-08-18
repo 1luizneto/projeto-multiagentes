@@ -7,6 +7,7 @@ from benchmarks.models import (
     ExecutionStatus,
     GenerationParameters,
     ModelType,
+    ResponseEvaluation,
     SlmModel,
     TextPrompt,
 )
@@ -176,7 +177,10 @@ class TestBuildResultsSection:
         assert entry["generated_tokens"] == 18
         assert entry["is_cold_start"] is True
         assert entry["error"] is None
-        assert entry["quality_metrics"] == {"exact_match": True, "jaccard_similarity": 1.0}
+        # T020 (US-22/US3): quality_evaluation vem de ResponseEvaluation
+        # (avaliação real), não mais do proxy ingênuo — None quando a
+        # execução ainda não tem nenhuma avaliação (nunca zerado/inventado).
+        assert entry["quality_evaluation"] is None
         assert entry["latency_metrics"] == {
             "total_duration_ns": 1_420_000_000, "load_duration_ns": 210_000_000,
             "prompt_eval_count": 12, "eval_count": 18, "eval_duration_ns": 980_000_000,
@@ -203,6 +207,25 @@ class TestBuildResultsSection:
         assert entry["resource_metrics"] is None
         assert entry["generated_response"] is None
         assert entry["response_time"] is None
+        assert entry["quality_evaluation"] is None
+
+    def test_execucao_com_avaliacao_traz_quality_evaluation_populado(self, benchmark_com_execucoes):
+        """T020 (US-22/US3): entrada com ResponseEvaluation corrente traz
+        score/rationale/judge_model/evaluated_at — mesma avaliação usada
+        pela comparação (US-21, SC-005)."""
+        completed = benchmark_com_execucoes["completed"]
+        ResponseEvaluation.objects.create(
+            execution=completed, score=0.85, rationale="Corresponde ao gabarito.",
+            judge_model="gemini-2.5-flash",
+        )
+
+        results = ResultsExportService()._build_results_section(benchmark_com_execucoes["benchmark"])
+        entry = next(r for r in results if r["execution_id"] == str(completed.id))
+
+        assert entry["quality_evaluation"]["score"] == 0.85
+        assert entry["quality_evaluation"]["rationale"] == "Corresponde ao gabarito."
+        assert entry["quality_evaluation"]["judge_model"] == "gemini-2.5-flash"
+        assert "evaluated_at" in entry["quality_evaluation"]
 
     def test_todas_as_execucoes_aparecem(self, benchmark_com_execucoes):
         benchmark = benchmark_com_execucoes["benchmark"]

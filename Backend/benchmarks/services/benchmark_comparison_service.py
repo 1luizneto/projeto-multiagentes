@@ -9,9 +9,10 @@ demanda a partir de dados já persistidos (ver
 specs/021-comparar-benchmarks-distintos/).
 """
 
+import statistics
 from typing import Any, Optional
 
-from benchmarks.models import BenchmarkConfig, ExecutionStatus
+from benchmarks.models import BenchmarkConfig, ExecutionStatus, ResponseEvaluation
 from benchmarks.services.analytics_service import AnalyticsService
 from ollama_metrics.models import OllamaMetric
 
@@ -249,29 +250,40 @@ class BenchmarkComparisonService:
     def _compare_quality(
         self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
     ) -> dict[str, Any]:
-        """FR-005b: indicador simplificado de qualidade lado a lado — mesma
-        regra de disponibilidade por lado do `_compare_resources`."""
-        executions_a = list(benchmark_a.executions.select_related("prompt").all())
-        executions_b = list(benchmark_b.executions.select_related("prompt").all())
-        qual_a = AnalyticsService.aggregate_response_quality(executions_a)
-        qual_b = AnalyticsService.aggregate_response_quality(executions_b)
-        available_a = qual_a["available"]
-        available_b = qual_b["available"]
+        """US-22 (FR-010/FR-011): qualidade real do juiz de IA lado a lado
+        — `ResponseEvaluation` (avaliação corrente por execução) em vez do
+        proxy ingênuo de sobreposição de texto (removido, research.md
+        Decisão 6). Mesma regra de disponibilidade por lado do
+        `_compare_resources`: `available_a`/`available_b` refletem se há
+        pelo menos uma avaliação corrente naquele benchmark."""
+        current_a = ResponseEvaluation.objects.latest_per_execution(
+            self._execution_ids(benchmark_a)
+        )
+        current_b = ResponseEvaluation.objects.latest_per_execution(
+            self._execution_ids(benchmark_b)
+        )
+        available_a = bool(current_a)
+        available_b = bool(current_b)
 
-        def _entry(field: str) -> dict[str, Any]:
-            value_a = qual_a.get(field) if available_a else None
-            value_b = qual_b.get(field) if available_b else None
-            return {
-                "a": value_a,
-                "b": value_b,
-                "favorable": self._favorable(value_a, value_b, higher_is_better=True),
-            }
+        avg_a = (
+            round(statistics.mean(e.score for e in current_a.values()), 4)
+            if available_a
+            else None
+        )
+        avg_b = (
+            round(statistics.mean(e.score for e in current_b.values()), 4)
+            if available_b
+            else None
+        )
 
         return {
             "available_a": available_a,
             "available_b": available_b,
-            "exact_match_rate": _entry("exact_match_rate"),
-            "avg_jaccard_similarity": _entry("avg_jaccard_similarity"),
+            "avg_score": {
+                "a": avg_a,
+                "b": avg_b,
+                "favorable": self._favorable(avg_a, avg_b, higher_is_better=True),
+            },
         }
 
     @staticmethod

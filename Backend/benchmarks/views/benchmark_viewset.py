@@ -18,6 +18,7 @@ from benchmarks.services import (
     BenchmarkComparisonService,
     BenchmarkExecutor,
     ConfigurationValidator,
+    QualityJudgeService,
     ResultsExportService,
 )
 
@@ -250,7 +251,7 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
                                     "attempt_number": 1, "status": "COMPLETED",
                                     "generated_response": "Paris.", "response_time": 1.42,
                                     "generated_tokens": 18, "is_cold_start": True, "error": None,
-                                    "quality_metrics": {"exact_match": True},
+                                    "quality_evaluation": {"score": 0.9, "rationale": "Corresponde ao gabarito.", "judge_model": "gemini-2.5-flash", "evaluated_at": "2026-08-18T14:32:00Z"},
                                     "latency_metrics": {"tokens_per_second": 18.4, "ttft_ms": 230.5},
                                     "resource_metrics": {"peak_ram_mb": 1820.5, "avg_cpu_percent": 65.2},
                                 }
@@ -301,7 +302,8 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
         summary="Comparar dois benchmarks distintos (US-21)",
         description=(
             "Compara dois benchmarks salvos: métricas de desempenho, consumo de recursos, "
-            "qualidade de resposta (proxy simplificado) e tamanho em disco lado a lado, com "
+            "qualidade de resposta (nota real do juiz de IA, US-22 — `avg_score` da avaliação "
+            "corrente por execução) e tamanho em disco lado a lado, com "
             "indicação de qual lado foi mais favorável em cada métrica — e diferenças de "
             "configuração (modelos, perfis, N, parâmetros de geração, timeout) sinalizadas "
             "explicitamente. Métricas de recursos/qualidade indicam `available_a`/`available_b` "
@@ -413,4 +415,117 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
             )
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+        return Response(data)
+
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Disparar avaliação de qualidade das respostas (US-22)",
+        description=(
+            "Dispara, via ação explícita e separada (nunca automática, nunca síncrona com a "
+            "inferência cronometrada — RNF-01), a comparação de cada resposta gerada com o "
+            "gabarito do prompt (`expected_response`) através de um juiz de IA (Gemini). Por "
+            "padrão só processa execuções ainda sem nenhuma avaliação; `forcar_reavaliacao` "
+            "reprocessa as já avaliadas, somando ao histórico (nunca sobrescreve, FR-008). "
+            "Coberto pela exceção de LLM-as-judge do Princípio I da constituição (v1.1.0). Ver "
+            "`specs/022-avaliar-qualidade-respostas/contracts/avaliar-qualidade.md`."
+        ),
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "forcar_reavaliacao": {
+                        "type": "boolean",
+                        "description": "Quando true, reavalia execuções que já têm avaliação (default false).",
+                    }
+                },
+            }
+        },
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Resultado da avaliação — ver contracts/avaliar-qualidade.md.",
+                examples=[
+                    OpenApiExample(
+                        "Avaliação concluída",
+                        value={
+                            "benchmark_id": "<uuid>", "forced_reevaluation": False,
+                            "evaluated": [{"execution_id": "<uuid>", "score": 0.9, "rationale": "Corresponde ao gabarito."}],
+                            "kept": [], "missing_ground_truth": ["<uuid>"], "not_completed": [], "failures": [],
+                        },
+                    ),
+                ],
+            ),
+            400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="GEMINI_API_KEY não configurada no ambiente do backend (FR-005).",
+                examples=[
+                    OpenApiExample(
+                        "Chave ausente",
+                        value={"error": "Avaliação de qualidade indisponível: GEMINI_API_KEY não configurada no ambiente do backend."},
+                    )
+                ],
+            ),
+            404: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Benchmark inexistente.",
+                examples=[OpenApiExample("Não encontrado", value={"error": "Benchmark '<uuid>' não encontrado."})],
+            ),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="avaliar")
+    def avaliar(self, request, pk=None):
+        benchmark = self.get_object()
+        force = bool(request.data.get("forcar_reavaliacao", False))
+
+        logger.info(
+            "Avaliação de qualidade solicitada",
+            extra={"benchmark_id": str(benchmark.id), "forced_reevaluation": force},
+        )
+
+        try:
+            data = QualityJudgeService().evaluate_benchmark(benchmark, force=force)
+        except RuntimeError as e:
+            logger.warning(
+                "Avaliação de qualidade rejeitada",
+                extra={"benchmark_id": str(benchmark.id), "error": str(e)},
+            )
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(data)
+
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Consultar avaliações de qualidade já feitas (US-22)",
+        description=(
+            "Retorna o estado persistido das avaliações de um benchmark — a avaliação corrente "
+            "(mais recente, FR-008) por execução, mais o motivo por trás de cada execução "
+            "inelegível — sem nenhuma chamada ao juiz de IA (somente leitura, sem custo, SC-003). "
+            "Ver `specs/022-avaliar-qualidade-respostas/contracts/avaliar-qualidade.md`."
+        ),
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Estado persistido — ver contracts/avaliar-qualidade.md.",
+                examples=[
+                    OpenApiExample(
+                        "Benchmark já avaliado",
+                        value={
+                            "benchmark_id": "<uuid>",
+                            "current": [{"execution_id": "<uuid>", "score": 0.9, "rationale": "...", "judge_model": "gemini-2.5-flash", "evaluated_at": "2026-08-18T14:32:00Z"}],
+                            "missing_ground_truth": [], "not_completed": [], "never_evaluated": [],
+                        },
+                    ),
+                ],
+            ),
+            404: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Benchmark inexistente.",
+                examples=[OpenApiExample("Não encontrado", value={"error": "Benchmark '<uuid>' não encontrado."})],
+            ),
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="avaliacoes")
+    def avaliacoes(self, request, pk=None):
+        benchmark = self.get_object()
+        data = QualityJudgeService().get_current_evaluations(benchmark)
         return Response(data)
