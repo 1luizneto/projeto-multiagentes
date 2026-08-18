@@ -13,8 +13,19 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Carrega o .env da raiz do repo (mesmo arquivo que o `docker compose up`
+# já lê via `env_file` no docker-compose.yml) — assim `manage.py runserver`
+# local também enxerga GEMINI_API_KEY/etc sem precisar de `$env:` manual.
+# `override=False` (default) nunca sobrescreve uma env var real já
+# setada pelo ambiente (ex.: dentro do container Docker) — só preenche o
+# que estiver faltando. Silencioso se o arquivo não existir (dev sem
+# .env configurado ainda continua funcionando, só sem essas variáveis).
+load_dotenv(BASE_DIR.parent / ".env")
 
 
 # Quick-start development settings - unsuitable for production
