@@ -1,0 +1,61 @@
+# Edge Computing LLM — Documentação
+
+Framework de avaliação (benchmark) de **SLMs** (Small Language Models) executados em
+**ambientes edge simulados**. O sistema mede latência, throughput, consumo de recursos
+(RAM/CPU/temperatura) e qualidade de resposta de modelos servidos pelo **Ollama**,
+executando cada inferência dentro de um **container Docker restrito** a um perfil de
+hardware (vCPUs/RAM) — reproduzindo, num servidor comum, as limitações de um dispositivo
+de borda.
+
+## O que este projeto faz
+
+1. O usuário cadastra **perfis de hardware** (ex.: `raspberry-pi-4` = 4 vCPUs, 2 GB RAM),
+   validados contra a capacidade real da máquina host.
+2. Monta uma **configuração de benchmark**: 1–3 modelos SLM, 1–5 perfis de hardware,
+   prompts (texto ou multimodais), parâmetros de geração e número de repetições (N).
+3. Dispara a execução. O backend monta a matriz `modelo × perfil × prompt × N` e roda
+   cada célula **sequencialmente**, subindo um container Ollama limitado ao perfil da célula.
+4. Para cada inferência, coleta métricas de latência (tokens/s, TTFT), consumo de recursos
+   (pico de RAM, CPU% médio, clock, temperatura, throttling) e qualidade da resposta.
+5. Expõe progresso, resultados agregados e as células individuais via API REST, consumidos
+   por um dashboard web.
+
+## Índice da documentação
+
+| Documento | Conteúdo |
+|-----------|----------|
+| [arquitetura.md](./arquitetura.md) | **Domínios arquiteturais e suas ligações** (diagramas), fluxo de execução, decisões-chave |
+| [stacks.md](./stacks.md) | Todas as tecnologias usadas (backend, frontend, infra) e por quê |
+| [backend.md](./backend.md) | Estrutura do backend Django: apps, modelos, serviços, endpoints da API |
+| [frontend.md](./frontend.md) | Estrutura do frontend Next.js: telas, componentes, camada de conexão |
+| [setup.md](./setup.md) | Como rodar localmente e via Docker, variáveis de ambiente, como as partes se conectam |
+
+## Visão em uma imagem
+
+```mermaid
+flowchart LR
+    User([Usuário]) --> FE["Frontend<br/>Next.js 16 / React 19"]
+    FE -->|"HTTP/JSON<br/>REST /api/v1"| BE["Backend<br/>Django 6 + DRF"]
+    BE -->|"SDK Docker<br/>(docker.sock)"| DK["Containers Ollama<br/>restritos por perfil"]
+    DK -->|"HTTP :11434"| OLL["ollama serve<br/>(inferência)"]
+    BE --> DB[("SQLite<br/>db.sqlite3")]
+```
+
+## Estrutura de pastas (raiz)
+
+```
+edge-computing-llm/
+├── Backend/            # API Django + orquestração de benchmarks
+├── Frontend/           # Dashboard Next.js
+├── specs/              # Especificações por User Story (spec-driven development)
+├── docker-compose.yml  # Sobe o backend com acesso ao Docker do host
+├── .env.example        # Modelo de variáveis de ambiente
+└── docs/               # (esta documentação)
+```
+
+> **Nota sobre `specs/`**: o projeto segue *spec-driven development*. Cada pasta
+> (`001-criar-perfil-hardware`, `010-iniciar-execucao-benchmark`, etc.) contém a
+> especificação funcional (`spec.md`), plano (`plan.md`), modelo de dados
+> (`data-model.md`), pesquisa de decisões (`research.md`) e tarefas (`tasks.md`) de uma
+> User Story. São a fonte de verdade dos requisitos (referenciados no código como
+> `US-01`, `US-10`, `FR-002`, etc.).
