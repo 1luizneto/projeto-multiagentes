@@ -102,8 +102,8 @@ Nenhuma task gerada para esta fase. É comportamento de frontend (hint no campo 
 
 **Purpose**: Confirmar que a regra não vazou pra fora do escopo pretendido (FR-008) e validar o quickstart completo.
 
-- [ ] T012 [P] Teste de regressão (FR-008): confirmar que `ConfigurationImporter` (`Backend/benchmarks/services/configuration_importer.py`) continua aceitando `number_of_executions` par ou <5 vindo de um arquivo importado, sem erro — em `Backend/tests/benchmarks/test_analytics_io.py` (arquivo diferente das tasks anteriores; sem dependência de código incompleto, só precisa que T007 já exista para provar que a exceção realmente se sustenta)
-- [ ] T013 Rodar a validação completa de `quickstart.md`: suíte de testes completa (`cd Backend && python manage.py test benchmarks`), checagem de migration (`python manage.py makemigrations --check --dry-run`) e confirmação do novo default via shell (depends on T001-T012)
+- [X] T012 [P] Teste de regressão (FR-008): confirmar que `ConfigurationImporter` (`Backend/benchmarks/services/configuration_importer.py`) continua aceitando `number_of_executions` par ou <5 vindo de um arquivo importado, sem erro — em `Backend/tests/benchmarks/test_analytics_io.py` (arquivo diferente das tasks anteriores; sem dependência de código incompleto, só precisa que T007 já exista para provar que a exceção realmente se sustenta)
+- [X] T013 Rodar a validação completa de `quickstart.md`: suíte de testes completa (`cd Backend && python manage.py test benchmarks`), checagem de migration (`python manage.py makemigrations --check --dry-run`) e confirmação do novo default via shell (depends on T001-T012) — suíte `benchmarks/`: 185 passed, 3 pré-existentes (Docker); suíte completa do backend: 293 passed, 5 skipped, mesmos 3 pré-existentes; `makemigrations --check` limpo; default confirmado = 21
 
 ---
 

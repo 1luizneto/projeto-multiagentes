@@ -300,6 +300,32 @@ class TestConfigurationImporter:
         assert benchmark.snapshot is not None
 
     @patch("benchmarks.services.configuration_importer.ModelFactory")
+    def test_import_aceita_numero_execucoes_par_ou_abaixo_do_minimo(
+        self, mock_factory_class, valid_import_payload
+    ):
+        """007 (FR-008): a regra de número de execuções ímpar/mínimo 5 vive
+        no BenchmarkSerializer (US1/US2), não no model — ConfigurationImporter
+        cria o BenchmarkConfig direto via .objects.create(), sem passar pelo
+        serializer, então um arquivo importado com valor par ou abaixo do
+        mínimo (ex.: de antes desta regra existir) continua sendo aceito
+        normalmente, como restauração de dado existente."""
+        real_model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:12345", family="ollama", size="7B"
+        )
+        mock_factory = mock_factory_class.return_value
+        mock_factory.create_ollama_model.return_value = real_model
+
+        importer = ConfigurationImporter()
+
+        payload_par = {**valid_import_payload, "benchmark_name": "Imported Par", "number_of_executions": 4}
+        benchmark_par = importer.import_from_json(json.dumps(payload_par))
+        assert benchmark_par.number_of_executions == 4
+
+        payload_baixo = {**valid_import_payload, "benchmark_name": "Imported Baixo", "number_of_executions": 1}
+        benchmark_baixo = importer.import_from_json(json.dumps(payload_baixo))
+        assert benchmark_baixo.number_of_executions == 1
+
+    @patch("benchmarks.services.configuration_importer.ModelFactory")
     def test_prompts_importados_persistem_na_biblioteca(self, mock_factory_class, valid_import_payload):
         """T014 (006c/US2): prompt de um manifesto importado passa a
         existir também na biblioteca (mesma regra do prompt criado inline
