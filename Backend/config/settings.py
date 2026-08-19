@@ -13,8 +13,19 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Carrega o .env da raiz do repo (mesmo arquivo que o `docker compose up`
+# já lê via `env_file` no docker-compose.yml) — assim `manage.py runserver`
+# local também enxerga GEMINI_API_KEY/etc sem precisar de `$env:` manual.
+# `override=False` (default) nunca sobrescreve uma env var real já
+# setada pelo ambiente (ex.: dentro do container Docker) — só preenche o
+# que estiver faltando. Silencioso se o arquivo não existir (dev sem
+# .env configurado ainda continua funcionando, só sem essas variáveis).
+load_dotenv(BASE_DIR.parent / ".env")
 
 
 # Quick-start development settings - unsuitable for production
@@ -70,6 +81,18 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # US-10: limite máximo de perfis de hardware associáveis a um único benchmark.
 # Parâmetro configurável (não hardcoded no validador) para facilitar ajuste futuro.
 MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
+
+# US-22: LLM-as-judge (Gemini) — exceção formal do Princípio I da
+# constituição (v1.1.0). Sem GEMINI_API_KEY (None), o endpoint de
+# avaliação recusa com mensagem clara (FR-005) em vez de falhar
+# silenciosamente. GEMINI_MODEL tem um default razoável, mas é sempre
+# configurável sem alterar código (research.md Decisão 8).
+# gemini-2.5-flash (default original, research.md Decisão 8) foi
+# descontinuado para chaves novas em 2026-08 ("no longer available to new
+# users" — API recomenda gemini-3.6-flash) — validado manualmente nesta
+# data com uma chave real antes de trocar o default.
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.6-flash')
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

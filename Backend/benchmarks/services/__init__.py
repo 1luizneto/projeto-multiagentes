@@ -5,6 +5,10 @@ from .configuration_exporter import ConfigurationExporter
 from .configuration_importer import ConfigurationImporter
 from .analytics_service import AnalyticsService
 from .benchmark_executor import BenchmarkExecutor, ExecutionStrategy
+from .benchmark_comparison_service import BenchmarkComparisonService
+from .results_export_service import ResultsExportService
+from .gemini_judge_client import GeminiJudgeClient
+from .quality_judge_service import QualityJudgeService
 
 __all__ = [
     "OllamaService",
@@ -15,5 +19,8 @@ __all__ = [
     "AnalyticsService",
     "BenchmarkExecutor",
     "ExecutionStrategy",
-
+    "BenchmarkComparisonService",
+    "ResultsExportService",
+    "GeminiJudgeClient",
+    "QualityJudgeService",
 ]

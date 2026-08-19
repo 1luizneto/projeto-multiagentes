@@ -52,9 +52,46 @@ class TestOllamaService:
         
         assert response["response"] == "Olá!"
         assert response["eval_count"] == 5
+        # US-13b: keep_alive agora é sempre repassado explicitamente
+        # (None por padrão, quando o chamador não especifica).
         mock_ollama_module.generate.assert_called_once_with(
-            model="llama3:latest", prompt="Diga oi", options={}, stream=False
+            model="llama3:latest", prompt="Diga oi", options={}, stream=False,
+            keep_alive=None,
         )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_generate_response_repassa_keep_alive(self, mock_ollama_module):
+        """US-13b (US3): quando o chamador especifica keep_alive, ele chega
+        até o client do Ollama sem alteração."""
+        mock_ollama_module.generate.return_value = {"response": "Olá!", "eval_count": 5}
+
+        service = OllamaService()
+        service.generate_response("llama3:latest", "Diga oi", keep_alive=-1)
+
+        mock_ollama_module.generate.assert_called_once_with(
+            model="llama3:latest", prompt="Diga oi", options={}, stream=False,
+            keep_alive=-1,
+        )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_unload_model_chama_generate_com_keep_alive_zero(self, mock_ollama_module):
+        """US-13b (FR-004a): unload_model descarrega o modelo sem rodar
+        inferência — generate com keep_alive=0 e sem prompt."""
+        service = OllamaService()
+        service.unload_model("llama3:latest")
+
+        mock_ollama_module.generate.assert_called_once_with(
+            model="llama3:latest", keep_alive=0,
+        )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_unload_model_falha_e_best_effort(self, mock_ollama_module):
+        """US-13b (FR-004a): uma falha ao descarregar não deve propagar —
+        best-effort, só loga e segue."""
+        mock_ollama_module.generate.side_effect = Exception("modelo já descarregado")
+
+        service = OllamaService()
+        service.unload_model("llama3:latest")  # não deve levantar exceção
 
 
 @pytest.mark.django_db
