@@ -60,14 +60,14 @@ Projeto web app (backend Django + frontend Next.js separados). Esta feature só 
 
 > Escrever estes testes PRIMEIRO — devem falhar antes de T007 (não existe validação ainda).
 
-- [ ] T004 [US1] Teste: POST de criação com `number_of_executions=10` (par) retorna 400 com mensagem indicando que deve ser ímpar, em `Backend/tests/benchmarks/test_api.py`
-- [ ] T005 [US1] Teste: POST de criação com `number_of_executions=3` (ímpar, <5) retorna 400 com mensagem indicando mínimo de 5, em `Backend/tests/benchmarks/test_api.py`
-- [ ] T006 [US1] Teste: POST de criação com `number_of_executions` em `[5, 7, 21]` (ímpar, ≥5) retorna 201 e cria o benchmark normalmente, em `Backend/tests/benchmarks/test_api.py`
+- [X] T004 [US1] Teste: POST de criação com `number_of_executions=10` (par) retorna 400 com mensagem indicando que deve ser ímpar, em `Backend/tests/benchmarks/test_api.py`
+- [X] T005 [US1] Teste: POST de criação com `number_of_executions=3` (ímpar, <5) retorna 400 com mensagem indicando mínimo de 5, em `Backend/tests/benchmarks/test_api.py`
+- [X] T006 [US1] Teste: POST de criação com `number_of_executions` em `[5, 7, 21]` (ímpar, ≥5) retorna 201 e cria o benchmark normalmente, em `Backend/tests/benchmarks/test_api.py`
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] Implementar `validate_number_of_executions(self, value)` em `Backend/benchmarks/serializers/benchmark_serializer.py` — rejeita par (mensagem "deve ser ímpar") e ímpar <5 (mensagem "mínimo é 5"), aceita ímpar ≥5 (depends on T004, T005, T006 existirem como testes falhando; depends on T002/T003)
-- [ ] T008 [US1] Rodar `cd Backend && python manage.py test benchmarks` (ou `pytest tests/benchmarks/test_api.py`) e confirmar que T004-T006 passam (depends on T007)
+- [X] T007 [US1] Implementar `validate_number_of_executions(self, value)` em `Backend/benchmarks/serializers/benchmark_serializer.py` — rejeita par (mensagem "deve ser ímpar") e ímpar <5 (mensagem "mínimo é 5"), aceita ímpar ≥5 (depends on T004, T005, T006 existirem como testes falhando; depends on T002/T003)
+- [X] T008 [US1] Rodar `cd Backend && python manage.py test benchmarks` (ou `pytest tests/benchmarks/test_api.py`) e confirmar que T004-T006 passam (depends on T007) — suíte completa rodada (`pytest tests/benchmarks/`): 182 passed, 3 failed pré-existentes (Docker indisponível no sandbox, não relacionado). Corrigida também uma regressão real encontrada em `test_hardware_profiles.py` (`_payload()` usava `number_of_executions=2`, incidental, ajustado pra `5`) — fora do escopo original de T008 mas necessário pra suíte ficar verde.
 
 **Checkpoint**: User Story 1 completa e testável de forma independente — MVP alcançado.
 
