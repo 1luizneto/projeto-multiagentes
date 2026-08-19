@@ -33,7 +33,7 @@ Projeto web app (backend Django + frontend Next.js separados). Esta feature só 
 
 **Purpose**: Confirmar ambiente pronto — não há inicialização de projeto nova (código já existe).
 
-- [ ] T001 Confirmar branch `007-numero-execucoes-impar` / `feature-extra-Validar_Numero_Impar_Execucoes_Benchmark` ativa e dependências instaladas (`cd Backend && pip install -r ../requeriments.txt`)
+- [X] T001 Confirmar branch `007-numero-execucoes-impar` / `feature-extra-Validar_Numero_Impar_Execucoes_Benchmark` ativa e dependências instaladas (`cd Backend && pip install -r requirements.txt`) — venv não existia, criado em `Backend/venv` (já coberto por `.gitignore`)
 
 ---
 
@@ -43,8 +43,8 @@ Projeto web app (backend Django + frontend Next.js separados). Esta feature só 
 
 **⚠️ CRITICAL**: Nenhuma task de US1/US2 deve começar antes desta fase estar completa.
 
-- [ ] T002 Alterar `default=20` → `default=21` no campo `number_of_executions` em `Backend/benchmarks/models/benchmark_config.py` — FR-009 (ver research.md item 3)
-- [ ] T003 Gerar a migration correspondente: `cd Backend && python manage.py makemigrations benchmarks` e confirmar com `python manage.py makemigrations --check --dry-run` que não sobra nenhuma mudança de model pendente (depends on T002)
+- [X] T002 Alterar `default=20` → `default=21` no campo `number_of_executions` em `Backend/benchmarks/models/benchmark_config.py` — FR-009 (ver research.md item 3)
+- [X] T003 Gerar a migration correspondente: `cd Backend && python manage.py makemigrations benchmarks` e confirmar com `python manage.py makemigrations --check --dry-run` que não sobra nenhuma mudança de model pendente (depends on T002) — gerada `benchmarks/migrations/0011_alter_benchmarkconfig_number_of_executions.py`, check limpo
 
 **Checkpoint**: Default corrigido e versionado — US1 pode começar.
 
