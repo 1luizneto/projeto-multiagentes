@@ -81,12 +81,12 @@ Projeto web app (backend Django + frontend Next.js separados). Esta feature só 
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T009 [US2] Teste: `PATCH` alterando `number_of_executions` para `4` (par) num benchmark existente retorna 400 com a mesma mensagem da criação, em `Backend/tests/benchmarks/test_api.py`
-- [ ] T010 [US2] Teste: benchmark criado via fixture com `number_of_executions` inválido (ex. `2`, simulando dado anterior a esta regra) recebe `PATCH` alterando só outro campo (ex. `description`) e retorna 200 sem exigir correção do campo antigo, em `Backend/tests/benchmarks/test_api.py`
+- [X] T009 [US2] Teste: `PATCH` alterando `number_of_executions` para `4` (par) num benchmark existente retorna 400 com a mesma mensagem da criação, em `Backend/tests/benchmarks/test_api.py`
+- [X] T010 [US2] Teste: benchmark criado via fixture com `number_of_executions` inválido (ex. `2`, simulando dado anterior a esta regra) recebe `PATCH` alterando só outro campo (ex. `description`) e retorna 200 sem exigir correção do campo antigo, em `Backend/tests/benchmarks/test_api.py`
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] Rodar T009-T010 contra o `validate_number_of_executions` de T007 (que já roda automaticamente em update, comportamento nativo do DRF) e confirmar que passam sem código adicional; se algum falhar (ex. por causa de como `BenchmarkSerializer.update()` trata `validated_data`), ajustar `Backend/benchmarks/serializers/benchmark_serializer.py` (depends on T007, T009, T010)
+- [X] T011 [US2] Rodar T009-T010 contra o `validate_number_of_executions` de T007 (que já roda automaticamente em update, comportamento nativo do DRF) e confirmar que passam sem código adicional; se algum falhar (ex. por causa de como `BenchmarkSerializer.update()` trata `validated_data`), ajustar `Backend/benchmarks/serializers/benchmark_serializer.py` (depends on T007, T009, T010) — confirmado: ambos passaram de primeira, nenhum ajuste necessário em `benchmark_serializer.py`. Suíte completa: 184 passed, 3 pré-existentes (Docker) sem relação.
 
 **Checkpoint**: User Stories 1 e 2 completas e funcionando juntas.
 

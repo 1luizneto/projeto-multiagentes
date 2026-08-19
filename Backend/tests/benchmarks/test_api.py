@@ -236,6 +236,32 @@ class TestBenchmarkAPI:
             assert response.status_code == status.HTTP_201_CREATED, response.data
             assert response.data["number_of_executions"] == valor
 
+    def test_update_benchmark_numero_execucoes_par_retorna_400(self, api_client, base_setup):
+        """007 (US2, FR-003): a mesma regra vale ao editar number_of_executions."""
+        url = reverse("benchmark-detail", kwargs={"pk": base_setup["benchmark"].id})
+
+        response = api_client.patch(url, data={"number_of_executions": 4}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "number_of_executions" in response.data
+
+    def test_update_benchmark_antigo_sem_tocar_numero_execucoes_retorna_200(
+        self, api_client, base_setup
+    ):
+        """007 (US2, FR-004): benchmark antigo com number_of_executions
+        inválido pra regra atual (base_setup usa 2, valor incidental de
+        antes desta feature) continua editável em outros campos, sem exigir
+        correção retroativa do campo antigo."""
+        assert base_setup["benchmark"].number_of_executions == 2  # par, "antigo"
+        url = reverse("benchmark-detail", kwargs={"pk": base_setup["benchmark"].id})
+
+        response = api_client.patch(
+            url, data={"description": "Descrição atualizada"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["description"] == "Descrição atualizada"
+
     @patch("benchmarks.services.benchmark_executor.BenchmarkExecutor.execute_all")
     def test_execute_benchmark_action(self, mock_execute_all, api_client, base_setup):
         mock_execute_all.return_value = {"percentage": 100.0, "status": "COMPLETED"}
