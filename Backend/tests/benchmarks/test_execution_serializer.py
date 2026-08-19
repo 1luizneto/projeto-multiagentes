@@ -52,3 +52,21 @@ class TestExecutionSerializerHardwareProfile:
 
         assert data["hardware_profile"] is None
         assert data["hardware_profile_name"] is None
+
+
+@pytest.mark.django_db
+class TestExecutionSerializerColdStart:
+    def test_execution_serializer_expoe_is_cold_start(self, execution_with_profile):
+        """US-13b (US4): is_cold_start aparece no payload nos 3 valores
+        possíveis — True, False e None (default)."""
+        execution_with_profile.is_cold_start = None
+        execution_with_profile.save()
+        assert ExecutionSerializer(execution_with_profile).data["is_cold_start"] is None
+
+        execution_with_profile.is_cold_start = True
+        execution_with_profile.save()
+        assert ExecutionSerializer(execution_with_profile).data["is_cold_start"] is True
+
+        execution_with_profile.is_cold_start = False
+        execution_with_profile.save()
+        assert ExecutionSerializer(execution_with_profile).data["is_cold_start"] is False

@@ -75,21 +75,37 @@ class BenchmarkSerializer(serializers.ModelSerializer):
         benchmark.slm_models.set(models_data)
         benchmark.hardware_profiles.set(hardware_profiles_data)
 
+        # 006c (US2): cada item de `prompts` ou reaproveita um prompt já
+        # existente na biblioteca (via `id`) ou cria um prompt novo — que
+        # também nasce na biblioteca primeiro (FR-008), unificando os dois
+        # caminhos no mesmo mecanismo (clone_for_benchmark). Nenhum dos
+        # dois cria a cópia do benchmark diretamente com benchmark_config=
+        # benchmark; a cópia sempre vem de clone_for_benchmark.
         for p_data in prompts_data:
-            prompt_type = p_data.pop("type", "TEXT")
-            if prompt_type == "MULTIMODAL":
-                raw_base64 = p_data.pop("image_base64", "")
-                MultimodalPrompt.objects.create(
-                    benchmark_config=benchmark,
-                    image_base64=raw_base64,
-                    image_size=len(raw_base64),
-                    **p_data,
-                )
+            prompt_id = p_data.pop("id", None)
+            if prompt_id:
+                try:
+                    library_prompt = TextPrompt.objects.library().get(id=prompt_id)
+                except TextPrompt.DoesNotExist:
+                    raise serializers.ValidationError(
+                        {"prompts": [f"Prompt '{prompt_id}' não encontrado na biblioteca."]}
+                    )
             else:
-                p_data.pop("image_base64", None)
-                p_data.pop("image_format", None)
-                p_data.pop("can_be_skipped", None)
-                TextPrompt.objects.create(benchmark_config=benchmark, **p_data)
+                prompt_type = p_data.pop("type", "TEXT")
+                if prompt_type == "MULTIMODAL":
+                    raw_base64 = p_data.pop("image_base64", "")
+                    library_prompt = MultimodalPrompt.objects.create(
+                        image_base64=raw_base64,
+                        image_size=len(raw_base64),
+                        **p_data,
+                    )
+                else:
+                    p_data.pop("image_base64", None)
+                    p_data.pop("image_format", None)
+                    p_data.pop("can_be_skipped", None)
+                    library_prompt = TextPrompt.objects.create(**p_data)
+
+            library_prompt.clone_for_benchmark(benchmark)
 
         return benchmark
 

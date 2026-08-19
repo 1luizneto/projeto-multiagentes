@@ -28,10 +28,9 @@ from ollama_metrics.services import registrar_repeticao
 
 logger = logging.getLogger(__name__)
 
-# US-12 (FR-001): tempo máximo fixo para uma chamada de inferência antes de
-# marcar a célula como falha por timeout. Não configurável nesta US — ver
-# Assumptions em specs/012-tratar-falhas-execucao/spec.md (US-13 introduz a
-# configuração pelo usuário).
+# Timeout padrão de fallback (usado só se, por algum motivo, uma lista de
+# tasks vazia chegar em _run_profile_cells). O valor efetivo, configurável
+# por benchmark, vem de BenchmarkConfig.timeout_seconds (US-17).
 INFERENCE_TIMEOUT_SECONDS = 120
 
 class ExecutionStrategy:
@@ -193,6 +192,10 @@ class BenchmarkExecutor:
         )
 
         while remaining:
+            # US-13b (FR-003): resetado a cada (re)criação do container —
+            # um container novo não tem nenhum modelo residente em memória,
+            # então a próxima chamada de qualquer modelo aqui é cold start.
+            current_loaded_model: str | None = None
             with executor_container.iniciar_servico_restrito(
                 imagem="ollama/ollama",
                 perfil=perfil_simples,
@@ -210,22 +213,70 @@ class BenchmarkExecutor:
                 },
             ) as container:
                 porta = executor_container.obter_porta_publicada(container)
+                # US-17: timeout configurável por benchmark, em vez do
+                # INFERENCE_TIMEOUT_SECONDS fixo da US-12. Todas as tasks
+                # deste perfil pertencem ao mesmo benchmark, logo têm o
+                # mesmo timeout_seconds.
+                timeout_seconds = (
+                    tasks[0]["timeout_seconds"] if tasks else INFERENCE_TIMEOUT_SECONDS
+                )
                 svc = OllamaService(
                     host=f"http://localhost:{porta}",
-                    timeout=INFERENCE_TIMEOUT_SECONDS,
+                    timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
 
                 processed = []
                 for task in remaining:
+                    is_cold = task["model_name"] != current_loaded_model
+                    if is_cold and current_loaded_model is not None:
+                        # US-13b (FR-004a): troca de modelo dentro do mesmo
+                        # container — descarrega o modelo anterior antes de
+                        # carregar o novo, pra reduzir o risco de os dois
+                        # ficarem residentes ao mesmo tempo em perfis de
+                        # hardware restritos. Best-effort de ponta a ponta:
+                        # OllamaService.unload_model já protege a chamada
+                        # real ao Ollama (T017), mas o próprio ponto de
+                        # despacho também precisa tolerar uma falha aqui
+                        # (ex.: um client customizado que não seja o
+                        # OllamaService padrão) — sem isso, uma exceção
+                        # nesse passo de housekeeping derrubaria o perfil
+                        # inteiro como se fosse falha de infraestrutura.
+                        try:
+                            svc.unload_model(current_loaded_model)
+                        except Exception as e:
+                            logger.warning(
+                                "Falha ao descarregar modelo anterior ao"
+                                " trocar; seguindo mesmo assim.",
+                                extra={
+                                    "hardware_profile_id": profile.id,
+                                    "model_name": current_loaded_model,
+                                    "error": str(e),
+                                },
+                            )
                     exec_id, result_data = self._process_task(
                         task,
                         options,
                         ollama_service=svc,
                         oom_check=lambda c=container: executor_container.verificou_oom(c),
+                        is_cold_start=is_cold,
+                        # US-15/US-15b (T019): container.id real do perfil,
+                        # repassado ao ResourceSampler pra que a estratégia
+                        # docker_stats consiga de fato resolver o container —
+                        # sem isso, _resolve_target() sempre cai em
+                        # "unavailable" (ver specs/015-metricas-consumo-recursos).
+                        container_ref=container.id,
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
+
+                    # US-13b (FR-001/FR-002): só atualiza o modelo residente
+                    # quando a célula realmente completou — se falhou/expirou
+                    # timeout/foi pulada, o modelo não chegou a carregar com
+                    # sucesso, então a próxima tentativa do mesmo modelo
+                    # continua candidata a cold start (spec.md, Edge Cases).
+                    if result_data.get("status") == ExecutionStatus.COMPLETED:
+                        current_loaded_model = task["model_name"]
                     logger.info(
                         "Célula processada",
                         extra={
@@ -373,6 +424,7 @@ class BenchmarkExecutor:
             "can_be_skipped": (
                 exec_obj.prompt.multimodalprompt.can_be_skipped if is_mm else False
             ),
+            "timeout_seconds": exec_obj.benchmark.timeout_seconds,
         }
 
     def _process_task(
@@ -381,6 +433,8 @@ class BenchmarkExecutor:
         options: dict[str, Any],
         ollama_service: OllamaService | None = None,
         oom_check: Any = None,
+        is_cold_start: bool | None = None,
+        container_ref: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
         svc = ollama_service or self.ollama
@@ -412,6 +466,9 @@ class BenchmarkExecutor:
         for attempt in range(max_retries + 1):
             try:
                 start_t = time.perf_counter()
+                # US-13b (FR-004): keep_alive=-1 -> residência indefinida,
+                # controlada só pelo executor (unload_model explícito ao
+                # trocar de modelo), nunca pelo timeout implícito do Ollama.
                 if task["is_multimodal"]:
                     res, amostragem = medir_recursos_durante(
                         svc.multimodal_chat,
@@ -419,30 +476,36 @@ class BenchmarkExecutor:
                         prompt=task["prompt_text"],
                         images_base64=[task["image_base64"]],
                         options=options,
+                        keep_alive=-1,
+                        container_ref=container_ref,
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
                     res, amostragem = medir_recursos_durante(
-                    svc.generate_response,
-                    model_name=task["model_name"],
-                    prompt=task["prompt_text"],
-                    options=options,
-                )
-                raw_text = res.get("response", "")
+                        svc.generate_response,
+                        model_name=task["model_name"],
+                        prompt=task["prompt_text"],
+                        options=options,
+                        keep_alive=-1,
+                        container_ref=container_ref,
+                    )
+                    raw_text = res.get("response", "")
 
                 registrar_amostragem_recursos(
-                amostragem,
-                execution_id=exec_id,
-                model_name=task["model_name"],
-                repetition_number=task["attempt_number"],
+                    amostragem,
+                    execution_id=exec_id,
+                    model_name=task["model_name"],
+                    repetition_number=task["attempt_number"],
                 )
-                registrar_repeticao(          # <-- NOVO
-                res,
-                model_name=task["model_name"],
-                repetition_number=task["attempt_number"],
-                execution_id=exec_id,
-                generated_response_text=raw_text,                                              # NOVO
-                model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(svc, task["model_name"]),  # NOVO (US-16)
+                registrar_repeticao(
+                    res,
+                    model_name=task["model_name"],
+                    repetition_number=task["attempt_number"],
+                    execution_id=exec_id,
+                    generated_response_text=raw_text,
+                    model_disk_size_bytes=obter_tamanho_em_disco_do_modelo(
+                        svc, task["model_name"]
+                    ),
                 )
 
                 elapsed = time.perf_counter() - start_t
@@ -459,7 +522,14 @@ class BenchmarkExecutor:
                     "response_time": round(elapsed, 4),
                     "generated_tokens": tokens,
                     "metrics": metrics,
+                    # US-13b (FR-005/FR-009): só a execução que efetivamente
+                    # completou carrega a classificação cold/warm — os demais
+                    # branches (OOM, timeout, skip, falha genérica) não
+                    # incluem essa chave, deixando Execution.is_cold_start no
+                    # default None do model.
+                    "is_cold_start": is_cold_start,
                 }
+
             except Exception as e:
                 if oom_check is not None and oom_check():
                     profile_name = task.get("profile_name") or "?"
@@ -471,14 +541,15 @@ class BenchmarkExecutor:
                         ),
                     }
                 elif isinstance(e, httpx.TimeoutException):
-                    # US-12 (FR-002): timeout não é retentado — uma chamada
-                    # que já travou tende a travar de novo, só multiplicando
-                    # o tempo perdido.
+                    # US-12/US-17: timeout não é retentado — uma chamada que
+                    # já travou tende a travar de novo. O limite vem da
+                    # configuração do benchmark (timeout_seconds), não mais
+                    # de um valor fixo.
                     return exec_id, {
                         "status": ExecutionStatus.TIMEOUT,
                         "error": (
                             "Timeout: modelo não respondeu em"
-                            f" {INFERENCE_TIMEOUT_SECONDS}s."
+                            f" {task['timeout_seconds']}s."
                         ),
                     }
                 if attempt == max_retries:
