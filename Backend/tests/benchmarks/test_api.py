@@ -169,6 +169,99 @@ class TestBenchmarkAPI:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_numero_execucoes_par_retorna_400(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """007 (US1, FR-001): número de execuções par é rejeitado na criação."""
+        mock_list_models.return_value = []
+        url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Execucoes Par",
+            "number_of_executions": 10,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"label": "txt1", "text": "Responda", "type": "TEXT"}],
+        }
+
+        response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "number_of_executions" in response.data
+        assert "ímpar" in str(response.data["number_of_executions"]).lower()
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_numero_execucoes_impar_abaixo_do_minimo_retorna_400(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """007 (US1, FR-002): número de execuções ímpar porém < 5 é rejeitado na criação."""
+        mock_list_models.return_value = []
+        url = reverse("benchmark-list")
+        payload = {
+            "name": "Bench Execucoes Abaixo Minimo",
+            "number_of_executions": 3,
+            "slm_models": [str(base_setup["model"].id)],
+            "hardware_profiles": [base_setup["profile"].id],
+            "generation_parameters": {"temperature": 0.3},
+            "prompts": [{"label": "txt1", "text": "Responda", "type": "TEXT"}],
+        }
+
+        response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "number_of_executions" in response.data
+        assert "5" in str(response.data["number_of_executions"])
+
+    @patch("benchmarks.services.ollama_service.OllamaService.list_models")
+    def test_create_benchmark_numero_execucoes_impar_valido_retorna_201(
+        self, mock_list_models, api_client, base_setup
+    ):
+        """007 (US1): número de execuções ímpar e >= 5 é aceito normalmente."""
+        mock_list_models.return_value = []
+        url = reverse("benchmark-list")
+
+        for valor in (5, 7, 21):
+            payload = {
+                "name": f"Bench Execucoes Valido {valor}",
+                "number_of_executions": valor,
+                "slm_models": [str(base_setup["model"].id)],
+                "hardware_profiles": [base_setup["profile"].id],
+                "generation_parameters": {"temperature": 0.3},
+                "prompts": [{"label": "txt1", "text": "Responda", "type": "TEXT"}],
+            }
+
+            response = api_client.post(url, data=json.dumps(payload), content_type="application/json")
+
+            assert response.status_code == status.HTTP_201_CREATED, response.data
+            assert response.data["number_of_executions"] == valor
+
+    def test_update_benchmark_numero_execucoes_par_retorna_400(self, api_client, base_setup):
+        """007 (US2, FR-003): a mesma regra vale ao editar number_of_executions."""
+        url = reverse("benchmark-detail", kwargs={"pk": base_setup["benchmark"].id})
+
+        response = api_client.patch(url, data={"number_of_executions": 4}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "number_of_executions" in response.data
+
+    def test_update_benchmark_antigo_sem_tocar_numero_execucoes_retorna_200(
+        self, api_client, base_setup
+    ):
+        """007 (US2, FR-004): benchmark antigo com number_of_executions
+        inválido pra regra atual (base_setup usa 2, valor incidental de
+        antes desta feature) continua editável em outros campos, sem exigir
+        correção retroativa do campo antigo."""
+        assert base_setup["benchmark"].number_of_executions == 2  # par, "antigo"
+        url = reverse("benchmark-detail", kwargs={"pk": base_setup["benchmark"].id})
+
+        response = api_client.patch(
+            url, data={"description": "Descrição atualizada"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["description"] == "Descrição atualizada"
+
     @patch("benchmarks.services.benchmark_executor.BenchmarkExecutor.execute_all")
     def test_execute_benchmark_action(self, mock_execute_all, api_client, base_setup):
         mock_execute_all.return_value = {"percentage": 100.0, "status": "COMPLETED"}

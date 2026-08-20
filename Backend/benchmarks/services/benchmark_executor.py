@@ -405,7 +405,11 @@ class BenchmarkExecutor:
         return {
             "exec_id": str(exec_obj.id),
             "attempt_number": exec_obj.attempt_number,
-            "model_name": exec_obj.model.get_exact_version(),
+            # get_exact_version() (nome@sha256:hash) é só metadado de
+            # reprodutibilidade — o Ollama rejeita esse formato em
+            # generate/chat com 400 "invalid model name". Pra rodar de
+            # verdade, precisa ser a referência por tag mesmo.
+            "model_name": exec_obj.model.get_ollama_reference(),
             "model_type": exec_obj.model.model_type,
             "hardware_profile_id": (
                 str(exec_obj.hardware_profile_id)

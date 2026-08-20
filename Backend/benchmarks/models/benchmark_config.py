@@ -19,7 +19,7 @@ class BenchmarkConfig(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=100, unique=True)
     description = models.TextField(null=True, blank=True)
-    number_of_executions = models.IntegerField(default=20)
+    number_of_executions = models.IntegerField(default=21)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
