@@ -1267,3 +1267,130 @@ class TestBenchmarkExecutorProgressWithProfiles:
         assert progress_all_skipped["completed"] == 0
         assert progress_all_skipped["failed"] == 0
         assert progress_all_skipped["percentage"] == 100.0
+
+
+@pytest.mark.django_db
+class TestGenerateResultsPorCelula:
+    """020a (US1): generate_results() agrega latência por célula (modelo x
+    perfil x prompt) em vez de misturar o benchmark inteiro num só bloco."""
+
+    def test_duas_celulas_por_modelo_nao_se_misturam(self, two_models_one_profile_setup):
+        """T005 (FR-004, SC-001): 2 modelos, 1 perfil, 1 prompt -> 2 células
+        separadas. Uma delas tem 1 execução cold start junto com as warm
+        (FR-005): a estatística da célula deve ignorá-la."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_models_one_profile_setup)
+
+        model_a, model_b = two_models_one_profile_setup.slm_models.all().order_by("name")
+        execs_a = list(
+            two_models_one_profile_setup.executions.filter(model=model_a)
+        )
+        # Célula do model_a: 1 cold start (10s) + 1 warm (1.0s).
+        execs_a[0].status = ExecutionStatus.COMPLETED
+        execs_a[0].is_cold_start = True
+        execs_a[0].response_time = 10.0
+        execs_a[0].save()
+        execs_a[1].status = ExecutionStatus.COMPLETED
+        execs_a[1].is_cold_start = False
+        execs_a[1].response_time = 1.0
+        execs_a[1].save()
+
+        execs_b = list(
+            two_models_one_profile_setup.executions.filter(model=model_b)
+        )
+        # Célula do model_b: 2 warm bem mais lentas que a do model_a.
+        for e, t in zip(execs_b, (5.0, 5.4)):
+            e.status = ExecutionStatus.COMPLETED
+            e.is_cold_start = False
+            e.response_time = t
+            e.save()
+
+        results = executor.generate_results(two_models_one_profile_setup)
+
+        assert len(results["cells"]) == 2
+        cell_a = next(c for c in results["cells"] if c["model_id"] == str(model_a.id))
+        cell_b = next(c for c in results["cells"] if c["model_id"] == str(model_b.id))
+
+        # Cold start da célula A não contamina a estatística dela.
+        assert cell_a["cold_start_count"] == 1
+        assert cell_a["warm_sample_size"] == 1
+        assert cell_a["latency_seconds"]["median"] == 1.0
+
+        # Célula B não é afetada pelos números da célula A (nem vice-versa).
+        assert cell_b["latency_seconds"]["median"] == 5.2
+        assert cell_a["latency_seconds"]["median"] != cell_b["latency_seconds"]["median"]
+
+        # Contrato: bloco de topo não tem mais latência agregada global.
+        assert "latency_seconds" not in results["analytics"]
+        assert "throughput_tps" not in results["analytics"]
+
+    def test_duas_celulas_por_perfil_nao_se_misturam(self, two_profile_setup):
+        """T006 (FR-004): perfis diferentes do mesmo modelo formam células
+        separadas — não só modelos diferentes."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        model_a = two_profile_setup.slm_models.all().order_by("name").first()
+        profile_1, profile_2 = two_profile_setup.hardware_profiles.all().order_by("name")
+
+        exec_p1 = two_profile_setup.executions.get(model=model_a, hardware_profile=profile_1)
+        exec_p1.status = ExecutionStatus.COMPLETED
+        exec_p1.is_cold_start = False
+        exec_p1.response_time = 2.0
+        exec_p1.save()
+
+        exec_p2 = two_profile_setup.executions.get(model=model_a, hardware_profile=profile_2)
+        exec_p2.status = ExecutionStatus.COMPLETED
+        exec_p2.is_cold_start = False
+        exec_p2.response_time = 3.0
+        exec_p2.save()
+
+        results = executor.generate_results(two_profile_setup)
+
+        cell_p1 = next(
+            c for c in results["cells"]
+            if c["model_id"] == str(model_a.id) and c["hardware_profile_id"] == profile_1.id
+        )
+        cell_p2 = next(
+            c for c in results["cells"]
+            if c["model_id"] == str(model_a.id) and c["hardware_profile_id"] == profile_2.id
+        )
+        assert cell_p1["latency_seconds"]["median"] == 2.0
+        assert cell_p2["latency_seconds"]["median"] == 3.0
+
+    def test_celula_sem_amostra_warm_e_sinalizada_nao_omitida(self, executor_setup):
+        """T007 (FR-007, SC-003): célula sem execução COMPLETED/warm continua
+        aparecendo em `cells`, sinalizada como amostra insuficiente."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+
+        for e in executor_setup.executions.all():
+            e.status = ExecutionStatus.FAILED
+            e.save()
+
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["has_sufficient_warm_samples"] is False
+        assert cell["warm_sample_size"] == 0
+
+    def test_celula_com_perfil_nulo_forma_celula_propria(self, executor_setup):
+        """T008 (edge case, US-03): execuções cujo hardware_profile virou
+        None (perfil excluído após o fato) continuam formando uma célula
+        válida, não são descartadas nem misturadas com outra célula."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+
+        for e in executor_setup.executions.all():
+            e.status = ExecutionStatus.COMPLETED
+            e.is_cold_start = False
+            e.response_time = 1.5
+            e.hardware_profile = None
+            e.save()
+
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["hardware_profile_id"] is None

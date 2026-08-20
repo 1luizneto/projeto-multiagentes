@@ -390,13 +390,63 @@ class BenchmarkExecutor:
         }
 
     def generate_results(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        executions = list(benchmark.executions.all())
-        stats = self.analytics.calculate_statistics(executions)
+        # 020a (US1, FR-004): latência é agregada por célula (modelo x
+        # perfil x prompt), nunca misturando células diferentes — só as
+        # contagens em "analytics" (sample_size/successful_executions/
+        # success_rate) fazem sentido agregadas pro benchmark inteiro.
+        executions = list(
+            benchmark.executions.select_related("model", "hardware_profile", "prompt")
+        )
+        overall_stats = self.analytics.calculate_statistics(executions)
+        cell_groups = self.analytics.group_executions_by_cell(executions)
+
+        cells = []
+        for (model_id, hardware_profile_id, prompt_id), cell_executions in cell_groups.items():
+            cell_stats = self.analytics.calculate_statistics(cell_executions)
+            latency = cell_stats["latency_seconds"]
+            first = cell_executions[0]
+            cells.append({
+                "model_id": str(model_id),
+                "model_name": first.model.get_ollama_reference(),
+                "hardware_profile_id": hardware_profile_id,
+                "hardware_profile_name": (
+                    first.hardware_profile.name if hardware_profile_id else None
+                ),
+                "prompt_id": str(prompt_id),
+                "prompt_label": first.prompt.label,
+                "latency_seconds": {
+                    "median": latency["median"],
+                    "iqr": latency["iqr"],
+                    "q1": latency["q1"],
+                    "q3": latency["q3"],
+                    "p95": latency["p95"],
+                    # 020a (US2, FR-006): mean/std_dev/min/max/CI continuam
+                    # disponíveis, mas agrupados à parte — mediana é a
+                    # estatística principal de latência, não a média.
+                    "secondary": {
+                        "mean": latency["mean"],
+                        "std_dev": latency["std_dev"],
+                        "min": latency["min"],
+                        "max": latency["max"],
+                        "confidence_interval_95": latency["confidence_interval_95"],
+                    },
+                },
+                "throughput_tps": cell_stats["throughput_tps"],
+                "cold_start_count": cell_stats["cold_start_count"],
+                "warm_sample_size": cell_stats["warm_sample_size"],
+                "has_sufficient_warm_samples": cell_stats["has_sufficient_warm_samples"],
+            })
+
         return {
             "benchmark_name": benchmark.name,
             "status": benchmark.status,
             "progress": self.get_progress(benchmark),
-            "analytics": stats,
+            "analytics": {
+                "sample_size": overall_stats["sample_size"],
+                "successful_executions": overall_stats["successful_executions"],
+                "success_rate": overall_stats["success_rate"],
+            },
+            "cells": cells,
         }
 
     @staticmethod

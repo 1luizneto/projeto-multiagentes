@@ -103,6 +103,22 @@ class TestAnalyticsService:
         assert stats["warm_sample_size"] == 2
         assert stats["has_sufficient_warm_samples"] is True
 
+    def test_group_executions_by_cell(self):
+        """020a (US1, T004/FR-004): agrupa execuções pela chave (model_id,
+        hardware_profile_id, prompt_id) — a definição de "célula" usada
+        desde a US-10 (matriz modelos x perfis x prompts)."""
+        e1 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e2 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e3 = MagicMock(model_id="model-b", hardware_profile_id=1, prompt_id="prompt-1")
+        e4 = MagicMock(model_id="model-a", hardware_profile_id=2, prompt_id="prompt-1")
+
+        groups = AnalyticsService.group_executions_by_cell([e1, e2, e3, e4])
+
+        assert len(groups) == 3
+        assert groups[("model-a", 1, "prompt-1")] == [e1, e2]
+        assert groups[("model-b", 1, "prompt-1")] == [e3]
+        assert groups[("model-a", 2, "prompt-1")] == [e4]
+
     def test_calculate_statistics_calcula_mediana_e_iqr(self):
         """020a (Foundational, FR-001/FR-002): mediana e IQR passam a existir
         no bloco latency_seconds, calculados só sobre a amostra warm."""

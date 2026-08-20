@@ -202,9 +202,10 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
         tags=["Benchmarks"],
         summary="Consultar resultados agregados do benchmark",
         description=(
-            "Retorna estatísticas agregadas (latência, throughput, taxa de sucesso) — não inclui "
-            "os resultados individuais por célula/perfil; use `GET /execucoes/?benchmark=<id>` "
-            "para isso (US-10, FR-007)."
+            "Retorna estatísticas agregadas do benchmark: contagens gerais (`analytics`) e, "
+            "por célula (modelo x perfil de hardware x prompt), mediana/IQR/p95 de latência "
+            "e throughput (`cells`) — US-20a. Para os resultados individuais (uma linha por "
+            "execução/repetição), use `GET /execucoes/?benchmark=<id>`."
         ),
         responses={200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Estatísticas agregadas do benchmark.")},
     )

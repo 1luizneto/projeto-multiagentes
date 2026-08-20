@@ -195,6 +195,24 @@ class AnalyticsService:
         }
 
     @staticmethod
+    def group_executions_by_cell(
+        executions: list[Any],
+    ) -> dict[tuple[Any, Any, Any], list[Any]]:
+        """020a (US1, FR-004): agrupa execuções pela chave de "célula" usada
+        desde a US-10 (modelo x perfil de hardware x prompt). hardware_profile_id
+        pode ser None (perfil excluído após o fato, US-03) — forma uma
+        célula própria normalmente, não é um caso de erro."""
+        groups: dict[tuple[Any, Any, Any], list[Any]] = {}
+        for execution in executions:
+            key = (
+                execution.model_id,
+                execution.hardware_profile_id,
+                execution.prompt_id,
+            )
+            groups.setdefault(key, []).append(execution)
+        return groups
+
+    @staticmethod
     def aggregate_resource_usage(execution_ids: list[str]) -> dict[str, Any]:
         """
         US-21 (T023): agrega RAM/CPU/clock/temperatura de UM benchmark a
