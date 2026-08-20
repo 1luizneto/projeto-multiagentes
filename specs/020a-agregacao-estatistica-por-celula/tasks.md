@@ -31,7 +31,7 @@ Toda a feature fica em `Backend/`:
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirmar branch `020a-agregacao-estatistica-por-celula` / `feature-US20a_20b_20c` ativa e venv de `Backend/` já instalado (reaproveita o venv criado em `007-numero-execucoes-impar`, sem reinstalação necessária)
+- [X] T001 Confirmar branch `020a-agregacao-estatistica-por-celula` / `feature-US20a_20b_20c` ativa e venv de `Backend/` já instalado (reaproveita o venv criado em `007-numero-execucoes-impar`, sem reinstalação necessária)
 
 ---
 
@@ -41,8 +41,8 @@ Toda a feature fica em `Backend/`:
 
 **⚠️ CRITICAL**: Nenhuma task de US1/US2 deve começar antes desta fase estar completa.
 
-- [ ] T002 Teste: `AnalyticsService.calculate_statistics()` retorna `median`, `iqr`, `q1`, `q3` corretos para uma amostra warm conhecida, em `Backend/tests/benchmarks/test_analytics_io.py`
-- [ ] T003 Implementar `median`/`iqr`/`q1`/`q3` em `AnalyticsService.calculate_statistics()` usando `statistics.median`/`statistics.quantiles` (ver research.md item 1), em `Backend/benchmarks/services/analytics_service.py` (depends on T002)
+- [X] T002 Teste: `AnalyticsService.calculate_statistics()` retorna `median`, `iqr`, `q1`, `q3` corretos para uma amostra warm conhecida, em `Backend/tests/benchmarks/test_analytics_io.py`
+- [X] T003 Implementar `median`/`iqr`/`q1`/`q3` em `AnalyticsService.calculate_statistics()` usando `statistics.median`/`statistics.quantiles` (ver research.md item 1), em `Backend/benchmarks/services/analytics_service.py` (depends on T002)
 
 **Checkpoint**: Estatística por amostra completa — US1 pode começar.
 

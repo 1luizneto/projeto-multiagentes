@@ -103,6 +103,26 @@ class TestAnalyticsService:
         assert stats["warm_sample_size"] == 2
         assert stats["has_sufficient_warm_samples"] is True
 
+    def test_calculate_statistics_calcula_mediana_e_iqr(self):
+        """020a (Foundational, FR-001/FR-002): mediana e IQR passam a existir
+        no bloco latency_seconds, calculados só sobre a amostra warm."""
+        executions = [
+            MagicMock(
+                status=ExecutionStatus.COMPLETED,
+                response_time=t,
+                generated_tokens=10,
+                is_cold_start=False,
+            )
+            for t in (1.0, 2.0, 3.0, 4.0, 5.0)
+        ]
+
+        stats = AnalyticsService.calculate_statistics(executions)
+
+        assert stats["latency_seconds"]["median"] == 3.0
+        assert stats["latency_seconds"]["q1"] == 1.5
+        assert stats["latency_seconds"]["q3"] == 4.5
+        assert stats["latency_seconds"]["iqr"] == 3.0
+
     def test_calculate_statistics_exclui_cold_start_da_latencia(self):
         """US-13b (US2): a execução de cold start (bem mais lenta) não deve
         contaminar mean/p95 da amostra de latência — só as warm entram."""

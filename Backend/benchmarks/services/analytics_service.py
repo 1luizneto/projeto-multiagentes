@@ -145,6 +145,17 @@ class AnalyticsService:
         elif times:
             p95_time = times[0]
 
+        # 020a (FR-001/FR-002): mediana e IQR, representando a distribuição
+        # em vez de um número único (mean é sensível a outliers, mediana não).
+        median_time = 0.0
+        q1_time = 0.0
+        q3_time = 0.0
+        if len(times) >= 2:
+            median_time = statistics.median(times)
+            q1_time, _, q3_time = statistics.quantiles(times, n=4)
+        elif times:
+            median_time = q1_time = q3_time = times[0]
+
         return {
             "sample_size": total_runs,
             "successful_executions": len(successful_runs),
@@ -154,11 +165,15 @@ class AnalyticsService:
                 else 0.0
             ),
             "latency_seconds": {
+                "median": round(median_time, 4),
+                "iqr": round(q3_time - q1_time, 4),
+                "q1": round(q1_time, 4),
+                "q3": round(q3_time, 4),
+                "p95": round(p95_time, 4),
                 "mean": cls.calculate_mean_time(times),
                 "std_dev": cls.calculate_standard_deviation(times),
                 "min": round(min(times), 4) if times else 0.0,
                 "max": round(max(times), 4) if times else 0.0,
-                "p95": round(p95_time, 4),
                 "confidence_interval_95": cls.calculate_confidence_interval(
                     times
                 ),
