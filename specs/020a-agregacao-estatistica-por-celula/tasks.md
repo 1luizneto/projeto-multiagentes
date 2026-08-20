@@ -95,8 +95,8 @@ Toda a feature fica em `Backend/`:
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T015 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar que `test_benchmark_comparison_service.py` (US-21, que reaproveita `calculate_statistics()`) continua passando sem alteração — nenhuma mudança de código esperada aqui, só confirmação de que a extensão foi aditiva
-- [ ] T016 Rodar a validação completa de `quickstart.md`: suíte de testes + checagem manual via `curl` de `.../resultados/` (depends on T001-T015)
+- [X] T015 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar que `test_benchmark_comparison_service.py` (US-21, que reaproveita `calculate_statistics()`) continua passando sem alteração — nenhuma mudança de código esperada aqui, só confirmação de que a extensão foi aditiva — confirmado: 16/16 em US-21, suíte completa 312 passed, 1 xfailed
+- [X] T016 Rodar a validação completa de `quickstart.md`: suíte de testes + checagem manual via `curl` de `.../resultados/` (depends on T001-T015) — suíte e `makemigrations --check` confirmados automaticamente (sem migration nova, como esperado — feature é só agregação, sem campo novo); checagem manual via curl/Postman fica por sua conta, como de costume, com o servidor local rodando
 
 ---
 
