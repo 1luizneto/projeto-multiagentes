@@ -116,6 +116,31 @@ class TestModelFactory:
         assert model.exact_version == "sha256:123"
 
     @patch("benchmarks.services.model_factory.OllamaService")
+    def test_create_model_normaliza_digest_sem_prefixo_sha256(self, mock_service_class):
+        """Bug real: em produção o `ollama list()` devolve o digest SEM o
+        prefixo 'sha256:' (visto em teste manual). O ModelFactory precisa
+        normalizar isso na gravação, senão SlmModel.get_exact_version()
+        monta uma referência de modelo inválida pro Ollama (404 na hora de
+        executar o benchmark)."""
+        mock_service = mock_service_class.return_value
+        mock_service.get_model_info.return_value = {
+            "details": {"family": "gemma3", "families": ["gemma3"]}
+        }
+        mock_service.list_models.return_value = [
+            {"name": "gemma3:1b", "digest": "8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc", "size": 999890000}
+        ]
+
+        factory = ModelFactory(ollama_service=mock_service)
+        model = factory.create_ollama_model("gemma3:1b")
+
+        assert model.exact_version == (
+            "sha256:8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc"
+        )
+        assert model.get_exact_version() == (
+            "gemma3@sha256:8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc"
+        )
+
+    @patch("benchmarks.services.model_factory.OllamaService")
     def test_create_multimodal_model(self, mock_service_class):
         mock_service = mock_service_class.return_value
         # Injetando uma família de visão computacional ("llava")

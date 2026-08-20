@@ -38,7 +38,12 @@ class ModelFactory:
 
         if matched:
             is_downloaded = True
-            exact_version = matched.get("digest", "")
+            raw_digest = matched.get("digest", "")
+            exact_version = (
+                raw_digest
+                if not raw_digest or raw_digest.startswith("sha256:")
+                else f"sha256:{raw_digest}"
+            )
             raw_size = matched.get("size", 0)
             if raw_size > 0:
                 size_str = (

@@ -60,6 +60,20 @@ class BenchmarkSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate_number_of_executions(self, value):
+        # 007 (US1/US2, FR-001/FR-002): validado aqui (entrada da API via
+        # create/update), não em BenchmarkConfig.clean() — não deve afetar
+        # registros antigos nem o import de configuração salva (FR-007/FR-008).
+        if value % 2 == 0:
+            raise serializers.ValidationError(
+                "O número de execuções deve ser ímpar."
+            )
+        if value < 5:
+            raise serializers.ValidationError(
+                "O número de execuções deve ser no mínimo 5."
+            )
+        return value
+
     @transaction.atomic
     def create(self, validated_data):
         models_data = validated_data.pop("slm_models")

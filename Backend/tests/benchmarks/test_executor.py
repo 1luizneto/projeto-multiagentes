@@ -627,12 +627,14 @@ class TestBenchmarkExecutorHardwareProfiles:
             two_models_one_profile_setup.executions.order_by("created_at", "attempt_number")
         )
         # task["model_name"] (o que chega em generate_response/unload_model)
-        # é get_exact_version(), não model.name puro.
-        first_model_name = executions[0].model.get_exact_version()
+        # é get_ollama_reference() (nome:tag) — get_exact_version()
+        # (nome@sha256:hash) é só metadado de reprodutibilidade, o Ollama
+        # rejeita esse formato em generate/chat com 400 "invalid model name".
+        first_model_name = executions[0].model.get_ollama_reference()
         second_model_name = next(
-            e.model.get_exact_version()
+            e.model.get_ollama_reference()
             for e in executions
-            if e.model.get_exact_version() != first_model_name
+            if e.model.get_ollama_reference() != first_model_name
         )
 
         # unload_model chamado exatamente 1x — só na troca (1º->2º modelo);
