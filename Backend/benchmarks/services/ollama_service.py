@@ -70,12 +70,14 @@ class OllamaService:
         model_name: str,
         prompt: str,
         options: dict[str, Any] | None = None,
+        keep_alive: float | str | None = None,
     ) -> dict[str, Any]:
         response = self.client.generate(
             model=model_name,
             prompt=prompt,
             options=options or {},
             stream=False,
+            keep_alive=keep_alive,
         )
         return _as_plain_dict(response)
 
@@ -85,6 +87,7 @@ class OllamaService:
         prompt: str,
         images_base64: list[str],
         options: dict[str, Any] | None = None,
+        keep_alive: float | str | None = None,
     ) -> dict[str, Any]:
         message = {
             "role": "user",
@@ -96,8 +99,25 @@ class OllamaService:
             messages=[message],
             options=options or {},
             stream=False,
+            keep_alive=keep_alive,
         )
         return _as_plain_dict(response)
+
+    def unload_model(self, model_name: str) -> None:
+        """US-13b (FR-004a): descarrega um modelo da memória sem rodar
+        inferência (chamada de `generate` sem `prompt`, com `keep_alive=0`
+        — mecanismo documentado do Ollama). Best-effort: uma falha aqui não
+        deve propagar e derrubar o processamento da célula seguinte (spec.md
+        FR-004a — o risco residual de os dois modelos ficarem brevemente
+        residentes ao mesmo tempo, nesse cenário específico de falha, é
+        aceito; ver Assumptions)."""
+        try:
+            self.client.generate(model=model_name, keep_alive=0)
+        except Exception as e:
+            logger.warning(
+                f"Falha ao descarregar o modelo '{model_name}' da memória"
+                f" (best-effort, seguindo mesmo assim): {e}"
+            )
 
     def get_installed_models(self) -> list[str]:
         models = self.list_models()

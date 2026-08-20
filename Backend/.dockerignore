@@ -1,9 +1,26 @@
-.venv/
-venv/
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
+*.egg-info/
 .pytest_cache/
+
+# Django
 db.sqlite3
-.git/
+
+# Ambiente
 .env
+.env.local
+
+# Controle de versão / editor
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Testes/cobertura
+.coverage
+htmlcov/
+
 *.log

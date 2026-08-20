@@ -84,13 +84,15 @@ class ConfigurationImporter:
         )
         benchmark.slm_models.set(models_list)
 
+        # 006c (US2): prompts importados também nascem na biblioteca
+        # primeiro (mesma regra de BenchmarkSerializer.create(), FR-008),
+        # depois clonados pro benchmark importado.
         for pr_data in data["prompts"]:
             prompt_type = pr_data.get("type", "TEXT").upper()
 
             if prompt_type == "MULTIMODAL":
                 raw_base64 = pr_data.get("image_base64", "")
-                MultimodalPrompt.objects.create(
-                    benchmark_config=benchmark,
+                library_prompt = MultimodalPrompt.objects.create(
                     label=pr_data["label"],
                     text=pr_data["text"],
                     expected_response=pr_data.get("expected_response"),
@@ -100,12 +102,13 @@ class ConfigurationImporter:
                     can_be_skipped=pr_data.get("can_be_skipped", False),
                 )
             else:
-                TextPrompt.objects.create(
-                    benchmark_config=benchmark,
+                library_prompt = TextPrompt.objects.create(
                     label=pr_data["label"],
                     text=pr_data["text"],
                     expected_response=pr_data.get("expected_response"),
                 )
+
+            library_prompt.clone_for_benchmark(benchmark)
 
         safe_name = benchmark.name.lower().replace(" ", "_")
         identifier = f"imported_{safe_name}_{benchmark.id.hex[:8]}"

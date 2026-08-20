@@ -29,5 +29,6 @@ class ExecutionSerializer(serializers.ModelSerializer):
             "status",
             "error",
             "detailed_log",
+            "is_cold_start",
         ]
         read_only_fields = fields

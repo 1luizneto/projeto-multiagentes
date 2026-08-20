@@ -14,6 +14,7 @@ pluggy==1.6.0
 Pygments==2.20.0
 pytest==8.4.0
 pytest-django==4.11.1
+python-dotenv==1.2.3
 python-json-logger==3.3.0
 PyYAML==6.0.3
 sqlparse==0.5.5
