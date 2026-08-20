@@ -83,11 +83,11 @@ Toda a feature fica em `Backend/`:
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T013 [US2] Teste: numa célula com uma repetição outlier (latência muito acima das demais), a resposta de `generate_results()` traz `latency_seconds.median` pouco afetado pelo outlier, e `latency_seconds.secondary.mean` presente mas claramente agrupado à parte, em `Backend/tests/benchmarks/test_executor.py`
+- [X] T013 [US2] Teste: numa célula com uma repetição outlier (latência muito acima das demais), a resposta de `generate_results()` traz `latency_seconds.median` pouco afetado pelo outlier, e `latency_seconds.secondary.mean` presente mas claramente agrupado à parte, em `Backend/tests/benchmarks/test_executor.py`
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Rodar T013 contra a estrutura de resposta já montada em T010 (que, seguindo `data-model.md`, já deveria agrupar mean/std_dev/min/max/CI sob `secondary`) e confirmar que passa sem código adicional; se a estrutura não estiver assim, ajustar `Backend/benchmarks/services/benchmark_executor.py` (depends on T010, T013)
+- [X] T014 [US2] Rodar T013 contra a estrutura de resposta já montada em T010 (que, seguindo `data-model.md`, já deveria agrupar mean/std_dev/min/max/CI sob `secondary`) e confirmar que passa sem código adicional; se a estrutura não estiver assim, ajustar `Backend/benchmarks/services/benchmark_executor.py` (depends on T010, T013) — confirmado: passou de primeira, nenhum ajuste necessário. Suíte completa: 312 passed, 1 xfailed
 
 **Checkpoint**: User Stories 1 e 2 completas.
 

@@ -1394,3 +1394,42 @@ class TestGenerateResultsPorCelula:
         assert len(results["cells"]) == 1
         cell = results["cells"][0]
         assert cell["hardware_profile_id"] is None
+
+    def test_mediana_reflete_tipico_media_fica_secundaria(self, executor_setup):
+        """020a (US2, T013, FR-006): um outlier pontual distorce a média,
+        mas não a mediana — e a média só aparece dentro de `secondary`,
+        não solta no mesmo nível de `median`/`iqr`/`p95`."""
+        model = executor_setup.slm_models.first()
+        profile = executor_setup.hardware_profiles.first()
+        prompt = executor_setup.prompts.first()
+
+        # 4 execuções típicas (~1s) + 1 outlier bem mais lento (20s).
+        for i, t in enumerate((1.0, 1.0, 1.1, 1.2, 20.0), start=1):
+            Execution.objects.create(
+                benchmark=executor_setup,
+                model=model,
+                hardware_profile=profile,
+                prompt=prompt,
+                attempt_number=i,
+                status=ExecutionStatus.COMPLETED,
+                is_cold_start=False,
+                response_time=t,
+            )
+
+        executor = BenchmarkExecutor()
+        results = executor.generate_results(executor_setup)
+
+        cell = results["cells"][0]
+        latency = cell["latency_seconds"]
+
+        # Mediana e p95 continuam no nível superior de latency_seconds.
+        assert "median" in latency
+        assert "p95" in latency
+        # Média fica só dentro de "secondary", não solta no nível superior.
+        assert "mean" not in latency
+        assert "mean" in latency["secondary"]
+
+        # A mediana reflete o comportamento típico (pouco afetada pelo
+        # outlier); a média (dentro de secondary) fica bem mais alta.
+        assert latency["median"] == 1.1
+        assert latency["secondary"]["mean"] > 4.0
