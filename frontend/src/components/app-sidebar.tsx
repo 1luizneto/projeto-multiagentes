@@ -3,10 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  Server, Activity, Moon, Sun, Cpu, PanelLeft, PanelRight, Settings, LogOut 
+import {
+  Server,
+  Activity,
+  Moon,
+  Sun,
+  Cpu,
+  PanelLeft,
+  PanelRight,
+  Settings,
+  LogOut,
+  LayoutDashboard,
+  TerminalSquare,
+  BarChart3,
 } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useSmoothTheme } from "@/hooks/use-smooth-theme";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 
@@ -26,7 +37,7 @@ import {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useSmoothTheme();
   const [mounted, setMounted] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { state, toggleSidebar } = useSidebar();
@@ -36,8 +47,11 @@ export function AppSidebar() {
   }, []);
 
   const navItems = [
+    { title: "Dashboard", icon: LayoutDashboard, url: "/" },
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
     { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
+    { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
+    { title: "Resultados", icon: BarChart3, url: "/resultados" },
   ];
 
   return (
@@ -67,7 +81,7 @@ export function AppSidebar() {
                 </div>
 
                 <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-semibold tracking-tight">Acme Inc</span>
+                  <span className="truncate font-semibold tracking-tight">Edge LLM</span>
                   <span className="truncate text-xs text-muted-foreground">Enterprise Edge</span>
                 </div>
               </SidebarMenuButton>

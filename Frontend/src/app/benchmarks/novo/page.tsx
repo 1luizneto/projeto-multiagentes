@@ -91,7 +91,7 @@ export default function NewBenchmarkPage() {
               Novo Benchmark
             </h1>
             <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
-              /sys/tasks/benchmarks/create
+              Jobs de inferência em perfis edge
             </p>
           </div>
           <div className="flex items-center gap-2">
