@@ -139,6 +139,25 @@ class TestAnalyticsService:
         assert stats["latency_seconds"]["q3"] == 4.5
         assert stats["latency_seconds"]["iqr"] == 3.0
 
+    def test_calculate_statistics_mediana_com_uma_unica_amostra_warm(self):
+        """020a (Convergence T017, Edge Case spec.md): com só 1 execução
+        warm, mediana/Q1/Q3 caem no próprio valor único, IQR fica 0 — não é
+        erro, só amostra pequena demais pra ter dispersão."""
+        unica = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=2.5,
+            generated_tokens=10,
+            is_cold_start=False,
+        )
+
+        stats = AnalyticsService.calculate_statistics([unica])
+
+        latency = stats["latency_seconds"]
+        assert latency["median"] == 2.5
+        assert latency["q1"] == 2.5
+        assert latency["q3"] == 2.5
+        assert latency["iqr"] == 0.0
+
     def test_calculate_statistics_exclui_cold_start_da_latencia(self):
         """US-13b (US2): a execução de cold start (bem mais lenta) não deve
         contaminar mean/p95 da amostra de latência — só as warm entram."""

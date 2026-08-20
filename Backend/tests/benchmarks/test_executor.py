@@ -1433,3 +1433,33 @@ class TestGenerateResultsPorCelula:
         # outlier); a média (dentro de secondary) fica bem mais alta.
         assert latency["median"] == 1.1
         assert latency["secondary"]["mean"] > 4.0
+
+    def test_celula_so_com_cold_start_e_sinalizada_nao_omitida(self, executor_setup):
+        """020a (Convergence T018, Edge Case spec.md): célula cuja única
+        execução COMPLETED é a de cold start (nenhuma warm) continua
+        aparecendo em `cells`, sinalizada como amostra insuficiente — não
+        confundir com o caso "tudo FAILED" (T007), aqui a execução teve
+        sucesso, só não é uma medição warm válida."""
+        model = executor_setup.slm_models.first()
+        profile = executor_setup.hardware_profiles.first()
+        prompt = executor_setup.prompts.first()
+
+        Execution.objects.create(
+            benchmark=executor_setup,
+            model=model,
+            hardware_profile=profile,
+            prompt=prompt,
+            attempt_number=1,
+            status=ExecutionStatus.COMPLETED,
+            is_cold_start=True,
+            response_time=8.5,
+        )
+
+        executor = BenchmarkExecutor()
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["cold_start_count"] == 1
+        assert cell["warm_sample_size"] == 0
+        assert cell["has_sufficient_warm_samples"] is False

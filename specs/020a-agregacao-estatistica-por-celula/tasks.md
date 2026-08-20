@@ -138,3 +138,8 @@ Toda a feature fica em `Backend/`:
 2. User Story 1 → testar isoladamente → MVP (agregação por célula)
 3. User Story 2 → testar isoladamente → mediana em destaque, média secundária
 4. Polish (T015-T016) → confirma que US-21 não quebrou e valida o quickstart completo
+
+## Phase 6: Convergence
+
+- [X] T017 Adicionar teste confirmando que uma amostra/célula com exatamente 1 execução warm retorna `median == q1 == q3 == valor único` e `iqr == 0`, em `Backend/tests/benchmarks/test_analytics_io.py` per spec.md Edge Cases ("célula com só 1 execução warm válida") (partial) — passou de primeira, código já estava correto
+- [X] T018 Adicionar teste de `generate_results()` com uma célula cuja única execução é cold start `COMPLETED` (zero execuções warm), confirmando que ela aparece em `cells` com `has_sufficient_warm_samples: false`, em `Backend/tests/benchmarks/test_executor.py` per spec.md Edge Cases ("célula que só tem a execução de cold start completa") (partial) — passou de primeira. Suíte completa: 314 passed, 1 xfailed
