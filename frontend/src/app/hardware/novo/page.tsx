@@ -111,7 +111,7 @@ export default function NewHardwareProfilePage() {
             NEW HARDWARE PROFILE
           </h1>
           <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
-            /sys/env/edge_devices/create
+            Novo registro de dispositivo edge
           </p>
         </div>
       </header>
@@ -228,8 +228,7 @@ export default function NewHardwareProfilePage() {
       <div className="flex items-start gap-3 rounded-sm border border-border bg-secondary/30 p-4 text-xs text-muted-foreground">
         <Cpu className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
         <p className="font-mono leading-relaxed">
-          Os valores informados serão validados contra a capacidade real do host antes de
-          persistir (US-04). Caso excedam vCPUs ou RAM disponíveis, a criação será rejeitada.
+          Os valores são conferidos com a capacidade real do host. Se excederem vCPUs ou RAM disponíveis, a criação é recusada.
         </p>
       </div>
     </motion.div>

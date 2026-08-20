@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Server, LayoutGrid, List as ListIcon, Plus, Cpu, TerminalSquare } from "lucide-react";
+import { LayoutGrid, List as ListIcon, Plus, Cpu, TerminalSquare } from "lucide-react";
+import { IsoModel } from "@/components/iso-model";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
@@ -87,8 +88,8 @@ export default function HardwareListPage() {
             <TerminalSquare className="h-8 w-8 text-primary" />
             HARDWARE PROFILES
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
-            /sys/env/edge_devices/
+            <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
+            Perfis simulados de dispositivos edge
           </p>
         </div>
 
@@ -189,7 +190,7 @@ export default function HardwareListPage() {
 
                       {/* Estado Normal */}
                       <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 opacity-100 group-hover:opacity-0">
-                        <Server className="w-12 h-12 text-primary opacity-60 drop-shadow-sm" />
+                        <IsoModel variant="chip" size="md" />
                       </div>
 
                       {/* Estado Hover */}

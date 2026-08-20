@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useSmoothTheme } from "@/hooks/use-smooth-theme";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useSmoothTheme();
   const [mounted, setMounted] = React.useState(false);
 
   // Garante que o componente só renderize os ícones após montar no cliente

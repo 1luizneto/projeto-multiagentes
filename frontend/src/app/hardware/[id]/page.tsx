@@ -233,7 +233,7 @@ export default function HardwareProfileDetailPage() {
               {profile.name}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
-              /sys/env/edge_devices/{profile.name}.cfg · #{profile.id.toString().padStart(4, "0")}
+              {profile.name.toLowerCase().replace(/\s+/g, "-")}.cfg · #{profile.id.toString().padStart(4, "0")}
             </p>
           </div>
           {!isEditing && (
@@ -271,8 +271,7 @@ export default function HardwareProfileDetailPage() {
               <div className="flex-1">
                 <p className="text-sm font-semibold text-destructive">Zona de perigo</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  A exclusão é permanente. Registros de execução de benchmark que referenciam este
-                  perfil permanecem, mas perdem o vínculo direto.
+                  A exclusão é permanente. Execuções já gravadas permanecem, mas deixam de apontar para este perfil.
                 </p>
               </div>
             </div>
@@ -435,7 +434,7 @@ export default function HardwareProfileDetailPage() {
       <div className="flex items-start gap-3 rounded-sm border border-border bg-secondary/30 p-4 text-xs text-muted-foreground">
         <Cpu className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
         <p className="font-mono leading-relaxed">
-          As alterações são validadas contra a capacidade real do host antes de persistir (US-04).
+          Alterações são conferidas com a capacidade real do host antes de salvar.
         </p>
       </div>
     </motion.div>
