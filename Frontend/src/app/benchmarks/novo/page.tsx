@@ -80,6 +80,7 @@ export default function NewBenchmarkPage() {
         };
       });
 
+      // 1. Cria o benchmark (precisamos aguardar para pegar o ID)
       const benchData = await fetchAPI("/benchmarks/benchmarks/", {
         method: "POST",
         body: JSON.stringify({
@@ -99,16 +100,20 @@ export default function NewBenchmarkPage() {
         }),
       });
 
-      await fetchAPI(`/benchmarks/benchmarks/${benchData.id}/executar/`, {
+      // 2. Dispara a execução SEM o 'await' para não travar a tela
+      fetchAPI(`/benchmarks/benchmarks/${benchData.id}/executar/`, {
         method: "POST",
         body: JSON.stringify({ strategy: "SEQUENTIAL" })
+      }).catch(err => {
+        console.error("Erro ao iniciar a execução do benchmark no backend:", err);
       });
 
-      // Redireciona diretamente para a tela de detalhes do benchmark criado
+      // 3. Redireciona imediatamente
       router.push(`/benchmarks/${benchData.id}`);
+
     } catch (error) {
       console.error(error);
-      alert("Falha ao lançar o benchmark. Verifique o console.");
+      alert("Falha ao criar o benchmark. Verifique o console.");
       setIsSubmitting(false);
     }
   };
