@@ -209,8 +209,13 @@ export default function BenchmarkDetailsPage() {
 
   const isCompleted = config.status === "COMPLETED";
   const isRunning = config.status === "RUNNING";
-  const modelName = config.slm_models?.[0] ? modelsMap[config.slm_models[0]] || "—" : "—";
-  const hwName = config.hardware_profiles?.[0] ? hardwareMap[config.hardware_profiles[0]] || "—" : "—";
+  const modelNames = config.slm_models?.length
+      ? config.slm_models.map((m: any) => m.name || modelsMap[m] || m).join(" • ")
+      : "—";
+
+  const hwNames = config.hardware_profiles?.length
+    ? config.hardware_profiles.map((h: any) => h.name || hardwareMap[h] || h).join(" • ")
+    : "—";
   const total = progresso?.total_executions || progresso?.total || 0;
   const currentProgressPct = progresso?.percentage ?? (total ? Math.round(((progresso?.completed || 0) / total) * 100) : 0);
   const analytics = resultados?.analytics;
@@ -301,13 +306,17 @@ export default function BenchmarkDetailsPage() {
               <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
                 <BrainCircuit className="h-3 w-3" /> Modelos
               </span>
-              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">{modelName}</span>
+              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+                {modelNames}
+              </span>
             </div>
             <div className="space-y-1">
               <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
                 <Cpu className="h-3 w-3" /> Hardware
               </span>
-              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">{hwName}</span>
+              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+                {hwNames}
+              </span>
             </div>
           </div>
         </div>
