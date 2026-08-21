@@ -80,11 +80,11 @@ Toda a feature fica em `Backend/`:
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T011 [US2] Teste: `mann_whitney_u()` com uma diferença grande entre amostras retorna `effect_size` maior em módulo do que com uma diferença pequena (ambos os casos significativos), em `Backend/tests/benchmarks/test_analytics_io.py`
+- [X] T011 [US2] Teste: `mann_whitney_u()` com uma diferença grande entre amostras retorna `effect_size` maior em módulo do que com uma diferença pequena (ambos os casos significativos), em `Backend/tests/benchmarks/test_analytics_io.py`
 
 ### Implementation for User Story 2
 
-- [ ] T012 [US2] Rodar T011 contra o `mann_whitney_u()` de T008 (que, seguindo research.md item 1, já deveria calcular `effect_size` via correlação rank-biserial) e confirmar que passa sem código adicional; se não, ajustar `Backend/benchmarks/services/analytics_service.py` (depends on T008, T011)
+- [X] T012 [US2] Rodar T011 contra o `mann_whitney_u()` de T008 (que, seguindo research.md item 1, já deveria calcular `effect_size` via correlação rank-biserial) e confirmar que passa sem código adicional; se não, ajustar `Backend/benchmarks/services/analytics_service.py` (depends on T008, T011) — confirmado: passou de primeira. Suíte completa: 324 passed, 1 xfailed
 
 **Checkpoint**: User Stories 1 e 2 completas.
 

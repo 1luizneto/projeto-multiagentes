@@ -131,6 +131,30 @@ class TestAnalyticsService:
         assert result["significant"] is False
         assert result["effect_size"] == 0.0
 
+    def test_mann_whitney_u_effect_size_distingue_diferenca_grande_de_pequena(self):
+        """020b (US2, T011, FR-003): duas amostras totalmente separadas
+        (diferença "grande") têm |effect_size| maior do que duas amostras
+        parcialmente sobrepostas (diferença "pequena"), mesmo as duas sendo
+        estatisticamente significativas — p-valor sozinho não distingue
+        isso, é exatamente o que o tamanho de efeito resolve."""
+        # Diferença grande: separação total (mesmo caso de T004).
+        grande = AnalyticsService.mann_whitney_u(
+            [1.0, 2.0, 3.0, 4.0, 5.0], [10.0, 11.0, 12.0, 13.0, 14.0]
+        )
+        # Diferença pequena: sobreposição parcial (metade dos valores de A
+        # coincide com os menores de B) — ainda significativo, mas menos.
+        # Valores conferidos à mão (research.md item 1): U=12.5, effect_size=0.75.
+        pequena = AnalyticsService.mann_whitney_u(
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            [6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        )
+
+        assert grande["significant"] is True
+        assert pequena["significant"] is True
+        assert abs(grande["effect_size"]) > abs(pequena["effect_size"])
+        assert grande["effect_size"] == 1.0
+        assert pequena["effect_size"] == 0.75
+
     def test_get_warm_latencies_filtra_completed_e_warm(self):
         """020b (Foundational, T002): só tempos de execuções COMPLETED e
         warm (não-cold-start) entram — mesmo filtro que calculate_statistics
