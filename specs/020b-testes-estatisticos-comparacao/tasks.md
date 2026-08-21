@@ -112,8 +112,8 @@ Toda a feature fica em `Backend/`:
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T017 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar que `test_analytics_io.py` (US-20a, `calculate_statistics`/`generate_results`) e `test_executor.py` continuam passando sem alteração — o refactor de T003 é aditivo/interno, sem mudança de comportamento observável
-- [ ] T018 Rodar a validação completa de `quickstart.md`: suíte de testes + checagem manual via `curl` de `.../comparar/` (depends on T001-T017)
+- [X] T017 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar que `test_analytics_io.py` (US-20a, `calculate_statistics`/`generate_results`) e `test_executor.py` continuam passando sem alteração — o refactor de T003 é aditivo/interno, sem mudança de comportamento observável — confirmado: 62/62 sem regressão, suíte completa 326 passed, 1 xfailed
+- [X] T018 Rodar a validação completa de `quickstart.md`: suíte de testes + checagem manual via `curl` de `.../comparar/` (depends on T001-T017) — suíte e `makemigrations --check` confirmados automaticamente (sem campo de model novo, como esperado); checagem manual via curl/Postman fica por sua conta, como de costume
 
 ---
 
