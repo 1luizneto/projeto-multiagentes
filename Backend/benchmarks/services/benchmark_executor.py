@@ -144,7 +144,11 @@ class BenchmarkExecutor:
         benchmark.save()
         logger.info(
             "Iniciando execução do benchmark",
-            extra={"benchmark_id": str(benchmark.id), "profiles": len(profiles)},
+            extra={
+                "benchmark_id": str(benchmark.id),
+                "profiles": len(profiles),
+                "run_number": benchmark.current_run_number,
+            },
         )
 
         options = benchmark.generation_parameters.get_ollama_payload()

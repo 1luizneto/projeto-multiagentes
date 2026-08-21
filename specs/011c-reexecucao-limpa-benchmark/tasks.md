@@ -171,3 +171,8 @@ Task: "Teste BenchmarkComparisonService ignora rodada anterior (4 pontos) e isol
 2. User Story 1 → testar isoladamente → MVP (reexecução cria rodada nova, serviços passam a filtrar por rodada atual, isolamento entre benchmarks confirmado)
 3. User Story 2 → testar isoladamente → confirma que resume não regride
 4. Polish (T025-T027) → confirma zero regressão em benchmarks de rodada única (o caso mais comum hoje) e valida o quickstart completo
+
+## Phase 6: Convergence
+
+- [X] T028 Adicionar teste com 3-4 chamadas consecutivas de `prepare_executions()` no mesmo benchmark, confirmando `run_number` incremental a cada rodada e que todas as rodadas anteriores permanecem preservadas e distinguíveis entre si (não só "atual" vs. "uma anterior" genérica) per spec.md Edge Cases ("reexecutado múltiplas vezes seguidas") (partial) — 4 rodadas testadas, ids nunca sobrepõem
+- [X] T029 Incluir `"run_number": benchmark.current_run_number` no `extra=` do log `"Iniciando execução do benchmark"` em `Backend/benchmarks/services/benchmark_executor.py` (`execute_all()`, linha ~145) — compromisso já registrado no Constitution Check do plan.md (Princípio III), nunca implementado, per plan.md: "Constitution Check" (partial) — suíte completa: 371 passed, 1 xfailed (era 370), zero regressão

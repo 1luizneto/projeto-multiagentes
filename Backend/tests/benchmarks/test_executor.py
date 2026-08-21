@@ -74,6 +74,36 @@ class TestBenchmarkExecutor:
         assert len(current) == executor_setup.number_of_executions
         assert all(e.run_number == 2 for e in current)
 
+    def test_reexecucoes_sucessivas_preservam_todas_as_rodadas_distintas(self, executor_setup):
+        """011c (Convergence, T028): 3ª e 4ª rodadas seguem incrementando
+        run_number normalmente, e TODAS as rodadas anteriores (não só a
+        imediatamente anterior) continuam preservadas e distinguíveis entre
+        si — spec.md Edge Cases ("reexecutado múltiplas vezes seguidas"),
+        achado F1 do /speckit-converge."""
+        executor = BenchmarkExecutor()
+        ids_por_rodada = {}
+        for rodada_esperada in range(1, 5):  # 4 rodadas: 1ª execução + 3 reexecuções
+            executor.prepare_executions(executor_setup)
+            executor_setup.refresh_from_db()
+            assert executor_setup.current_run_number == rodada_esperada
+            ids_por_rodada[rodada_esperada] = set(
+                str(e.id) for e in executor_setup.current_run_executions
+            )
+
+        # Cada rodada tem seu próprio conjunto de ids, sem sobreposição —
+        # todas as 4 continuam no banco, nunca reaproveitadas/misturadas.
+        todos_os_ids = set()
+        for ids_da_rodada in ids_por_rodada.values():
+            assert not (ids_da_rodada & todos_os_ids)
+            todos_os_ids |= ids_da_rodada
+
+        assert executor_setup.executions.count() == 4 * executor_setup.number_of_executions
+        for rodada, ids_esperados in ids_por_rodada.items():
+            ids_no_banco = set(
+                str(e.id) for e in executor_setup.executions.filter(run_number=rodada)
+            )
+            assert ids_no_banco == ids_esperados
+
     def test_primeira_execucao_nao_incrementa_run_number(self, executor_setup):
         """011c (US1, T007): 1ª chamada (benchmark nunca executou) mantém
         current_run_number == 1 — mesmo comportamento de hoje."""
