@@ -89,6 +89,55 @@ class AnalyticsService:
         }
 
     @staticmethod
+    def mann_whitney_u(times_a: list[float], times_b: list[float]) -> dict[str, Any]:
+        """020b (US1/US2, FR-001/FR-002/FR-003): teste não-paramétrico de
+        Mann-Whitney U comparando duas amostras de latência, implementado
+        com stdlib (sem scipy/numpy — research.md item 1). P-valor via
+        aproximação normal (padrão da área, sem correção de empates por
+        ora — research.md item 2). Tamanho de efeito: correlação
+        rank-biserial. Pré-condição: `len(times_a) >= 2 and len(times_b)
+        >= 2` (chamador garante isso, ver data-model.md)."""
+        n1, n2 = len(times_a), len(times_b)
+
+        # Combina as duas amostras, ordena e atribui rank médio em caso de
+        # empate (research.md item 1).
+        combined = sorted(
+            [(t, "a") for t in times_a] + [(t, "b") for t in times_b],
+            key=lambda pair: pair[0],
+        )
+        ranks = [0.0] * len(combined)
+        i = 0
+        while i < len(combined):
+            j = i
+            while j < len(combined) and combined[j][0] == combined[i][0]:
+                j += 1
+            avg_rank = (i + 1 + j) / 2.0  # ranks (i+1)..j, 1-indexados
+            for k in range(i, j):
+                ranks[k] = avg_rank
+            i = j
+
+        r1 = sum(rank for (_, group), rank in zip(combined, ranks) if group == "a")
+        u1 = r1 - n1 * (n1 + 1) / 2
+        u2 = n1 * n2 - u1
+        u = min(u1, u2)
+
+        mean_u = n1 * n2 / 2
+        std_u = math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12)
+        z = (u - mean_u) / std_u if std_u > 0 else 0.0
+        # CDF normal padrão via math.erf — sem scipy.stats.norm.
+        normal_cdf = 0.5 * (1 + math.erf(abs(z) / math.sqrt(2)))
+        p_value = min(2 * (1 - normal_cdf), 1.0)
+
+        effect_size = (1 - (2 * u) / (n1 * n2)) if n1 * n2 else 0.0
+
+        return {
+            "statistic": round(u, 4),
+            "p_value": round(p_value, 4),
+            "effect_size": round(effect_size, 4),
+            "significant": p_value < 0.05,
+        }
+
+    @staticmethod
     def get_warm_latencies(executions: list[Any]) -> list[float]:
         """020b (Foundational): extrai só os tempos de latência (segundos)
         das execuções `COMPLETED` e warm (não-cold-start) — o mesmo filtro

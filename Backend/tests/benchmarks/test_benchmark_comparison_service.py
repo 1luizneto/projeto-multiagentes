@@ -216,6 +216,97 @@ def benchmark_sem_recursos_e_qualidade(db):
     return {"benchmark": benchmark, "model": model}
 
 
+def _make_benchmark(name):
+    """020b: monta um benchmark vazio (sem execuções) com 1 modelo/1
+    perfil/1 prompt -- os testes de latency_statistical_test adicionam as
+    execuções que precisam por cima, com os response_time/is_cold_start
+    que cada cenário exige."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name=name, number_of_executions=5, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name=f"model-{name}", tag="latest", exact_version=f"sha256:{name}",
+        model_type=ModelType.TEXT, family="ollama", size="1B",
+    )
+    profile = HardwareProfile.objects.create(name=f"perfil-{name}", vcpus=2, ram_mb=2048)
+    prompt = TextPrompt.objects.create(benchmark_config=benchmark, label="q", text="Pergunta")
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+    return benchmark, model, profile, prompt
+
+
+def _add_executions(benchmark, model, profile, prompt, times, is_cold_start=False, start_attempt=1):
+    for i, t in enumerate(times, start=start_attempt):
+        Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=i, status=ExecutionStatus.COMPLETED, is_cold_start=is_cold_start,
+            response_time=t, generated_tokens=10,
+        )
+
+
+@pytest.mark.django_db
+class TestComparePerformanceLatencyStatisticalTest:
+    """020b (US1): latency_statistical_test em _compare_performance."""
+
+    def test_indisponivel_quando_um_lado_sem_amostra_warm(self):
+        """T006a: benchmark_b só tem execução de cold start (nenhuma
+        warm) -- has_sufficient_warm_samples é False, teste não roda."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Sem Warm")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Sem Warm")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [9.0], is_cold_start=True)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["available"] is False
+        assert test_result["statistic"] is None
+        assert test_result["p_value"] is None
+
+    def test_indisponivel_quando_um_lado_tem_so_uma_amostra_warm(self):
+        """T006b (achado I1 do /speckit-analyze): has_sufficient_warm_samples
+        sozinho (len > 0) NÃO é suficiente -- precisa de len >= 2 de cada
+        lado pro teste estatístico rodar."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Uma Warm")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Uma Warm")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0])  # só 1 warm
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        performance = result["metrics"]["performance"]
+        # has_sufficient_warm_samples é True (len > 0), mas isso sozinho
+        # não basta -- é exatamente o achado I1.
+        assert performance["has_sufficient_warm_samples"]["b"] is True
+        assert performance["latency_statistical_test"]["available"] is False
+
+    def test_disponivel_com_amostra_suficiente_e_favorable_inalterado(self):
+        """T007: com amostra warm suficiente (>=2) dos dois lados, o teste
+        roda e favorable de latency_seconds_mean/p95 continua exatamente
+        como já era antes desta feature (decisão de /speckit-clarify,
+        FR-007) -- o teste estatístico não influencia favorable."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Suficiente")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Suficiente")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0, 5.1, 5.2, 5.3, 5.4])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        performance = result["metrics"]["performance"]
+        test_result = performance["latency_statistical_test"]
+        assert test_result["available"] is True
+        assert test_result["statistic"] is not None
+        assert test_result["p_value"] is not None
+        # favorable continua decidido só pelo valor bruto (mean/p95), como
+        # sempre foi -- não é gateado pela significância (Clarifications).
+        assert performance["latency_seconds_mean"]["favorable"] == "a"
+        assert performance["latency_seconds_p95"]["favorable"] == "a"
+
+
 @pytest.mark.django_db
 class TestCompareResourcesQualityDisk:
     """T021 (US4): FR-005a/FR-005b/FR-005c — achado A1 do /speckit-analyze:

@@ -148,8 +148,10 @@ class BenchmarkComparisonService:
         """FR-005/FR-006/FR-006a: métricas de desempenho lado a lado,
         reaproveitando AnalyticsService.calculate_statistics (US-14/17/13b)
         sem recalcular nada do zero."""
-        stats_a = AnalyticsService.calculate_statistics(list(benchmark_a.executions.all()))
-        stats_b = AnalyticsService.calculate_statistics(list(benchmark_b.executions.all()))
+        executions_a = list(benchmark_a.executions.all())
+        executions_b = list(benchmark_b.executions.all())
+        stats_a = AnalyticsService.calculate_statistics(executions_a)
+        stats_b = AnalyticsService.calculate_statistics(executions_b)
 
         # FR-006a: quando qualquer um dos dois lados não tem amostra warm
         # suficiente, o 0.0 que calculate_statistics já retorna pra
@@ -158,6 +160,23 @@ class BenchmarkComparisonService:
         warm_a = stats_a["has_sufficient_warm_samples"]
         warm_b = stats_b["has_sufficient_warm_samples"]
         insufficient_warm_sample = not (warm_a and warm_b)
+
+        # 020b (US1, FR-001/FR-006): teste de Mann-Whitney U na latência.
+        # Gate correto é len >= 2 de cada lado — has_sufficient_warm_samples
+        # sozinho é só len > 0 e NÃO basta (achado I1 do /speckit-analyze).
+        times_a = AnalyticsService.get_warm_latencies(executions_a)
+        times_b = AnalyticsService.get_warm_latencies(executions_b)
+        if len(times_a) >= 2 and len(times_b) >= 2:
+            mw_result = AnalyticsService.mann_whitney_u(times_a, times_b)
+            latency_statistical_test = {"available": True, **mw_result}
+        else:
+            latency_statistical_test = {
+                "available": False,
+                "statistic": None,
+                "p_value": None,
+                "effect_size": None,
+                "significant": None,
+            }
 
         def _favorable_perf(value_a, value_b, higher_is_better):
             if insufficient_warm_sample:
@@ -184,6 +203,9 @@ class BenchmarkComparisonService:
                     higher_is_better=False,
                 ),
             },
+            # 020b: campo aditivo — nunca influencia o `favorable` acima
+            # (decisão de /speckit-clarify, FR-007).
+            "latency_statistical_test": latency_statistical_test,
             "throughput_tps_mean": {
                 "a": stats_a["throughput_tps"]["mean"],
                 "b": stats_b["throughput_tps"]["mean"],

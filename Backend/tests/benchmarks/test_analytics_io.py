@@ -103,6 +103,34 @@ class TestAnalyticsService:
         assert stats["warm_sample_size"] == 2
         assert stats["has_sufficient_warm_samples"] is True
 
+    def test_mann_whitney_u_amostras_claramente_diferentes(self):
+        """020b (US1, T004, FR-001/FR-002): duas amostras completamente
+        separadas (todo A < todo B) -> U mínimo possível, p-valor baixo,
+        significativo. Valores conferidos à mão (research.md item 1)."""
+        times_a = [1.0, 2.0, 3.0, 4.0, 5.0]
+        times_b = [10.0, 11.0, 12.0, 13.0, 14.0]
+
+        result = AnalyticsService.mann_whitney_u(times_a, times_b)
+
+        assert result["statistic"] == 0.0
+        assert result["p_value"] < 0.05
+        assert result["significant"] is True
+        assert result["effect_size"] == 1.0  # separação máxima
+
+    def test_mann_whitney_u_amostras_identicas_nao_significativo(self):
+        """020b (US1, T005, FR-001/FR-002): duas amostras idênticas -> sem
+        diferença nenhuma, p-valor máximo (1.0), não significativo, efeito
+        zero. Valores conferidos à mão (research.md item 1)."""
+        times_a = [1.0, 2.0, 3.0, 4.0, 5.0]
+        times_b = [1.0, 2.0, 3.0, 4.0, 5.0]
+
+        result = AnalyticsService.mann_whitney_u(times_a, times_b)
+
+        assert result["statistic"] == 12.5
+        assert result["p_value"] == 1.0
+        assert result["significant"] is False
+        assert result["effect_size"] == 0.0
+
     def test_get_warm_latencies_filtra_completed_e_warm(self):
         """020b (Foundational, T002): só tempos de execuções COMPLETED e
         warm (não-cold-start) entram — mesmo filtro que calculate_statistics
