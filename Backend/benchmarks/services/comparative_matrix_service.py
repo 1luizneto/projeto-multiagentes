@@ -18,11 +18,20 @@ from benchmarks.services.analytics_service import AnalyticsService
 
 
 class ComparativeMatrixService:
+    # Eixo -> chave da métrica na célula, e se "menor é melhor" (research.md
+    # item 2) — latência e recurso são "menor é melhor"; qualidade é "maior
+    # é melhor".
+    _AXIS_METRIC_KEYS = {
+        "latencia": "latency_seconds_median",
+        "qualidade": "quality_score_mean",
+        "recurso": "resource_peak_ram_mb",
+    }
+    _LOWER_IS_BETTER = {"latencia", "recurso"}
+
     def build_matrix(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        """US1 (FR-001/FR-002/FR-003): monta a matriz comparativa — uma
-        célula por combinação modelo x perfil presente no benchmark.
-        `pareto_axes`/`pareto_optimal` ficam vazios/`None` nesta fase — o
-        cálculo de Pareto é responsabilidade de `_apply_pareto` (US2)."""
+        """US1 (FR-001/FR-002/FR-003) + US2 (FR-004/FR-005/FR-006/FR-008):
+        monta a matriz comparativa — uma célula por combinação modelo x
+        perfil presente no benchmark — e sinaliza quais são Pareto-ótimas."""
         executions = list(
             benchmark.executions.select_related("model", "hardware_profile")
         )
@@ -32,10 +41,11 @@ class ComparativeMatrixService:
             self._build_cell(model_id, hardware_profile_id, group_executions)
             for (model_id, hardware_profile_id), group_executions in groups.items()
         ]
+        pareto_axes = self._apply_pareto(cells)
 
         return {
             "benchmark_id": str(benchmark.id),
-            "pareto_axes": [],
+            "pareto_axes": pareto_axes,
             "cells": cells,
         }
 
@@ -93,3 +103,63 @@ class ComparativeMatrixService:
             "resource_peak_ram_mb": peak_ram_mb,
             "pareto_optimal": None,
         }
+
+    @classmethod
+    def _apply_pareto(cls, cells: list[dict[str, Any]]) -> list[str]:
+        """US2 (FR-004/FR-005/FR-006): decide os eixos (2 ou 3, research.md
+        item 3) e marca `pareto_optimal` em cada célula, em memória
+        (mutação direta dos dicts já montados por `_build_cell`). Só
+        participam do cálculo as células com todos os eixos escolhidos
+        disponíveis (research.md item 4, generalizado além da qualidade) —
+        as demais ficam com `pareto_optimal: None` (fora do cálculo, nunca
+        `False`)."""
+        axes = cls._determine_axes(cells)
+
+        for cell in cells:
+            if not cls._participates(cell, axes):
+                cell["pareto_optimal"] = None
+                continue
+            dominated = any(
+                other is not cell
+                and cls._participates(other, axes)
+                and cls._dominates(other, cell, axes)
+                for other in cells
+            )
+            cell["pareto_optimal"] = not dominated
+
+        return axes
+
+    @classmethod
+    def _determine_axes(cls, cells: list[dict[str, Any]]) -> list[str]:
+        has_quality = any(
+            cell["status"] == "dados_disponiveis" and cell["quality_score_mean"] is not None
+            for cell in cells
+        )
+        if has_quality:
+            return ["latencia", "qualidade", "recurso"]
+        return ["latencia", "recurso"]
+
+    @classmethod
+    def _participates(cls, cell: dict[str, Any], axes: list[str]) -> bool:
+        if cell["status"] != "dados_disponiveis":
+            return False
+        return all(cell[cls._AXIS_METRIC_KEYS[axis]] is not None for axis in axes)
+
+    @classmethod
+    def _goodness(cls, cell: dict[str, Any], axis: str) -> float:
+        value = cell[cls._AXIS_METRIC_KEYS[axis]]
+        return -value if axis in cls._LOWER_IS_BETTER else value
+
+    @classmethod
+    def _dominates(cls, a: dict[str, Any], b: dict[str, Any], axes: list[str]) -> bool:
+        """`a` domina `b`: ao menos tão boa quanto `b` em todos os eixos, e
+        estritamente melhor em pelo menos um (dominância estrita — um
+        empate exato em todos os eixos NÃO é dominância, research.md
+        item 2 / FR-008)."""
+        at_least_as_good = all(
+            cls._goodness(a, axis) >= cls._goodness(b, axis) for axis in axes
+        )
+        strictly_better_somewhere = any(
+            cls._goodness(a, axis) > cls._goodness(b, axis) for axis in axes
+        )
+        return at_least_as_good and strictly_better_somewhere

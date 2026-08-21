@@ -83,18 +83,18 @@ Toda a feature fica em `Backend/`:
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T012 [P] [US2] Teste: `build_matrix()` com a combinação A melhor que B em latência, qualidade E recurso (dominância total) marca A `pareto_optimal: true` e B `pareto_optimal: false`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T013 [P] [US2] Teste: `build_matrix()` com A e B em trade-off (A com latência menor, B com qualidade maior — nenhuma domina a outra) marca ambas `pareto_optimal: true`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T014 [US2] Teste: benchmark onde nenhuma célula tem qualidade avaliada retorna `pareto_axes: ["latencia", "recurso"]`, com `pareto_optimal` calculado usando só esses 2 eixos para todas as células com esses dados, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T015 [US2] Teste: benchmark com avaliação parcial (algumas células com qualidade, outras sem) retorna `pareto_axes: ["latencia", "qualidade", "recurso"]`; células sem qualidade ficam `pareto_optimal: null` (fora do cálculo, `/speckit-clarify`), as demais são comparadas normalmente nos 3 eixos, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T016 [P] [US2] Teste: `build_matrix()` com duas células com métricas idênticas em todos os eixos de `pareto_axes` (empate exato, spec.md Edge Cases/FR-008) marca ambas `pareto_optimal: true` — achado E1 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T017 [US2] Teste: `build_matrix()` com uma matriz de uma única combinação modelo × perfil marca essa célula `pareto_optimal: true` sem erro (spec.md Edge Cases — trivialmente Pareto-ótima) — achado E2 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
-- [ ] T018 [US2] Teste: `build_matrix()` com uma célula sem amostra warm suficiente (latência indisponível) ou sem recurso disponível, quando `pareto_axes` inclui esse eixo por causa de outras células, marca essa célula `pareto_optimal: null` (fora do cálculo — generalização de research.md item 4 pra além da qualidade) — achado E3 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T012 [P] [US2] Teste: `build_matrix()` com a combinação A melhor que B em latência, qualidade E recurso (dominância total) marca A `pareto_optimal: true` e B `pareto_optimal: false`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T013 [P] [US2] Teste: `build_matrix()` com A e B em trade-off (A com latência menor, B com qualidade maior — nenhuma domina a outra) marca ambas `pareto_optimal: true`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T014 [US2] Teste: benchmark onde nenhuma célula tem qualidade avaliada retorna `pareto_axes: ["latencia", "recurso"]`, com `pareto_optimal` calculado usando só esses 2 eixos para todas as células com esses dados, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T015 [US2] Teste: benchmark com avaliação parcial (algumas células com qualidade, outras sem) retorna `pareto_axes: ["latencia", "qualidade", "recurso"]`; células sem qualidade ficam `pareto_optimal: null` (fora do cálculo, `/speckit-clarify`), as demais são comparadas normalmente nos 3 eixos, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T016 [P] [US2] Teste: `build_matrix()` com duas células com métricas idênticas em todos os eixos de `pareto_axes` (empate exato, spec.md Edge Cases/FR-008) marca ambas `pareto_optimal: true` — achado E1 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T017 [US2] Teste: `build_matrix()` com uma matriz de uma única combinação modelo × perfil marca essa célula `pareto_optimal: true` sem erro (spec.md Edge Cases — trivialmente Pareto-ótima) — achado E2 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T018 [US2] Teste: `build_matrix()` com uma célula sem amostra warm suficiente (latência indisponível) ou sem recurso disponível, quando `pareto_axes` inclui esse eixo por causa de outras células, marca essa célula `pareto_optimal: null` (fora do cálculo — generalização de research.md item 4 pra além da qualidade) — achado E3 do `/speckit-analyze`, em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] Implementar em `ComparativeMatrixService` (`Backend/benchmarks/services/comparative_matrix_service.py`): decisão de `pareto_axes` (2 vs. 3 eixos, research.md item 3), conversão de cada eixo pra "pontuação de bondade" (research.md item 2), e cálculo de dominância O(n²) entre as células participantes (só as com todos os eixos de `pareto_axes` disponíveis, research.md itens 1 e 4 — dominância estrita, empate não exclui ninguém) — popula `pareto_axes` e `pareto_optimal` em `build_matrix()` (depends on T009, T012-T018 existirem como testes falhando)
-- [ ] T020 [US2] Rodar T012-T018 e confirmar que passam (depends on T019)
+- [X] T019 [US2] Implementar em `ComparativeMatrixService` (`Backend/benchmarks/services/comparative_matrix_service.py`): decisão de `pareto_axes` (2 vs. 3 eixos, research.md item 3), conversão de cada eixo pra "pontuação de bondade" (research.md item 2), e cálculo de dominância O(n²) entre as células participantes (só as com todos os eixos de `pareto_axes` disponíveis, research.md itens 1 e 4 — dominância estrita, empate não exclui ninguém) — popula `pareto_axes` e `pareto_optimal` em `build_matrix()` (depends on T009, T012-T018 existirem como testes falhando). T004 (US1) teve sua asserção `pareto_optimal is None` removida — deixou de fazer sentido com o Pareto implementado, comportamento agora coberto por esta fase
+- [X] T020 [US2] Rodar T012-T018 e confirmar que passam (depends on T019) — 12/12 em `test_comparative_matrix_service.py`
 
 **Checkpoint**: User Stories 1 e 2 completas — matriz com marcação de Pareto funcionando.
 
@@ -108,11 +108,11 @@ Toda a feature fica em `Backend/`:
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T021 [US3] Teste: `build_matrix()` com uma combinação modelo × perfil onde todas as execuções falharam ou tiveram timeout (zero `COMPLETED`) retorna essa célula com `status: "sem_dados"`, `latency_seconds_median`/`quality_score_mean`/`resource_peak_ram_mb`/`pareto_optimal` todos `null`, sem afetar as demais células do benchmark (FR-007), em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
+- [X] T021 [US3] Teste: `build_matrix()` com uma combinação modelo × perfil onde todas as execuções falharam ou tiveram timeout (zero `COMPLETED`) retorna essa célula com `status: "sem_dados"`, `latency_seconds_median`/`quality_score_mean`/`resource_peak_ram_mb`/`pareto_optimal` todos `null`, sem afetar as demais células do benchmark (FR-007), em `Backend/tests/benchmarks/test_comparative_matrix_service.py`
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] Rodar T021 contra a implementação já existente de T009/T019 (que, seguindo `data-model.md`, já deveria tratar zero execuções `COMPLETED` como `status: "sem_dados"` e excluir a célula do cálculo de Pareto) e confirmar que passa sem código adicional; se falhar, ajustar `Backend/benchmarks/services/comparative_matrix_service.py` (depends on T009, T019, T021)
+- [X] T022 [US3] Rodar T021 contra a implementação já existente de T009/T019 (que, seguindo `data-model.md`, já deveria tratar zero execuções `COMPLETED` como `status: "sem_dados"` e excluir a célula do cálculo de Pareto) e confirmar que passa sem código adicional; se falhar, ajustar `Backend/benchmarks/services/comparative_matrix_service.py` (depends on T009, T019, T021) — confirmado: passou de primeira, sem nenhum código adicional
 
 **Checkpoint**: Todas as user stories completas.
 
@@ -120,8 +120,8 @@ Toda a feature fica em `Backend/`:
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T023 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar zero regressão — em particular que nenhum endpoint/serviço já existente (US-20a/US-21/US-22) foi alterado
-- [ ] T024 Rodar a validação completa de `quickstart.md`: os 4 cenários via testes automatizados equivalentes (depends on T001-T023); checagem manual via Postman/curl de `GET .../matriz-comparativa/` fica por sua conta, como de costume
+- [X] T023 [P] Rodar a suíte completa (`cd Backend && venv\Scripts\python.exe -m pytest -q`) e confirmar zero regressão — em particular que nenhum endpoint/serviço já existente (US-20a/US-21/US-22) foi alterado — confirmado: 354 passed, 1 xfailed (era 339 passed, 1 xfailed antes desta feature — +15 testes novos, zero regressão)
+- [X] T024 Rodar a validação completa de `quickstart.md`: os 4 cenários via testes automatizados equivalentes (depends on T001-T023); checagem manual via Postman/curl de `GET .../matriz-comparativa/` fica por sua conta, como de costume — cenário 1 = T004, cenário 2 = T012, cenário 3 = T014, cenário 4 = T021
 
 ---
 
