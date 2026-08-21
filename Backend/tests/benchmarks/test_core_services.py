@@ -52,9 +52,46 @@ class TestOllamaService:
         
         assert response["response"] == "Olá!"
         assert response["eval_count"] == 5
+        # US-13b: keep_alive agora é sempre repassado explicitamente
+        # (None por padrão, quando o chamador não especifica).
         mock_ollama_module.generate.assert_called_once_with(
-            model="llama3:latest", prompt="Diga oi", options={}, stream=False
+            model="llama3:latest", prompt="Diga oi", options={}, stream=False,
+            keep_alive=None,
         )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_generate_response_repassa_keep_alive(self, mock_ollama_module):
+        """US-13b (US3): quando o chamador especifica keep_alive, ele chega
+        até o client do Ollama sem alteração."""
+        mock_ollama_module.generate.return_value = {"response": "Olá!", "eval_count": 5}
+
+        service = OllamaService()
+        service.generate_response("llama3:latest", "Diga oi", keep_alive=-1)
+
+        mock_ollama_module.generate.assert_called_once_with(
+            model="llama3:latest", prompt="Diga oi", options={}, stream=False,
+            keep_alive=-1,
+        )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_unload_model_chama_generate_com_keep_alive_zero(self, mock_ollama_module):
+        """US-13b (FR-004a): unload_model descarrega o modelo sem rodar
+        inferência — generate com keep_alive=0 e sem prompt."""
+        service = OllamaService()
+        service.unload_model("llama3:latest")
+
+        mock_ollama_module.generate.assert_called_once_with(
+            model="llama3:latest", keep_alive=0,
+        )
+
+    @patch("benchmarks.services.ollama_service.ollama")
+    def test_unload_model_falha_e_best_effort(self, mock_ollama_module):
+        """US-13b (FR-004a): uma falha ao descarregar não deve propagar —
+        best-effort, só loga e segue."""
+        mock_ollama_module.generate.side_effect = Exception("modelo já descarregado")
+
+        service = OllamaService()
+        service.unload_model("llama3:latest")  # não deve levantar exceção
 
 
 @pytest.mark.django_db
@@ -77,6 +114,31 @@ class TestModelFactory:
         assert model.model_type == ModelType.TEXT
         assert model.is_downloaded is True
         assert model.exact_version == "sha256:123"
+
+    @patch("benchmarks.services.model_factory.OllamaService")
+    def test_create_model_normaliza_digest_sem_prefixo_sha256(self, mock_service_class):
+        """Bug real: em produção o `ollama list()` devolve o digest SEM o
+        prefixo 'sha256:' (visto em teste manual). O ModelFactory precisa
+        normalizar isso na gravação, senão SlmModel.get_exact_version()
+        monta uma referência de modelo inválida pro Ollama (404 na hora de
+        executar o benchmark)."""
+        mock_service = mock_service_class.return_value
+        mock_service.get_model_info.return_value = {
+            "details": {"family": "gemma3", "families": ["gemma3"]}
+        }
+        mock_service.list_models.return_value = [
+            {"name": "gemma3:1b", "digest": "8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc", "size": 999890000}
+        ]
+
+        factory = ModelFactory(ollama_service=mock_service)
+        model = factory.create_ollama_model("gemma3:1b")
+
+        assert model.exact_version == (
+            "sha256:8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc"
+        )
+        assert model.get_exact_version() == (
+            "gemma3@sha256:8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc"
+        )
 
     @patch("benchmarks.services.model_factory.OllamaService")
     def test_create_multimodal_model(self, mock_service_class):

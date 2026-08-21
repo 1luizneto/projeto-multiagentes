@@ -47,6 +47,17 @@ class Execution(models.Model):
     )
     error = models.TextField(null=True, blank=True)
     detailed_log = models.TextField(null=True, blank=True)
+    is_cold_start = models.BooleanField(
+        null=True,
+        blank=True,
+        help_text=(
+            "True = primeira inferência bem-sucedida do modelo no ciclo de"
+            " vida atual do container restrito do perfil (cold start)."
+            " False = inferência bem-sucedida com o modelo já residente"
+            " (warm inference). None = não se aplica (status diferente de"
+            " COMPLETED)."
+        ),
+    )
 
     class Meta:
         verbose_name = "Execução"

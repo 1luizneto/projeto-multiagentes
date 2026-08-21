@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from benchmarks.models import (
     BenchmarkConfig,
+    Execution,
     ExecutionStatus,
     FileFormat,
     GenerationParameters,
@@ -16,6 +17,7 @@ from benchmarks.services import (
     ConfigurationExporter,
     ConfigurationImporter,
 )
+from ollama_metrics.models import ResourceUsageSample
 
 
 @pytest.fixture
@@ -68,29 +70,178 @@ class TestAnalyticsService:
         assert result["exact_match"] is False
 
     def test_calculate_statistics_with_mocked_executions(self):
+        # US-13b: is_cold_start=False explícito -> ambas contam como warm na
+        # amostra de latência/throughput (sem isso, um MagicMock sem
+        # is_cold_start configurado não é `is False`, e ficaria de fora).
         exec1 = MagicMock(
             status=ExecutionStatus.COMPLETED,
             response_time=1.0,
             generated_tokens=10,
+            is_cold_start=False,
         )
         exec2 = MagicMock(
             status=ExecutionStatus.COMPLETED,
             response_time=2.0,
             generated_tokens=20,
+            is_cold_start=False,
         )
         exec3 = MagicMock(
             status=ExecutionStatus.FAILED,
             response_time=None,
             generated_tokens=None,
+            is_cold_start=None,
         )
 
         stats = AnalyticsService.calculate_statistics([exec1, exec2, exec3])
-        
+
         assert stats["sample_size"] == 3
         assert stats["successful_executions"] == 2
         assert stats["latency_seconds"]["mean"] == 1.5
         assert stats["throughput_tps"]["mean"] == 10.0  # (10/1 + 20/2) / 2
         assert stats["latency_seconds"]["p95"] == 2.0
+        assert stats["cold_start_count"] == 0
+        assert stats["warm_sample_size"] == 2
+        assert stats["has_sufficient_warm_samples"] is True
+
+    def test_calculate_statistics_exclui_cold_start_da_latencia(self):
+        """US-13b (US2): a execução de cold start (bem mais lenta) não deve
+        contaminar mean/p95 da amostra de latência — só as warm entram."""
+        cold = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=10.0,
+            generated_tokens=10,
+            is_cold_start=True,
+        )
+        warm_1 = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=1.0,
+            generated_tokens=10,
+            is_cold_start=False,
+        )
+        warm_2 = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=1.2,
+            generated_tokens=12,
+            is_cold_start=False,
+        )
+
+        stats = AnalyticsService.calculate_statistics([cold, warm_1, warm_2])
+
+        # Sucesso continua contando as 3 (cold + warm) — só a latência exclui.
+        assert stats["successful_executions"] == 3
+        assert stats["cold_start_count"] == 1
+        assert stats["warm_sample_size"] == 2
+        assert stats["has_sufficient_warm_samples"] is True
+        # Se a cold (10s) entrasse na média, "mean" seria bem maior que 1.1.
+        assert stats["latency_seconds"]["mean"] == 1.1
+        assert stats["latency_seconds"]["max"] == 1.2
+        assert stats["latency_seconds"]["p95"] == 1.2
+
+    def test_calculate_statistics_sinaliza_amostra_warm_insuficiente(self):
+        """US-13b (US2, FR-008): célula com N=1 — a única execução é cold
+        start; não há amostra warm nenhuma, e isso precisa ficar explícito
+        em vez de latency_seconds aparecer zerado como se fosse real."""
+        cold_only = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=8.5,
+            generated_tokens=15,
+            is_cold_start=True,
+        )
+
+        stats = AnalyticsService.calculate_statistics([cold_only])
+
+        assert stats["successful_executions"] == 1
+        assert stats["cold_start_count"] == 1
+        assert stats["warm_sample_size"] == 0
+        assert stats["has_sufficient_warm_samples"] is False
+        # latency_seconds continua presente na resposta (não quebra o
+        # formato), mas zerado — has_sufficient_warm_samples é quem avisa
+        # que isso não é uma medição real.
+        assert stats["latency_seconds"]["mean"] == 0.0
+
+    def test_success_rate_continua_incluindo_cold_start(self):
+        """US-13b (US2): regressão explícita — sucesso/falha é uma dimensão
+        independente de cold/warm; uma célula cuja única execução foi cold
+        start continua contando como 100% de sucesso (só a AMOSTRA DE
+        LATÊNCIA exclui cold start, não a taxa de sucesso)."""
+        cold = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=9.0,
+            generated_tokens=10,
+            is_cold_start=True,
+        )
+        warm = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=1.0,
+            generated_tokens=10,
+            is_cold_start=False,
+        )
+
+        stats = AnalyticsService.calculate_statistics([cold, warm])
+
+        # As 2 contam como sucesso (cold + warm) -> 100%, não 50%.
+        assert stats["successful_executions"] == 2
+        assert stats["sample_size"] == 2
+        assert stats["success_rate"] == 100.0
+        # Só a amostra de latência exclui a cold.
+        assert stats["warm_sample_size"] == 1
+        assert stats["cold_start_count"] == 1
+
+
+@pytest.mark.django_db
+class TestAggregateResourceUsage:
+    """T019 (US-21/US4): AnalyticsService.aggregate_resource_usage."""
+
+    def test_agrega_pico_de_ram_e_media_de_cpu(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1", peak_ram_mb=1000.0, avg_cpu_percent=40.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+        ResourceUsageSample.objects.create(
+            execution_id="exec-2", peak_ram_mb=1800.0, avg_cpu_percent=60.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1", "exec-2"])
+
+        assert result["available"] is True
+        assert result["peak_ram_mb"] == 1800.0  # max, não média
+        assert result["avg_cpu_percent"] == 50.0  # média das médias
+
+    def test_agrega_clock_temperatura_e_throttling(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1", peak_ram_mb=1000.0, avg_cpu_percent=40.0,
+            avg_cpu_freq_mhz=2400.0, avg_temperature_celsius=60.0,
+            throttling_suspected=False,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+        ResourceUsageSample.objects.create(
+            execution_id="exec-2", peak_ram_mb=1200.0, avg_cpu_percent=45.0,
+            avg_cpu_freq_mhz=2000.0, avg_temperature_celsius=70.0,
+            throttling_suspected=True,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1", "exec-2"])
+
+        assert result["avg_cpu_freq_mhz"] == 2200.0
+        assert result["avg_temperature_celsius"] == 65.0
+        # Qualquer amostra com throttling suspeito -> sinaliza no agregado.
+        assert result["throttling_suspected"] is True
+
+    def test_retorna_available_false_quando_nao_ha_amostra(self):
+        result = AnalyticsService.aggregate_resource_usage(["exec-inexistente"])
+        assert result == {"available": False}
+
+    def test_retorna_available_false_quando_todas_sao_unavailable(self):
+        ResourceUsageSample.objects.create(
+            execution_id="exec-1",
+            sampling_method=ResourceUsageSample.SamplingMethod.UNAVAILABLE,
+        )
+
+        result = AnalyticsService.aggregate_resource_usage(["exec-1"])
+
+        assert result == {"available": False}
 
 
 @pytest.mark.django_db
@@ -147,6 +298,51 @@ class TestConfigurationImporter:
         assert benchmark.number_of_executions == 10
         assert benchmark.generation_parameters.temperature == 0.7
         assert benchmark.snapshot is not None
+
+    @patch("benchmarks.services.configuration_importer.ModelFactory")
+    def test_import_aceita_numero_execucoes_par_ou_abaixo_do_minimo(
+        self, mock_factory_class, valid_import_payload
+    ):
+        """007 (FR-008): a regra de número de execuções ímpar/mínimo 5 vive
+        no BenchmarkSerializer (US1/US2), não no model — ConfigurationImporter
+        cria o BenchmarkConfig direto via .objects.create(), sem passar pelo
+        serializer, então um arquivo importado com valor par ou abaixo do
+        mínimo (ex.: de antes desta regra existir) continua sendo aceito
+        normalmente, como restauração de dado existente."""
+        real_model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:12345", family="ollama", size="7B"
+        )
+        mock_factory = mock_factory_class.return_value
+        mock_factory.create_ollama_model.return_value = real_model
+
+        importer = ConfigurationImporter()
+
+        payload_par = {**valid_import_payload, "benchmark_name": "Imported Par", "number_of_executions": 4}
+        benchmark_par = importer.import_from_json(json.dumps(payload_par))
+        assert benchmark_par.number_of_executions == 4
+
+        payload_baixo = {**valid_import_payload, "benchmark_name": "Imported Baixo", "number_of_executions": 1}
+        benchmark_baixo = importer.import_from_json(json.dumps(payload_baixo))
+        assert benchmark_baixo.number_of_executions == 1
+
+    @patch("benchmarks.services.configuration_importer.ModelFactory")
+    def test_prompts_importados_persistem_na_biblioteca(self, mock_factory_class, valid_import_payload):
+        """T014 (006c/US2): prompt de um manifesto importado passa a
+        existir também na biblioteca (mesma regra do prompt criado inline
+        via API, FR-008), além da cópia pertencente ao benchmark importado."""
+        real_model = SlmModel.objects.create(
+            name="llama3", tag="latest", exact_version="sha256:12345", family="ollama", size="7B"
+        )
+        mock_factory = mock_factory_class.return_value
+        mock_factory.create_ollama_model.return_value = real_model
+
+        importer = ConfigurationImporter()
+        benchmark = importer.import_from_json(json.dumps(valid_import_payload))
+
+        assert TextPrompt.objects.library().filter(label="q1").exists()
+        copia = benchmark.prompts.get(label="q1")
+        assert copia.source_prompt_id is not None
+        assert copia.source_prompt.is_library_prompt is True
 
     @patch("benchmarks.services.configuration_importer.ModelFactory")
     def test_sha256_divergence_blocks_import(self, mock_factory_class, valid_import_payload):

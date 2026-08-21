@@ -1,62 +1,131 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Activity, Trash2, Cpu, BrainCircuit, Target, CheckCircle2, BarChart, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Activity,
+  Trash2,
+  Cpu,
+  BrainCircuit,
+  Target,
+  CheckCircle2,
+  BarChart,
+  Loader2,
+} from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { fetchAPI } from "@/lib/api"; // <-- Ajuste o caminho
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { fetchAPI } from "@/lib/api";
 
-export default function BenchmarkDetailsPage({ params }: { params: { id: string } }) {
+type ExecutionRow = {
+  id: string;
+  status: string;
+  model_name?: string;
+  hardware_profile_name?: string;
+  prompt_label?: string;
+  generated_response?: string | null;
+  response_time?: number | null;
+  generated_tokens?: number | null;
+  error?: string | null;
+  detailed_log?: string | null;
+  attempt_number?: number;
+  created_at?: string;
+  metrics?: Record<string, unknown>;
+};
+
+function formatLogLine(ex: ExecutionRow) {
+  const stamp = ex.created_at
+    ? new Date(ex.created_at).toLocaleTimeString("pt-BR", { hour12: false })
+    : "--:--:--";
+  if (ex.detailed_log) return `${stamp} ${ex.detailed_log}`;
+  if (ex.error) return `${stamp} [${ex.status}] ${ex.model_name ?? "model"} · ${ex.error}`;
+  if (ex.status === "RUNNING") return `${stamp} [${ex.hardware_profile_name ?? "perfil"}] ${ex.model_name ?? "model"} · inferência em andamento`;
+  if (ex.status === "PENDING") return `${stamp} aguardando célula ${ex.prompt_label ?? ""} #${ex.attempt_number ?? 0}`;
+  if (ex.status === "COMPLETED") {
+    const tps =
+      ex.generated_tokens && ex.response_time
+        ? (ex.generated_tokens / ex.response_time).toFixed(1)
+        : "—";
+    return `${stamp} [${ex.hardware_profile_name ?? "perfil"}] ${ex.model_name ?? "model"} · ${tps} tok/s · ttft ${ex.response_time ? `${(ex.response_time * 1000).toFixed(0)}ms` : "—"}`;
+  }
+  return `${stamp} ${ex.status} ${ex.model_name ?? ""}`;
+}
+
+export default function BenchmarkDetailsPage() {
   const router = useRouter();
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
 
-  const [config, setConfig] = useState<any>(null);
+  const [config, setConfig] = useState<{
+    name: string;
+    status: string;
+    slm_models?: string[];
+    hardware_profiles?: number[];
+    generation_parameters?: unknown;
+  } | null>(null);
   const [modelsMap, setModelsMap] = useState<Record<string, string>>({});
   const [hardwareMap, setHardwareMap] = useState<Record<string, string>>({});
-
-  const [resultados, setResultados] = useState<any>(null);
-  const [progresso, setProgresso] = useState<any>(null);
-
+  const [resultados, setResultados] = useState<{
+    analytics?: {
+      throughput_tps?: { mean?: number; max?: number };
+      latency_seconds?: { mean?: number };
+      success_rate?: number;
+    };
+    avg_latency?: number;
+    throughput?: number;
+    success_rate?: number;
+  } | null>(null);
+  const [progresso, setProgresso] = useState<{
+    percentage?: number;
+    completed?: number;
+    total?: number;
+    total_executions?: number;
+    skipped?: number;
+    failed?: number;
+    pending?: number;
+    status?: string;
+  } | null>(null);
+  const [executions, setExecutions] = useState<ExecutionRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadDependencies = async () => {
     try {
       const [models, hw] = await Promise.all([
         fetchAPI("/benchmarks/modelos/"),
-        fetchAPI("/hardware-profiles/")
+        fetchAPI("/hardware-profiles/"),
       ]);
       if (models) {
-        setModelsMap(models.reduce((acc: any, i: any) => ({ ...acc, [i.id]: i.name }), {}));
+        setModelsMap(models.reduce((acc: Record<string, string>, i: { id: string; name: string }) => ({ ...acc, [i.id]: i.name }), {}));
       }
       if (hw) {
-        setHardwareMap(hw.reduce((acc: any, i: any) => ({ ...acc, [i.id]: i.name }), {}));
+        setHardwareMap(hw.reduce((acc: Record<string, string>, i: { id: number; name: string }) => ({ ...acc, [i.id]: i.name }), {}));
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      /* ignore */
     }
   };
 
   const loadData = async () => {
+    if (!id) return;
     try {
-      const configData = await fetchAPI(`/benchmarks/benchmarks/${params.id}/`);
+      const configData = await fetchAPI(`/benchmarks/benchmarks/${id}/`);
       setConfig(configData);
+      const [prog, cells] = await Promise.all([
+        fetchAPI(`/benchmarks/benchmarks/${id}/progresso/`).catch(() => null),
+        fetchAPI(`/benchmarks/execucoes/?benchmark=${id}`).catch(() => []),
+      ]);
+      if (prog) setProgresso(prog);
+      if (Array.isArray(cells)) setExecutions(cells);
 
       if (configData.status === "COMPLETED") {
         try {
-          const res = await fetchAPI(`/benchmarks/benchmarks/${params.id}/resultados/`);
+          const res = await fetchAPI(`/benchmarks/benchmarks/${id}/resultados/`);
           if (res) setResultados(res);
-        } catch (e) {
-          console.error("Resultados ainda indisponíveis", e);
-        }
-      } else if (configData.status === "RUNNING") {
-        try {
-          const prog = await fetchAPI(`/benchmarks/benchmarks/${params.id}/progresso/`);
-          if (prog) setProgresso(prog);
-        } catch (e) {
-          console.error("Progresso indisponível", e);
+        } catch {
+          /* ignore */
         }
       }
     } catch (error) {
@@ -68,166 +137,268 @@ export default function BenchmarkDetailsPage({ params }: { params: { id: string 
 
   useEffect(() => {
     loadDependencies().then(() => loadData());
-    const interval = setInterval(() => {
-      if (config && config.status === "RUNNING") loadData();
-    }, 5000);
+  }, [id]);
+
+  useEffect(() => {
+    if (!id || config?.status !== "RUNNING") return;
+    const interval = setInterval(loadData, 2500);
     return () => clearInterval(interval);
-  }, [params.id, config?.status]);
+  }, [id, config?.status]);
 
   const handleDelete = async () => {
-    if (!confirm("Tem certeza que deseja apagar?")) return;
+    if (!confirm("Apagar este benchmark?")) return;
     try {
-      await fetchAPI(`/benchmarks/benchmarks/${params.id}/`, { method: "DELETE" });
+      await fetchAPI(`/benchmarks/benchmarks/${id}/`, { method: "DELETE" });
       router.push("/benchmarks");
-    } catch (error) {
+    } catch {
       alert("Erro ao excluir.");
     }
   };
 
-  if (isLoading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 text-primary animate-spin" /></div>;
-  if (!config) return <div className="text-center p-12 font-mono">Benchmark não encontrado.</div>;
+  const logs = useMemo(() => {
+    const lines = [...executions]
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+      .map(formatLogLine);
+    if (config?.status === "RUNNING" && lines.length === 0) {
+      return ["runner: sessão iniciada · aguardando primeira célula"];
+    }
+    return lines.slice(-24);
+  }, [executions, config?.status]);
+
+  const ranked = useMemo(() => {
+    const map = new Map<string, { model: string; profile: string; tps: number[]; ttft: number[]; ram: number[]; oom: boolean }>();
+    for (const ex of executions) {
+      const key = `${ex.model_name}|${ex.hardware_profile_name}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          model: ex.model_name || "—",
+          profile: ex.hardware_profile_name || "—",
+          tps: [],
+          ttft: [],
+          ram: [],
+          oom: false,
+        });
+      }
+      const row = map.get(key)!;
+      if (ex.status === "FAILED" && /oom/i.test(ex.error || "")) row.oom = true;
+      if (ex.response_time && ex.generated_tokens) row.tps.push(ex.generated_tokens / ex.response_time);
+      if (ex.response_time) row.ttft.push(ex.response_time);
+      const ram = Number(ex.metrics?.ram_peak_gb ?? ex.metrics?.ram_gb ?? NaN);
+      if (!Number.isNaN(ram)) row.ram.push(ram);
+    }
+    return [...map.values()]
+      .map((r) => ({
+        ...r,
+        tpsAvg: r.tps.length ? r.tps.reduce((a, b) => a + b, 0) / r.tps.length : null,
+        ttftAvg: r.ttft.length ? r.ttft.reduce((a, b) => a + b, 0) / r.ttft.length : null,
+        ramAvg: r.ram.length ? r.ram.reduce((a, b) => a + b, 0) / r.ram.length : null,
+      }))
+      .sort((a, b) => (b.tpsAvg ?? -1) - (a.tpsAvg ?? -1));
+  }, [executions]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  if (!config) {
+    return <div className="p-12 text-center font-mono">Benchmark não encontrado.</div>;
+  }
 
   const isCompleted = config.status === "COMPLETED";
-  const modelName = config.slm_models?.[0] ? modelsMap[config.slm_models[0]] || "Desconhecido" : "Nenhum";
-  const hwName = config.hardware_profiles?.[0] ? hardwareMap[config.hardware_profiles[0]] || "Desconhecido" : "Nenhum";
-  const currentProgressPct = progresso?.total ? Math.round((progresso.completed / progresso.total) * 100) : 0;
+  const isRunning = config.status === "RUNNING";
+  const modelNames = config.slm_models?.length
+      ? config.slm_models.map((m: any) => m.name || modelsMap[m] || m).join(" • ")
+      : "—";
+
+  const hwNames = config.hardware_profiles?.length
+    ? config.hardware_profiles.map((h: any) => h.name || hardwareMap[h] || h).join(" • ")
+    : "—";
+  const total = progresso?.total_executions || progresso?.total || 0;
+  const currentProgressPct = progresso?.percentage ?? (total ? Math.round(((progresso?.completed || 0) / total) * 100) : 0);
+  const analytics = resultados?.analytics;
+  const throughput = analytics?.throughput_tps?.mean ?? resultados?.throughput ?? 0;
+  const latency = analytics?.latency_seconds?.mean ?? resultados?.avg_latency ?? 0;
+  const success = analytics?.success_rate ?? resultados?.success_rate ?? 0;
 
   return (
-    <TooltipProvider delayDuration={300}>
-      <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-6 md:p-12 max-w-5xl mx-auto space-y-6">
+    <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-6xl space-y-6 p-6 md:p-12">
+      <header className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight">
+            <BarChart className="h-8 w-8 text-primary" /> {config.name}
+          </h1>
+          <p className="mt-1 flex items-center gap-2 font-mono text-sm font-medium uppercase tracking-wider text-muted-foreground">
+            {isCompleted ? (
+              <span className="flex items-center gap-1 rounded-sm border border-green-500/20 bg-green-500/10 px-2 py-0.5 text-[10px] text-green-500">
+                <CheckCircle2 className="h-3 w-3" /> DONE
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 rounded-sm border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+                <Activity className="h-3 w-3 animate-pulse" /> {config.status}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button onClick={handleDelete} variant="outline" size="icon" className="rounded-sm border-2 border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="font-mono text-[10px] uppercase">Deletar</TooltipContent>
+          </Tooltip>
+          <Link href="/benchmarks">
+            <Button variant="outline" size="icon" className="rounded-sm border-2 border-border shadow-sm hover:bg-secondary">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+      </header>
 
-        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <BarChart className="h-8 w-8 text-primary" /> Resultados
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono flex items-center gap-2">
-              /sys/tasks/benchmarks/{params.id.slice(0, 8)}
-              {isCompleted ? (
-                <span className="flex items-center gap-1 text-[10px] bg-green-500/10 text-green-500 px-2 py-0.5 rounded-sm border border-green-500/20"><CheckCircle2 className="h-3 w-3"/> DONE</span>
-              ) : (
-                <span className="flex items-center gap-1 text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-sm border border-primary/20"><Activity className="h-3 w-3 animate-pulse"/> {config.status}</span>
-              )}
+      {(isRunning || isCompleted) && (
+        <div className="grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-5">
+          {[
+            ["Progresso", `${currentProgressPct}%`],
+            ["Concluídas", String(progresso?.completed ?? 0)],
+            ["Pendentes", String(progresso?.pending ?? 0)],
+            ["Falhas", String(progresso?.failed ?? 0)],
+            ["Puladas", String(progresso?.skipped ?? 0)],
+          ].map(([k, v]) => (
+            <div key={k} className="bg-background px-4 py-3">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{k}</p>
+              <p className="font-mono text-xl font-light">{v}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isRunning && (
+        <div className="space-y-2">
+          <div className="flex justify-between font-mono text-[10px] uppercase text-muted-foreground">
+            <span>Células processadas</span>
+            <span>
+              {progresso?.completed ?? 0}/{total || "?"}
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-sm border border-border bg-muted">
+            <div className="h-full bg-primary transition-all duration-500" style={{ width: `${currentProgressPct}%` }} />
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="flex flex-col overflow-hidden rounded-sm border-2 border-border bg-card shadow-sm">
+          <div className="flex h-8 items-center justify-between border-b-2 border-border bg-muted/50 px-4">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">sys.config</span>
+          </div>
+          <div className="space-y-6 p-6 font-mono text-sm">
+            <div className="space-y-1">
+              <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                <Target className="h-3 w-3" /> Nome
+              </span>
+              <p className="font-bold">{config.name}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                <BrainCircuit className="h-3 w-3" /> Modelos
+              </span>
+              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+                {modelNames}
+              </span>
+            </div>
+            <div className="space-y-1">
+              <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                <Cpu className="h-3 w-3" /> Hardware
+              </span>
+              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+                {hwNames}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative flex min-h-[300px] flex-col overflow-hidden rounded-sm border-2 border-border bg-card shadow-sm lg:col-span-2">
+          <div className="flex h-8 items-center justify-between border-b-2 border-border bg-muted/50 px-4">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              {isCompleted ? "aggregated_results.out" : "runner.log"}
+            </span>
+            <div className={`h-1.5 w-1.5 rounded-full ${isRunning ? "animate-pulse bg-primary/80" : "bg-border"}`} />
+          </div>
+          <div className="flex-1 space-y-1 overflow-auto p-4 font-mono text-[11px] leading-5 text-muted-foreground">
+            {logs.map((line, i) => (
+              <p key={i} className="whitespace-pre-wrap">
+                <span className="mr-2 text-primary/70">›</span>
+                {line}
+              </p>
+            ))}
+            {isRunning && <p className="animate-pulse text-primary">_</p>}
+          </div>
+        </div>
+      </div>
+
+      {ranked.length > 0 && (
+        <div className="overflow-hidden rounded-sm border-2 border-border bg-card">
+          <div className="flex h-8 items-center border-b-2 border-border bg-muted/50 px-4">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">resultados por modelo</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th className="px-4 py-3">Modelo</th>
+                  <th className="px-4 py-3">Perfil</th>
+                  <th className="px-4 py-3">Tok/s</th>
+                  <th className="px-4 py-3">TTFT</th>
+                  <th className="px-4 py-3">RAM</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ranked.map((r) => (
+                  <tr key={`${r.model}-${r.profile}`} className="border-b border-border/50">
+                    <td className="px-4 py-3 font-semibold">{r.model}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.profile}</td>
+                    <td className="px-4 py-3 text-primary">{r.oom ? "OOM" : r.tpsAvg ? r.tpsAvg.toFixed(1) : "—"}</td>
+                    <td className="px-4 py-3">{r.ttftAvg ? `${r.ttftAvg.toFixed(1)} s` : "—"}</td>
+                    <td className="px-4 py-3">{r.ramAvg ? `${r.ramAvg.toFixed(1)} GB` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {isCompleted && (
+        <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-sm border-2 border-border bg-background/50 p-6">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Latência média</span>
+            <p className="font-mono text-3xl font-bold">
+              {Number(latency).toFixed(2)}
+              <span className="ml-1 text-sm text-primary">s</span>
             </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button onClick={handleDelete} variant="outline" size="icon" className="rounded-sm border-2 border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="font-mono text-[10px] uppercase">Deletar Benchmark</TooltipContent>
-            </Tooltip>
-            <div className="w-px h-6 bg-border mx-1" />
-            <Link href="/benchmarks">
-              <Button variant="outline" size="icon" className="rounded-sm border-2 border-border shadow-sm hover:bg-secondary">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
+          <div className="rounded-sm border-2 border-border bg-background/50 p-6">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Throughput</span>
+            <p className="font-mono text-3xl font-bold">
+              {Number(throughput).toFixed(2)}
+              <span className="ml-1 text-sm text-primary">t/s</span>
+            </p>
           </div>
-        </header>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="lg:col-span-1 border-2 border-border rounded-sm bg-card overflow-hidden shadow-sm flex flex-col">
-            <div className="h-8 border-b-2 border-border bg-muted/50 flex items-center justify-between px-4">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-muted-foreground">sys.config</span>
+          <div className="col-span-2 rounded-sm border-2 border-border bg-background/50 p-6">
+            <span className="mb-3 flex justify-between font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              <span>Taxa de sucesso</span>
+              <span className="text-primary">{Number(success).toFixed(0)}%</span>
+            </span>
+            <div className="h-3 overflow-hidden rounded-sm border-2 border-border bg-muted">
+              <div className="h-full bg-primary/80" style={{ width: `${Number(success)}%` }} />
             </div>
-            <div className="p-6 space-y-6 font-mono text-sm">
-              <div className="space-y-1">
-                <span className="text-[10px] text-muted-foreground uppercase flex items-center gap-1"><Target className="h-3 w-3"/> Nome</span>
-                <p className="font-bold">{config.name}</p>
-              </div>
-              <div className="space-y-1">
-                <span className="text-[10px] text-muted-foreground uppercase flex items-center gap-1"><BrainCircuit className="h-3 w-3"/> Modelos SLM</span>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <span className="bg-secondary px-2 py-1 border-2 border-border text-xs rounded-sm">{modelName}</span>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <span className="text-[10px] text-muted-foreground uppercase flex items-center gap-1"><Cpu className="h-3 w-3"/> Hardware Profile</span>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <span className="bg-secondary px-2 py-1 border-2 border-border text-xs rounded-sm">{hwName}</span>
-                </div>
-              </div>
-              {config.generation_parameters && (
-                <div className="space-y-1 pt-4 border-t-2 border-border/50">
-                  <span className="text-[10px] text-muted-foreground uppercase">Gen Params</span>
-                  <pre className="text-xs text-muted-foreground bg-background p-2 border border-border rounded-sm mt-2 whitespace-pre-wrap">
-                    {JSON.stringify(config.generation_parameters, null, 2)}
-                  </pre>
-                </div>
-              )}
-            </div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="lg:col-span-2 border-2 border-border rounded-sm bg-card overflow-hidden shadow-sm flex flex-col relative min-h-[300px]">
-             <div className="h-8 border-b-2 border-border bg-muted/50 flex items-center justify-between px-4">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-muted-foreground">
-                {isCompleted ? "aggregated_results.out" : "execution_progress.out"}
-              </span>
-              <div className="flex gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-border" />
-                <div className="w-1.5 h-1.5 rounded-full bg-border" />
-                <div className={`w-1.5 h-1.5 rounded-full ${!isCompleted ? "bg-primary/80 animate-pulse" : "bg-border"}`} />
-              </div>
-            </div>
-
-            <div className="absolute inset-0 opacity-[0.02] pointer-events-none mt-8" style={{ backgroundImage: "linear-gradient(var(--foreground) 1px, transparent 1px), linear-gradient(90deg, var(--foreground) 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
-
-            <div className="p-8 relative z-10 h-full flex flex-col justify-center">
-
-              {!isCompleted && (
-                 <div className="space-y-6 max-w-md mx-auto w-full">
-                 <div className="text-center space-y-2">
-                   <Activity className="h-10 w-10 text-primary mx-auto animate-pulse" />
-                   <p className="font-mono text-sm uppercase text-muted-foreground">Executando Testes...</p>
-                 </div>
-                 <div className="space-y-2">
-                   <div className="flex justify-between font-mono text-[10px] uppercase text-muted-foreground">
-                     <span>Progresso Total</span>
-                     <span>{currentProgressPct}%</span>
-                   </div>
-                   <div className="w-full h-2 bg-muted rounded-full overflow-hidden border border-border">
-                      <div className="h-full bg-primary transition-all duration-500 ease-in-out" style={{ width: `${currentProgressPct}%` }} />
-                   </div>
-                 </div>
-              </div>
-              )}
-
-              {isCompleted && resultados && (
-                <div className="grid grid-cols-2 gap-8">
-                  <div className="p-6 border-2 border-border rounded-sm bg-background/50 space-y-2 flex flex-col justify-center">
-                    <span className="font-mono text-[10px] uppercase text-muted-foreground font-bold tracking-widest">Avg Latency</span>
-                    <p className="text-3xl font-bold font-mono">
-                      {resultados.avg_latency ? resultados.avg_latency.toFixed(2) : "0.00"}
-                      <span className="text-sm text-primary ml-1">s/token</span>
-                    </p>
-                  </div>
-                  <div className="p-6 border-2 border-border rounded-sm bg-background/50 space-y-2 flex flex-col justify-center">
-                    <span className="font-mono text-[10px] uppercase text-muted-foreground font-bold tracking-widest">Throughput</span>
-                    <p className="text-3xl font-bold font-mono">
-                      {resultados.throughput ? resultados.throughput.toFixed(2) : "0.00"}
-                      <span className="text-sm text-primary ml-1">t/s</span>
-                    </p>
-                  </div>
-                  <div className="p-6 border-2 border-border rounded-sm bg-background/50 space-y-2 flex flex-col justify-center col-span-2">
-                    <span className="font-mono text-[10px] uppercase text-muted-foreground font-bold tracking-widest flex justify-between">
-                      <span>Taxa de Sucesso (Execuções)</span>
-                      <span className="text-primary">{resultados.success_rate || 100}%</span>
-                    </span>
-                    <div className="w-full h-3 bg-muted rounded-sm border-2 border-border mt-3 overflow-hidden">
-                      <div className="h-full bg-green-500/80 transition-all duration-500" style={{ width: `${resultados.success_rate || 100}%` }} />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </motion.div>
+          </div>
         </div>
-      </motion.div>
-    </TooltipProvider>
+      )}
+    </motion.div>
   );
 }

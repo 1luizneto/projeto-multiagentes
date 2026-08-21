@@ -37,7 +37,7 @@ def profile_setup(db):
 def _payload(model_id, profile_ids):
     return {
         "name": "Bench com Perfis",
-        "number_of_executions": 2,
+        "number_of_executions": 5,
         "slm_models": [str(model_id)],
         "hardware_profiles": profile_ids,
         "generation_parameters": {"temperature": 0.5},

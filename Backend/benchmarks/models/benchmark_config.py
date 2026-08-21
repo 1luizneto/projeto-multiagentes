@@ -19,7 +19,7 @@ class BenchmarkConfig(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=100, unique=True)
     description = models.TextField(null=True, blank=True)
-    number_of_executions = models.IntegerField(default=20)
+    number_of_executions = models.IntegerField(default=21)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
@@ -42,6 +42,13 @@ class BenchmarkConfig(models.Model):
         null=True,
         blank=True,
     )
+    timeout_seconds = models.PositiveIntegerField(
+        default=120,
+        help_text=(
+            "Tempo máximo (em segundos) que uma inferência pode levar antes"
+            " de ser abortada e marcada como TIMEOUT."
+        ),
+    )
 
     class Meta:
         verbose_name = "Configuração de Benchmark"
@@ -55,11 +62,6 @@ class BenchmarkConfig(models.Model):
                 "O número de execuções deve ser maior ou igual a 1."
                 )
             })
-
-        timeout_seconds = models.PositiveIntegerField(
-        default=120,
-        help_text="Tempo máximo (em segundos) que uma inferência pode levar antes de ser abortada e marcada como TIMEOUT.",
-        )
 
         if self.timeout_seconds < 1:
             raise ValidationError({

@@ -49,9 +49,45 @@ class TestSlmModel:
     def test_is_valid_for_benchmark_logic(self):
         model = SlmModel(name="phi3", is_downloaded=True, exact_version="sha256:abc")
         assert model.is_valid_for_benchmark() is True
-        
+
         model_pending = SlmModel(name="phi3", is_downloaded=False, exact_version="")
         assert model_pending.is_valid_for_benchmark() is False
+
+    def test_get_exact_version_sem_hash_usa_tag(self):
+        """Sem exact_version, cai no formato de tag normal (nome:tag)."""
+        model = SlmModel(name="gemma3", tag="1b", exact_version="")
+        assert model.get_exact_version() == "gemma3:1b"
+
+    def test_get_exact_version_com_hash_sem_prefixo_usa_arroba(self):
+        """Bug real: com exact_version só o hash cru (sem 'sha256:'), como o
+        Ollama devolve em `ollama list`, o resultado precisa usar '@', não
+        ':' — 'gemma3:<hash>' não existe como tag e o Ollama responde 404."""
+        model = SlmModel(
+            name="gemma3", tag="1b",
+            exact_version="8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc",
+        )
+        assert model.get_exact_version() == (
+            "gemma3@sha256:8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc"
+        )
+
+    def test_get_exact_version_com_hash_ja_prefixado(self):
+        """Se exact_version já vier com o prefixo 'sha256:', não duplica."""
+        model = SlmModel(name="phi3", tag="latest", exact_version="sha256:abc123")
+        assert model.get_exact_version() == "phi3@sha256:abc123"
+
+    def test_get_ollama_reference_sempre_usa_nome_tag(self):
+        """get_ollama_reference() é a referência real pro Ollama aceitar em
+        generate/chat -- sempre 'nome:tag', com ou sem exact_version
+        preenchido (diferente de get_exact_version(), que usa '@sha256:'
+        quando disponível, formato que o Ollama rejeita nessas chamadas)."""
+        model = SlmModel(
+            name="gemma3", tag="1b",
+            exact_version="8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc",
+        )
+        assert model.get_ollama_reference() == "gemma3:1b"
+
+        model_sem_hash = SlmModel(name="gemma3", tag="1b", exact_version="")
+        assert model_sem_hash.get_ollama_reference() == "gemma3:1b"
 
 
 @pytest.mark.django_db
