@@ -107,6 +107,67 @@ class TestGeminiJudgeClient:
                 prompt_text="P", expected_response="G", generated_response="R",
             )
 
+    @patch("benchmarks.services.gemini_judge_client.time.sleep")
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_retry_em_429_ate_ter_sucesso(self, mock_client_class, mock_sleep):
+        """429 (rate limit do tier gratuito) nas duas primeiras tentativas,
+        sucesso na terceira — sem propagar erro, com espera entre elas."""
+        response_429 = MagicMock(status_code=429, headers={})
+        response_ok = MagicMock(status_code=200)
+        response_ok.json.return_value = _gemini_response(score=0.9)
+        response_ok.raise_for_status.return_value = None
+
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.side_effect = [response_429, response_429, response_ok]
+
+        result = GeminiJudgeClient().judge(
+            prompt_text="P", expected_response="G", generated_response="R",
+        )
+
+        assert result["score"] == 0.9
+        assert mock_client.post.call_count == 3
+        assert mock_sleep.call_count == 2  # espera antes da 2ª e da 3ª tentativa
+
+    @patch("benchmarks.services.gemini_judge_client.time.sleep")
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_429_persistente_esgota_tentativas_e_propaga_erro(self, mock_client_class, mock_sleep):
+        """429 em todas as tentativas -> continua propagando como erro (pra
+        QualityJudgeService isolar a execução como falha, FR-006/US-22) —
+        não trava indefinidamente."""
+        response_429 = MagicMock(status_code=429, headers={})
+        response_429.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "429", request=MagicMock(), response=response_429
+        )
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = response_429
+
+        with pytest.raises(httpx.HTTPStatusError):
+            GeminiJudgeClient().judge(
+                prompt_text="P", expected_response="G", generated_response="R",
+            )
+
+        # 1 tentativa inicial + 3 retries = 4 chamadas no total.
+        assert mock_client.post.call_count == 4
+
+    @patch("benchmarks.services.gemini_judge_client.time.sleep")
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_retry_respeita_header_retry_after(self, mock_client_class, mock_sleep):
+        """Quando o Gemini manda o header Retry-After, a espera usa esse
+        valor em vez do backoff exponencial padrão."""
+        response_429 = MagicMock(status_code=429, headers={"Retry-After": "5"})
+        response_ok = MagicMock(status_code=200)
+        response_ok.json.return_value = _gemini_response()
+        response_ok.raise_for_status.return_value = None
+
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.side_effect = [response_429, response_ok]
+
+        GeminiJudgeClient().judge(
+            prompt_text="P", expected_response="G", generated_response="R",
+        )
+
+        mock_sleep.assert_called_once_with(5.0)
+
     def test_sem_api_key_levanta_excecao_sem_tentar_chamada(self, settings):
         settings.GEMINI_API_KEY = None
         with pytest.raises(Exception):
