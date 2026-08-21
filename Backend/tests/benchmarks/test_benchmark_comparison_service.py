@@ -262,8 +262,13 @@ class TestComparePerformanceLatencyStatisticalTest:
 
         test_result = result["metrics"]["performance"]["latency_statistical_test"]
         assert test_result["available"] is False
+        # T019 (Convergence, achado F1): shape completo em None quando
+        # indisponível -- não só statistic/p_value.
         assert test_result["statistic"] is None
         assert test_result["p_value"] is None
+        assert test_result["effect_size"] is None
+        assert test_result["significant"] is None
+        assert test_result["practical_difference"] is None
 
     def test_indisponivel_quando_um_lado_tem_so_uma_amostra_warm(self):
         """T006b (achado I1 do /speckit-analyze): has_sufficient_warm_samples
@@ -299,8 +304,13 @@ class TestComparePerformanceLatencyStatisticalTest:
         performance = result["metrics"]["performance"]
         test_result = performance["latency_statistical_test"]
         assert test_result["available"] is True
+        # T019 (Convergence, achado F1, spec.md SC-001): shape completo
+        # presente quando disponível -- não só statistic/p_value.
         assert test_result["statistic"] is not None
         assert test_result["p_value"] is not None
+        assert test_result["effect_size"] is not None
+        assert test_result["significant"] is not None
+        assert test_result["practical_difference"] is not None
         # favorable continua decidido só pelo valor bruto (mean/p95), como
         # sempre foi -- não é gateado pela significância (Clarifications).
         assert performance["latency_seconds_mean"]["favorable"] == "a"

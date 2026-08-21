@@ -156,3 +156,7 @@ Toda a feature fica em `Backend/`:
 3. User Story 2 → testar isoladamente → tamanho de efeito
 4. User Story 3 → testar isoladamente → descrição em termos práticos
 5. Polish (T017-T018) → confirma que US-20a/executor não quebraram e valida o quickstart completo
+
+## Phase 6: Convergence
+
+- [X] T019 Reforçar T006/T007 (ou um teste novo) em `Backend/tests/benchmarks/test_benchmark_comparison_service.py` pra assertar o shape completo de `latency_statistical_test`: `effect_size`, `significant` e `practical_difference` presentes quando `available: true`; todos os campos (`statistic`, `p_value`, `effect_size`, `significant`, `practical_difference`) `None` quando `available: false` — per spec.md SC-001 (partial) — passou de primeira, código já retornava o shape completo. Suíte completa: 326 passed, 1 xfailed
