@@ -98,13 +98,13 @@ Toda a feature fica em `Backend/`:
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T013 [US3] Teste: `_compare_performance()` com diferença de latência significativa retorna `latency_statistical_test.practical_difference` como string, calculada a partir da razão entre as medianas (`calculate_statistics()` já existente, US-20a) — não recalcula mediana do zero, em `Backend/tests/benchmarks/test_benchmark_comparison_service.py`
-- [ ] T014 [US3] Teste: `_compare_performance()` com diferença não significativa retorna `latency_statistical_test.practical_difference` como mensagem fixa comunicando "sem diferença estatisticamente detectável" (nunca `null` — achado U1 do `/speckit-analyze`, AC2 da US3 pede que isso seja indicado ativamente) — sem afirmar superioridade nenhuma (FR-005), em `Backend/tests/benchmarks/test_benchmark_comparison_service.py`
+- [X] T013 [US3] Teste: `_compare_performance()` com diferença de latência significativa retorna `latency_statistical_test.practical_difference` como string, calculada a partir da razão entre as medianas (`calculate_statistics()` já existente, US-20a) — não recalcula mediana do zero, em `Backend/tests/benchmarks/test_benchmark_comparison_service.py`
+- [X] T014 [US3] Teste: `_compare_performance()` com diferença não significativa retorna `latency_statistical_test.practical_difference` como mensagem fixa comunicando "sem diferença estatisticamente detectável" (nunca `null` — achado U1 do `/speckit-analyze`, AC2 da US3 pede que isso seja indicado ativamente) — sem afirmar superioridade nenhuma (FR-005), em `Backend/tests/benchmarks/test_benchmark_comparison_service.py`
 
 ### Implementation for User Story 3
 
-- [ ] T015 [US3] Em `_compare_performance()`: quando `significant` for `true`, montar `practical_difference` a partir da razão entre as medianas já calculadas (`calculate_statistics()["latency_seconds"]["median"]` de cada lado, research.md item 4); quando `false`, `practical_difference` recebe uma mensagem fixa (ex.: `"Sem diferença estatisticamente detectável na latência"`), nunca `null`, em `Backend/benchmarks/services/benchmark_comparison_service.py` (depends on T009, T013-T014 existirem como testes falhando)
-- [ ] T016 [US3] Rodar T013-T014 e confirmar que passam (depends on T015)
+- [X] T015 [US3] Em `_compare_performance()`: quando `significant` for `true`, montar `practical_difference` a partir da razão entre as medianas já calculadas (`calculate_statistics()["latency_seconds"]["median"]` de cada lado, research.md item 4); quando `false`, `practical_difference` recebe uma mensagem fixa (ex.: `"Sem diferença estatisticamente detectável na latência"`), nunca `null`, em `Backend/benchmarks/services/benchmark_comparison_service.py` (depends on T009, T013-T014 existirem como testes falhando)
+- [X] T016 [US3] Rodar T013-T014 e confirmar que passam (depends on T015) — 21/21 em test_benchmark_comparison_service.py. Suíte completa: 326 passed, 1 xfailed
 
 **Checkpoint**: Todas as user stories completas.
 

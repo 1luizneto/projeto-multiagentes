@@ -168,10 +168,33 @@ class BenchmarkComparisonService:
         times_b = AnalyticsService.get_warm_latencies(executions_b)
         if len(times_a) >= 2 and len(times_b) >= 2:
             mw_result = AnalyticsService.mann_whitney_u(times_a, times_b)
-            latency_statistical_test = {"available": True, **mw_result}
+            # 020b (US3, FR-004/FR-005): descrição em termos práticos —
+            # reaproveita a mediana já calculada em calculate_statistics()
+            # (research.md item 4), não recalcula do zero. Quando NÃO
+            # significativo, mensagem explícita em vez de `null` — informa
+            # ativamente que não há diferença detectável (achado U1 do
+            # /speckit-analyze), sem afirmar superioridade nenhuma (FR-005).
+            if mw_result["significant"]:
+                median_a = stats_a["latency_seconds"]["median"]
+                median_b = stats_b["latency_seconds"]["median"]
+                if median_a <= median_b:
+                    faster, slower, ratio = benchmark_a.name, benchmark_b.name, median_b / median_a
+                else:
+                    faster, slower, ratio = benchmark_b.name, benchmark_a.name, median_a / median_b
+                practical_difference = (
+                    f"{faster} é {round(ratio, 1)}× mais rápido que {slower} na mediana"
+                )
+            else:
+                practical_difference = "Sem diferença estatisticamente detectável na latência"
+            latency_statistical_test = {
+                "available": True,
+                **mw_result,
+                "practical_difference": practical_difference,
+            }
         else:
             latency_statistical_test = {
                 "available": False,
+                "practical_difference": None,
                 "statistic": None,
                 "p_value": None,
                 "effect_size": None,

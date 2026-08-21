@@ -306,6 +306,41 @@ class TestComparePerformanceLatencyStatisticalTest:
         assert performance["latency_seconds_mean"]["favorable"] == "a"
         assert performance["latency_seconds_p95"]["favorable"] == "a"
 
+    def test_practical_difference_presente_quando_significativo(self):
+        """T013 (US3, FR-004): diferença significativa -> practical_difference
+        é uma string com a razão entre as medianas (research.md item 4,
+        reaproveita calculate_statistics -- não recalcula mediana)."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Pratico")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Pratico")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0, 5.1, 5.2, 5.3, 5.4])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["significant"] is True
+        assert isinstance(test_result["practical_difference"], str)
+        assert "×" in test_result["practical_difference"]
+
+    def test_practical_difference_indica_sem_diferenca_quando_nao_significativo(self):
+        """T014 (US3, FR-005, achado U1 do /speckit-analyze): diferença NÃO
+        significativa -> practical_difference é uma mensagem explícita
+        dizendo que não há diferença detectável -- nunca `null`/omitido,
+        pra não deixar essa informação implícita só em `significant`."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Sem Diferenca")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 2.0, 3.0, 4.0, 5.0])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Sem Diferenca")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0, 2.0, 3.0, 4.0, 5.0])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["significant"] is False
+        assert test_result["practical_difference"] is not None
+        assert "diferença" in test_result["practical_difference"].lower()
+
 
 @pytest.mark.django_db
 class TestCompareResourcesQualityDisk:
