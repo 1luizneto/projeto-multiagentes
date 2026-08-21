@@ -10,13 +10,25 @@ export interface PromptItem {
   expected_response?: string | null;
   is_active: boolean;
   type: PromptType;
+
   // Campos Multimodais (apenas se type === "MULTIMODAL")
   image_base64?: string | null;
   image_format?: ImageFormat | null;
   can_be_skipped?: boolean;
   skip_reason?: string | null;
+
+  // Metadados
   created_at?: string;
   updated_at?: string;
+}
+
+// ✅ NOVA INTERFACE: Exclusiva para o payload de criação do Benchmark
+export interface BenchmarkPromptPayload {
+  id?: string;
+  label: string;
+  text: string;
+  type: PromptType;
+  expected_response?: string | null;
 }
 
 export interface CreatePromptDTO {
