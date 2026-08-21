@@ -30,7 +30,7 @@ Toda a feature fica em `Backend/`:
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirmar branch `020b-testes-estatisticos-comparacao` / `feature-US20a_20b_20c` ativa e venv de `Backend/` já instalado (reaproveita o venv das features anteriores)
+- [X] T001 Confirmar branch `020b-testes-estatisticos-comparacao` / `feature-US20a_20b_20c` ativa e venv de `Backend/` já instalado (reaproveita o venv das features anteriores)
 
 ---
 
@@ -40,8 +40,8 @@ Toda a feature fica em `Backend/`:
 
 **⚠️ CRITICAL**: Nenhuma task de US1/US2/US3 deve começar antes desta fase estar completa.
 
-- [ ] T002 Teste: `AnalyticsService.get_warm_latencies()` retorna só os tempos de execuções `COMPLETED` e warm (mesmo filtro já testado indiretamente via `calculate_statistics`, agora testado no helper isolado), em `Backend/tests/benchmarks/test_analytics_io.py`
-- [ ] T003 Implementar `AnalyticsService.get_warm_latencies(executions) -> list[float]` e refatorar `calculate_statistics()` para usá-lo internamente (sem mudar comportamento — suíte de `calculate_statistics` já existente deve continuar passando sem alteração), em `Backend/benchmarks/services/analytics_service.py` (depends on T002)
+- [X] T002 Teste: `AnalyticsService.get_warm_latencies()` retorna só os tempos de execuções `COMPLETED` e warm (mesmo filtro já testado indiretamente via `calculate_statistics`, agora testado no helper isolado), em `Backend/tests/benchmarks/test_analytics_io.py`
+- [X] T003 Implementar `AnalyticsService.get_warm_latencies(executions) -> list[float]` e refatorar `calculate_statistics()` para usá-lo internamente (sem mudar comportamento — suíte de `calculate_statistics` já existente deve continuar passando sem alteração), em `Backend/benchmarks/services/analytics_service.py` (depends on T002) — suíte completa: 318 passed, 1 xfailed, sem regressão
 
 **Checkpoint**: Amostra crua disponível — US1 pode começar.
 

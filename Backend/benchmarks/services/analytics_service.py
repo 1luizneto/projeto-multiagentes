@@ -88,6 +88,38 @@ class AnalyticsService:
             "jaccard_similarity": round(jaccard, 4),
         }
 
+    @staticmethod
+    def get_warm_latencies(executions: list[Any]) -> list[float]:
+        """020b (Foundational): extrai só os tempos de latência (segundos)
+        das execuções `COMPLETED` e warm (não-cold-start) — o mesmo filtro
+        que `calculate_statistics()` já aplicava internamente pra montar
+        `times`, agora reaproveitável por quem precisa da amostra crua
+        (não só do agregado), como `mann_whitney_u()` (US-20b)."""
+        times = []
+        for e in executions:
+            status = (
+                getattr(e, "status", None)
+                if not isinstance(e, dict)
+                else e.get("status")
+            )
+            if status != "COMPLETED":
+                continue
+            is_cold = (
+                getattr(e, "is_cold_start", None)
+                if not isinstance(e, dict)
+                else e.get("is_cold_start")
+            )
+            if is_cold is not False:
+                continue
+            t = (
+                getattr(e, "response_time", None)
+                if not isinstance(e, dict)
+                else e.get("response_time")
+            )
+            if t and t > 0:
+                times.append(t)
+        return times
+
     @classmethod
     def calculate_statistics(cls, executions: list[Any]) -> dict[str, Any]:
         if not executions:
@@ -118,7 +150,9 @@ class AnalyticsService:
 
         warm_runs = [e for e in successful_runs if _is_cold_start(e) is False]
 
-        times = []
+        # 020b: times agora vem do helper reaproveitável (mesmo filtro de
+        # antes: COMPLETED + warm + response_time válido).
+        times = cls.get_warm_latencies(warm_runs)
         tps_list = []
 
         for e in warm_runs:
@@ -132,10 +166,8 @@ class AnalyticsService:
                 if not isinstance(e, dict)
                 else e.get("generated_tokens")
             )
-            if t and t > 0:
-                times.append(t)
-                if tok:
-                    tps_list.append(tok / t)
+            if t and t > 0 and tok:
+                tps_list.append(tok / t)
 
         p95_time = 0.0
         if len(times) >= 2:

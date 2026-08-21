@@ -103,6 +103,18 @@ class TestAnalyticsService:
         assert stats["warm_sample_size"] == 2
         assert stats["has_sufficient_warm_samples"] is True
 
+    def test_get_warm_latencies_filtra_completed_e_warm(self):
+        """020b (Foundational, T002): só tempos de execuções COMPLETED e
+        warm (não-cold-start) entram — mesmo filtro que calculate_statistics
+        já aplicava, agora reaproveitável isoladamente."""
+        warm = MagicMock(status=ExecutionStatus.COMPLETED, is_cold_start=False, response_time=1.5)
+        cold = MagicMock(status=ExecutionStatus.COMPLETED, is_cold_start=True, response_time=9.0)
+        failed = MagicMock(status=ExecutionStatus.FAILED, is_cold_start=None, response_time=None)
+
+        times = AnalyticsService.get_warm_latencies([warm, cold, failed])
+
+        assert times == [1.5]
+
     def test_group_executions_by_cell(self):
         """020a (US1, T004/FR-004): agrupa execuções pela chave (model_id,
         hardware_profile_id, prompt_id) — a definição de "célula" usada
