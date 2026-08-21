@@ -294,6 +294,21 @@ class AnalyticsService:
         return groups
 
     @staticmethod
+    def group_executions_by_model_hardware(
+        executions: list[Any],
+    ) -> dict[tuple[Any, Any], list[Any]]:
+        """020c (Foundational, FR-001): agrupa execuções pela combinação
+        modelo x perfil de hardware — mais ampla que a "célula" de
+        `group_executions_by_cell` (US-20a), que inclui `prompt_id`.
+        Agrega todos os prompts e repetições de uma mesma combinação numa
+        única chave, base da "célula da matriz comparativa" (US-20c)."""
+        groups: dict[tuple[Any, Any], list[Any]] = {}
+        for execution in executions:
+            key = (execution.model_id, execution.hardware_profile_id)
+            groups.setdefault(key, []).append(execution)
+        return groups
+
+    @staticmethod
     def aggregate_resource_usage(execution_ids: list[str]) -> dict[str, Any]:
         """
         US-21 (T023): agrega RAM/CPU/clock/temperatura de UM benchmark a

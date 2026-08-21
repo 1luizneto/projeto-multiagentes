@@ -9,6 +9,7 @@ from .benchmark_comparison_service import BenchmarkComparisonService
 from .results_export_service import ResultsExportService
 from .gemini_judge_client import GeminiJudgeClient
 from .quality_judge_service import QualityJudgeService
+from .comparative_matrix_service import ComparativeMatrixService
 
 __all__ = [
     "OllamaService",
@@ -23,4 +24,5 @@ __all__ = [
     "ResultsExportService",
     "GeminiJudgeClient",
     "QualityJudgeService",
+    "ComparativeMatrixService",
 ]

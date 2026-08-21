@@ -1211,3 +1211,38 @@ class TestQualityEvaluationsQueryAPI:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
+class TestComparativeMatrixAPI:
+    """T008 (US1, 020c): contrato HTTP de GET .../{id}/matriz-comparativa/
+    (contracts/matriz-comparativa.md)."""
+
+    def test_matriz_comparativa_retorna_200_com_formato_esperado(
+        self, api_client, benchmark_para_avaliar
+    ):
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        response = api_client.get(
+            f"/api/v1/benchmarks/benchmarks/{benchmark.id}/matriz-comparativa/"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.data
+        assert data["benchmark_id"] == str(benchmark.id)
+        assert "pareto_axes" in data
+        assert "cells" in data
+        cell = data["cells"][0]
+        for key in (
+            "model_id", "model_name", "hardware_profile_id", "hardware_profile_name",
+            "status", "latency_seconds_median", "quality_score_mean",
+            "resource_peak_ram_mb", "pareto_optimal",
+        ):
+            assert key in cell
+
+    def test_matriz_comparativa_benchmark_inexistente_retorna_404(self, api_client):
+        response = api_client.get(
+            "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/matriz-comparativa/"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND

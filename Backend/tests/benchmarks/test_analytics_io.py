@@ -183,6 +183,25 @@ class TestAnalyticsService:
         assert groups[("model-b", 1, "prompt-1")] == [e3]
         assert groups[("model-a", 2, "prompt-1")] == [e4]
 
+    def test_group_executions_by_model_hardware(self):
+        """020c (Foundational, T002): agrupa execuções pela chave (model_id,
+        hardware_profile_id) — mais ampla que a "célula" de US-20a
+        (group_executions_by_cell), que inclui prompt_id. Execuções de
+        prompts e repetições diferentes da mesma combinação modelo x perfil
+        caem na mesma chave."""
+        e1 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e2 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-2")
+        e3 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e4 = MagicMock(model_id="model-b", hardware_profile_id=1, prompt_id="prompt-1")
+        e5 = MagicMock(model_id="model-a", hardware_profile_id=2, prompt_id="prompt-1")
+
+        groups = AnalyticsService.group_executions_by_model_hardware([e1, e2, e3, e4, e5])
+
+        assert len(groups) == 3
+        assert groups[("model-a", 1)] == [e1, e2, e3]
+        assert groups[("model-b", 1)] == [e4]
+        assert groups[("model-a", 2)] == [e5]
+
     def test_calculate_statistics_calcula_mediana_e_iqr(self):
         """020a (Foundational, FR-001/FR-002): mediana e IQR passam a existir
         no bloco latency_seconds, calculados só sobre a amostra warm."""
