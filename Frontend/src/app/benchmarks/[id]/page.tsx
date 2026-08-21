@@ -13,12 +13,28 @@ import {
   CheckCircle2,
   BarChart,
   Loader2,
+  FileText,
+  ImageIcon,
+  MessageSquare,
+  Sparkles,
 } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { fetchAPI } from "@/lib/api";
+import { formatModelDisplayName } from "@/lib/utils";
 
 type ExecutionRow = {
   id: string;
@@ -34,6 +50,25 @@ type ExecutionRow = {
   attempt_number?: number;
   created_at?: string;
   metrics?: Record<string, unknown>;
+};
+
+type PromptConfig = {
+  id?: string;
+  label: string;
+  text: string;
+  type?: "TEXT" | "MULTIMODAL";
+  expected_response?: string | null;
+};
+
+type BenchmarkConfigDetail = {
+  id: string;
+  name: string;
+  status: string;
+  number_of_executions?: number;
+  slm_models?: Array<{ id: string; name: string; tag?: string } | string>;
+  hardware_profiles?: Array<{ id: number; name: string; vcpus?: number; ram_display?: string } | number>;
+  prompts?: PromptConfig[];
+  generation_parameters?: unknown;
 };
 
 function formatLogLine(ex: ExecutionRow) {
@@ -59,14 +94,8 @@ export default function BenchmarkDetailsPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
 
-  const [config, setConfig] = useState<{
-    name: string;
-    status: string;
-    slm_models?: string[];
-    hardware_profiles?: number[];
-    generation_parameters?: unknown;
-  } | null>(null);
-  const [modelsMap, setModelsMap] = useState<Record<string, string>>({});
+  const [config, setConfig] = useState<BenchmarkConfigDetail | null>(null);
+  const [modelsMap, setModelsMap] = useState<Record<string, { name: string; tag: string }>>({});
   const [hardwareMap, setHardwareMap] = useState<Record<string, string>>({});
   const [resultados, setResultados] = useState<{
     analytics?: {
@@ -90,18 +119,24 @@ export default function BenchmarkDetailsPage() {
   } | null>(null);
   const [executions, setExecutions] = useState<ExecutionRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadDependencies = async () => {
     try {
       const [models, hw] = await Promise.all([
-        fetchAPI("/benchmarks/modelos/"),
-        fetchAPI("/hardware-profiles/"),
+        fetchAPI("/benchmarks/modelos/").catch(() => []),
+        fetchAPI("/hardware-profiles/").catch(() => []),
       ]);
-      if (models) {
-        setModelsMap(models.reduce((acc: Record<string, string>, i: { id: string; name: string }) => ({ ...acc, [i.id]: i.name }), {}));
+      if (Array.isArray(models)) {
+        setModelsMap(
+          models.reduce((acc, i) => ({ ...acc, [i.id]: { name: i.name, tag: i.tag }, [i.name]: { name: i.name, tag: i.tag } }), {})
+        );
       }
-      if (hw) {
-        setHardwareMap(hw.reduce((acc: Record<string, string>, i: { id: number; name: string }) => ({ ...acc, [i.id]: i.name }), {}));
+      if (Array.isArray(hw)) {
+        setHardwareMap(
+          hw.reduce((acc, i) => ({ ...acc, [i.id]: i.name }), {})
+        );
       }
     } catch {
       /* ignore */
@@ -146,12 +181,15 @@ export default function BenchmarkDetailsPage() {
   }, [id, config?.status]);
 
   const handleDelete = async () => {
-    if (!confirm("Apagar este benchmark?")) return;
     try {
+      setIsDeleting(true);
       await fetchAPI(`/benchmarks/benchmarks/${id}/`, { method: "DELETE" });
       router.push("/benchmarks");
     } catch {
-      alert("Erro ao excluir.");
+      alert("Erro ao excluir benchmark.");
+    } finally {
+      setIsDeleting(false);
+      setConfirmDelete(false);
     }
   };
 
@@ -168,10 +206,12 @@ export default function BenchmarkDetailsPage() {
   const ranked = useMemo(() => {
     const map = new Map<string, { model: string; profile: string; tps: number[]; ttft: number[]; ram: number[]; oom: boolean }>();
     for (const ex of executions) {
-      const key = `${ex.model_name}|${ex.hardware_profile_name}`;
+      const modelObj = modelsMap[ex.model_name || ""];
+      const displayModel = modelObj ? formatModelDisplayName(modelObj.name, modelObj.tag) : ex.model_name || "—";
+      const key = `${displayModel}|${ex.hardware_profile_name}`;
       if (!map.has(key)) {
         map.set(key, {
-          model: ex.model_name || "—",
+          model: displayModel,
           profile: ex.hardware_profile_name || "—",
           tps: [],
           ttft: [],
@@ -194,7 +234,7 @@ export default function BenchmarkDetailsPage() {
         ramAvg: r.ram.length ? r.ram.reduce((a, b) => a + b, 0) / r.ram.length : null,
       }))
       .sort((a, b) => (b.tpsAvg ?? -1) - (a.tpsAvg ?? -1));
-  }, [executions]);
+  }, [executions, modelsMap]);
 
   if (isLoading) {
     return (
@@ -209,13 +249,27 @@ export default function BenchmarkDetailsPage() {
 
   const isCompleted = config.status === "COMPLETED";
   const isRunning = config.status === "RUNNING";
+
   const modelNames = config.slm_models?.length
-      ? config.slm_models.map((m: any) => m.name || modelsMap[m] || m).join(" • ")
-      : "—";
+    ? config.slm_models
+        .map((m: any) => {
+          if (typeof m === "object" && m !== null) {
+            return formatModelDisplayName(m.name, m.tag);
+          }
+          const found = modelsMap[m];
+          return found ? formatModelDisplayName(found.name, found.tag) : String(m);
+        })
+        .join(" • ")
+    : "—";
 
   const hwNames = config.hardware_profiles?.length
-    ? config.hardware_profiles.map((h: any) => h.name || hardwareMap[h] || h).join(" • ")
+    ? config.hardware_profiles
+        .map((h: any) => (typeof h === "object" && h !== null ? h.name : hardwareMap[h] || h))
+        .join(" • ")
     : "—";
+
+  const promptsList = config.prompts || [];
+
   const total = progresso?.total_executions || progresso?.total || 0;
   const currentProgressPct = progresso?.percentage ?? (total ? Math.round(((progresso?.completed || 0) / total) * 100) : 0);
   const analytics = resultados?.analytics;
@@ -243,14 +297,43 @@ export default function BenchmarkDetailsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button onClick={handleDelete} variant="outline" size="icon" className="rounded-sm border-2 border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground">
+          {/* AlertDialog para Confirmação de Exclusão */}
+          <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="rounded-sm border-2 border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground shadow-sm"
+                title="Excluir benchmark"
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="font-mono text-[10px] uppercase">Deletar</TooltipContent>
-          </Tooltip>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="font-mono">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir este benchmark?</AlertDialogTitle>
+                <AlertDialogDescription className="text-xs text-muted-foreground font-mono">
+                  Essa ação removerá permanentemente a execução <strong className="text-foreground">{config.name}</strong> e todos os registros de telemetria associados.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={isDeleting} className="font-mono uppercase text-xs">
+                  Cancelar
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleDelete();
+                  }}
+                  disabled={isDeleting}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-mono uppercase text-xs"
+                >
+                  {isDeleting ? "Excluindo..." : "Sim, excluir benchmark"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
           <Link href="/benchmarks">
             <Button variant="outline" size="icon" className="rounded-sm border-2 border-border shadow-sm hover:bg-secondary">
               <ArrowLeft className="h-4 w-4" />
@@ -291,36 +374,75 @@ export default function BenchmarkDetailsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Sys.Config com Modelos, Hardware e Prompts Utilizados */}
         <div className="flex flex-col overflow-hidden rounded-sm border-2 border-border bg-card shadow-sm">
           <div className="flex h-8 items-center justify-between border-b-2 border-border bg-muted/50 px-4">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">sys.config</span>
           </div>
-          <div className="space-y-6 p-6 font-mono text-sm">
+          <div className="space-y-5 p-6 font-mono text-sm">
             <div className="space-y-1">
               <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
                 <Target className="h-3 w-3" /> Nome
               </span>
-              <p className="font-bold">{config.name}</p>
+              <p className="font-bold text-foreground">{config.name}</p>
             </div>
+
             <div className="space-y-1">
               <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
-                <BrainCircuit className="h-3 w-3" /> Modelos
+                <BrainCircuit className="h-3 w-3 text-primary" /> Modelos SLM
               </span>
-              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+              <span className="inline-block rounded-sm border border-border bg-secondary px-2.5 py-1 text-xs text-foreground font-semibold">
                 {modelNames}
               </span>
             </div>
+
             <div className="space-y-1">
               <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
-                <Cpu className="h-3 w-3" /> Hardware
+                <Cpu className="h-3 w-3 text-primary" /> Hardware Edge
               </span>
-              <span className="inline-block rounded-sm border-2 border-border bg-secondary px-2 py-1 text-xs">
+              <span className="inline-block rounded-sm border border-border bg-secondary px-2.5 py-1 text-xs text-foreground font-semibold">
                 {hwNames}
               </span>
+            </div>
+
+            {/* Lista de Prompts Utilizados */}
+            <div className="space-y-2 pt-2 border-t border-border/50">
+              <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground font-bold tracking-wider">
+                <MessageSquare className="h-3 w-3 text-primary" /> Prompts Utilizados ({promptsList.length})
+              </span>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {promptsList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">Nenhum prompt detalhado no registro.</p>
+                ) : (
+                  promptsList.map((p, idx) => (
+                    <div
+                      key={p.id || idx}
+                      className="rounded-sm border border-border/60 bg-muted/20 p-2 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between font-bold text-[11px] text-foreground">
+                        <span className="truncate">{p.label}</span>
+                        {p.type === "MULTIMODAL" ? (
+                          <Badge variant="outline" className="text-[9px] px-1 py-0 uppercase">
+                            <ImageIcon className="h-2.5 w-2.5 mr-1" /> VLM
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[9px] px-1 py-0 uppercase">
+                            <FileText className="h-2.5 w-2.5 mr-1" /> TXT
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="line-clamp-2 text-[10px] text-muted-foreground font-mono">
+                        {p.text}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
 
+        {/* Runner Logs / Aggregated Results */}
         <div className="relative flex min-h-[300px] flex-col overflow-hidden rounded-sm border-2 border-border bg-card shadow-sm lg:col-span-2">
           <div className="flex h-8 items-center justify-between border-b-2 border-border bg-muted/50 px-4">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -359,7 +481,7 @@ export default function BenchmarkDetailsPage() {
               <tbody>
                 {ranked.map((r) => (
                   <tr key={`${r.model}-${r.profile}`} className="border-b border-border/50">
-                    <td className="px-4 py-3 font-semibold">{r.model}</td>
+                    <td className="px-4 py-3 font-semibold text-foreground">{r.model}</td>
                     <td className="px-4 py-3 text-muted-foreground">{r.profile}</td>
                     <td className="px-4 py-3 text-primary">{r.oom ? "OOM" : r.tpsAvg ? r.tpsAvg.toFixed(1) : "—"}</td>
                     <td className="px-4 py-3">{r.ttftAvg ? `${r.ttftAvg.toFixed(1)} s` : "—"}</td>
@@ -402,3 +524,4 @@ export default function BenchmarkDetailsPage() {
     </motion.div>
   );
 }
+
