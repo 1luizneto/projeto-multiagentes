@@ -43,7 +43,9 @@ class QualityJudgeService:
         missing_ground_truth: list[str] = []
         not_completed: list[dict[str, Any]] = []
 
-        for execution in benchmark.executions.select_related("prompt").all():
+        # 011c (FR-008): só a rodada atual — execuções elegíveis de rodada
+        # anterior nunca entram em nenhuma das 5 listas.
+        for execution in benchmark.current_run_executions.select_related("prompt"):
             if execution.status != ExecutionStatus.COMPLETED:
                 not_completed.append(
                     {"execution_id": str(execution.id), "status": execution.status}

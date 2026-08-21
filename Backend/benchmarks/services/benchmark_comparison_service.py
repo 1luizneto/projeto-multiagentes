@@ -113,7 +113,10 @@ class BenchmarkComparisonService:
             raise ValueError("Não é possível comparar um benchmark consigo mesmo.")
 
         for benchmark in (benchmark_a, benchmark_b):
-            has_completed = benchmark.executions.filter(
+            # 011c (FR-006): só a rodada atual — uma rodada atual ainda sem
+            # nenhuma COMPLETED recusa a comparação, mesmo com rodada
+            # anterior completa.
+            has_completed = benchmark.current_run_executions.filter(
                 status=ExecutionStatus.COMPLETED
             ).exists()
             if not has_completed:
@@ -148,8 +151,9 @@ class BenchmarkComparisonService:
         """FR-005/FR-006/FR-006a: métricas de desempenho lado a lado,
         reaproveitando AnalyticsService.calculate_statistics (US-14/17/13b)
         sem recalcular nada do zero."""
-        executions_a = list(benchmark_a.executions.all())
-        executions_b = list(benchmark_b.executions.all())
+        # 011c (FR-006): só a rodada atual de cada benchmark.
+        executions_a = list(benchmark_a.current_run_executions)
+        executions_b = list(benchmark_b.current_run_executions)
         stats_a = AnalyticsService.calculate_statistics(executions_a)
         stats_b = AnalyticsService.calculate_statistics(executions_b)
 
@@ -255,7 +259,8 @@ class BenchmarkComparisonService:
 
     @staticmethod
     def _execution_ids(benchmark: BenchmarkConfig) -> list[str]:
-        return [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+        # 011c (FR-006): só a rodada atual.
+        return [str(pk) for pk in benchmark.current_run_executions.values_list("id", flat=True)]
 
     def _compare_resources(
         self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
@@ -335,7 +340,11 @@ class BenchmarkComparisonService:
     def _model_disk_sizes(benchmark: BenchmarkConfig) -> dict[str, int]:
         """Tamanho em disco mais recente por modelo (US-16), a partir dos
         `OllamaMetric` das execuções deste benchmark."""
-        execution_ids = [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+        # 011c (FR-006, achado F1 do /speckit-analyze): ponto de leitura
+        # distinto de _execution_ids() — precisa do mesmo filtro por rodada.
+        execution_ids = [
+            str(pk) for pk in benchmark.current_run_executions.values_list("id", flat=True)
+        ]
         metrics = (
             OllamaMetric.objects.filter(
                 execution_id__in=execution_ids, model_disk_size_bytes__isnull=False

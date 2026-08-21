@@ -35,13 +35,14 @@ def _criar_benchmark(nome="Bench Matriz", n=5):
 
 def _criar_execucao(
     benchmark, model, perfil, prompt, attempt=1, status=ExecutionStatus.COMPLETED,
-    response_time=1.0, is_cold_start=False, generated_response="R",
+    response_time=1.0, is_cold_start=False, generated_response="R", run_number=1,
 ):
     return Execution.objects.create(
         benchmark=benchmark, model=model, hardware_profile=perfil, prompt=prompt,
         attempt_number=attempt, status=status, response_time=response_time,
         generated_tokens=10 if status == ExecutionStatus.COMPLETED else None,
         is_cold_start=is_cold_start, generated_response=generated_response,
+        run_number=run_number,
     )
 
 
@@ -364,3 +365,27 @@ class TestBuildMatrixSemDados:
         cell_a = _cell(result, model_a, perfil)
         assert cell_a["status"] == "dados_disponiveis"
         assert cell_a["pareto_optimal"] is True
+
+
+@pytest.mark.django_db
+class TestBuildMatrixIgnoraRodadaAnterior:
+    """T011 (US1, 011c): build_matrix() considera só a rodada atual —
+    execuções de rodada anterior nunca entram na matriz."""
+
+    def test_ignora_execucoes_de_rodada_anterior(self):
+        benchmark = _criar_benchmark()
+        model = _criar_modelo("model-a")
+        perfil = _criar_perfil("perfil-x")
+        benchmark.slm_models.add(model)
+        benchmark.hardware_profiles.add(perfil)
+        prompt = TextPrompt.objects.create(benchmark_config=benchmark, label="q1", text="Pergunta")
+
+        _criar_execucao(benchmark, model, perfil, prompt, response_time=100.0, run_number=1)
+        benchmark.current_run_number = 2
+        benchmark.save()
+        _criar_execucao(benchmark, model, perfil, prompt, response_time=1.0, run_number=2)
+
+        result = ComparativeMatrixService().build_matrix(benchmark)
+
+        assert len(result["cells"]) == 1
+        assert result["cells"][0]["latency_seconds_median"] == 1.0

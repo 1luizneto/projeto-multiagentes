@@ -463,3 +463,58 @@ class TestGetCurrentEvaluations:
         assert sem_gabarito_id in result["missing_ground_truth"]
         assert nao_concluida_id in [e["execution_id"] for e in result["not_completed"]]
         assert not mock_client_class.return_value.judge_batch.called
+
+
+@pytest.mark.django_db
+class TestEvaluateBenchmarkIgnoraRodadaAnterior:
+    """T012 (US1, 011c): evaluate_benchmark() considera só a rodada atual —
+    execuções elegíveis de rodada anterior nunca entram em evaluated/kept/
+    missing_ground_truth/not_completed."""
+
+    @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
+    def test_execucao_elegivel_de_rodada_anterior_e_ignorada(self, mock_client_class, db):
+        params = GenerationParameters.objects.create(temperature=0.5)
+        benchmark = BenchmarkConfig.objects.create(
+            name="Bench Rodada", number_of_executions=1, generation_parameters=params
+        )
+        model = SlmModel.objects.create(
+            name="model-rodada", tag="latest", exact_version="sha256:rodada",
+            model_type=ModelType.TEXT, family="ollama", size="1B",
+        )
+        profile = HardwareProfile.objects.create(name="perfil-rodada", vcpus=2, ram_mb=2048)
+        benchmark.slm_models.add(model)
+        benchmark.hardware_profiles.add(profile)
+        prompt = TextPrompt.objects.create(
+            benchmark_config=benchmark, label="q1", text="Pergunta", expected_response="Gabarito"
+        )
+
+        elegivel_rodada_1 = Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Resposta 1",
+            run_number=1,
+        )
+        benchmark.current_run_number = 2
+        benchmark.save()
+        elegivel_rodada_2 = Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Resposta 2",
+            run_number=2,
+        )
+
+        mock_client = mock_client_class.return_value
+        mock_client.judge_batch.side_effect = lambda items: {
+            item["execution_id"]: {"score": 0.9, "rationale": "OK", "raw_response": {}}
+            for item in items
+        }
+
+        result = QualityJudgeService().evaluate_benchmark(benchmark)
+
+        todos_ids = (
+            [e["execution_id"] for e in result["evaluated"]]
+            + [e["execution_id"] for e in result["kept"]]
+            + result["missing_ground_truth"]
+            + [e["execution_id"] for e in result["not_completed"]]
+            + [f["execution_id"] for f in result["failures"]]
+        )
+        assert str(elegivel_rodada_1.id) not in todos_ids
+        assert str(elegivel_rodada_2.id) in [e["execution_id"] for e in result["evaluated"]]

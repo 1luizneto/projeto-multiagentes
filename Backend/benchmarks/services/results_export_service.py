@@ -122,10 +122,12 @@ class ResultsExportService:
         `execution_id` (research.md Decisão 4: duas queries com
         `__in`, sem N+1) ou `None` (bloco inteiro, nunca campo
         zerado — research.md Decisão 5) quando não há registro."""
+        # 011c (FR-007): só a rodada atual — nunca exporta uma mistura de
+        # rodadas de uma reexecução.
         executions = list(
-            benchmark.executions.select_related(
+            benchmark.current_run_executions.select_related(
                 "model", "prompt", "hardware_profile"
-            ).all()
+            )
         )
         execution_ids = [str(execution.id) for execution in executions]
 

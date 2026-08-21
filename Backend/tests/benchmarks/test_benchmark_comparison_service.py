@@ -10,7 +10,7 @@ from benchmarks.models import (
     SlmModel,
     TextPrompt,
 )
-from benchmarks.services import BenchmarkComparisonService
+from benchmarks.services import BenchmarkComparisonService, BenchmarkExecutor
 from hardware_profiles.models import HardwareProfile
 from ollama_metrics.models import OllamaMetric, ResourceUsageSample
 
@@ -236,12 +236,15 @@ def _make_benchmark(name):
     return benchmark, model, profile, prompt
 
 
-def _add_executions(benchmark, model, profile, prompt, times, is_cold_start=False, start_attempt=1):
+def _add_executions(
+    benchmark, model, profile, prompt, times, is_cold_start=False, start_attempt=1,
+    run_number=1,
+):
     for i, t in enumerate(times, start=start_attempt):
         Execution.objects.create(
             benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
             attempt_number=i, status=ExecutionStatus.COMPLETED, is_cold_start=is_cold_start,
-            response_time=t, generated_tokens=10,
+            response_time=t, generated_tokens=10, run_number=run_number,
         )
 
 
@@ -487,3 +490,95 @@ class TestCompareResourcesQualityDisk:
         assert models_by_name["model-x"]["a"] == 1_300_000_000
         assert models_by_name["model-x"]["b"] is None
         assert "favorable" not in models_by_name["model-x"]
+
+
+@pytest.mark.django_db
+class TestCompareIgnoraRodadaAnterior:
+    """T014-T015 (US1, 011c): _validate/_compare_performance/_execution_ids/
+    _model_disk_sizes consideram só a rodada atual; reexecutar A não afeta B."""
+
+    def test_compare_performance_ignora_rodada_anterior(self):
+        """T014: sample_size/latência refletem só a rodada atual de A."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("A011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("B011c")
+
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [100.0, 100.0], run_number=1)
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        _add_executions(
+            benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.0],
+            run_number=2, start_attempt=3,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0, 1.0], run_number=1)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+        perf = result["metrics"]["performance"]
+
+        assert perf["sample_size"]["a"] == 2
+        assert perf["latency_seconds_mean"]["a"] == 1.0
+
+    def test_validate_considera_so_rodada_atual(self):
+        """T014: _validate() (has_completed) recusa quando a rodada ATUAL
+        ainda não tem nenhuma COMPLETED, mesmo com rodada anterior completa."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Aval011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Bval011c")
+
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0], run_number=1)
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.PENDING, run_number=2,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+
+        with pytest.raises(ValueError, match="Aval011c"):
+            BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+    def test_model_disk_sizes_ignora_rodada_anterior(self):
+        """T015(a): achado F1 do /speckit-analyze — _model_disk_sizes() é um
+        ponto de leitura distinto de _execution_ids(), também precisa do filtro."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Adisk011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Bdisk011c")
+
+        exec_antiga = Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, response_time=1.0,
+            generated_tokens=10, run_number=1,
+        )
+        OllamaMetric.objects.create(
+            execution_id=str(exec_antiga.id), model_name=model_a.name, repetition_number=1,
+            model_disk_size_bytes=999_000_000,
+        )
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        exec_atual = Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, response_time=1.0,
+            generated_tokens=10, run_number=2,
+        )
+        OllamaMetric.objects.create(
+            execution_id=str(exec_atual.id), model_name=model_a.name, repetition_number=1,
+            model_disk_size_bytes=1_300_000_000,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        models_by_name = {m["model_name"]: m for m in result["metrics"]["disk"]["models"]}
+        assert models_by_name[model_a.name]["a"] == 1_300_000_000
+
+    def test_reexecutar_benchmark_a_nao_afeta_benchmark_b(self):
+        """T015(b): FR-005/SC-005 — achado F2 do /speckit-analyze."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Aiso011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Biso011c")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0], run_number=1)
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+        execucao_b_id = benchmark_b.executions.first().id
+
+        BenchmarkExecutor().prepare_executions(benchmark_a)  # reexecuta só A
+
+        benchmark_b.refresh_from_db()
+        assert benchmark_b.current_run_number == 1
+        assert benchmark_b.executions.count() == 1
+        assert benchmark_b.executions.first().id == execucao_b_id

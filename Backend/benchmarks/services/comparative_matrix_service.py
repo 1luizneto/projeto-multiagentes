@@ -32,8 +32,10 @@ class ComparativeMatrixService:
         """US1 (FR-001/FR-002/FR-003) + US2 (FR-004/FR-005/FR-006/FR-008):
         monta a matriz comparativa — uma célula por combinação modelo x
         perfil presente no benchmark — e sinaliza quais são Pareto-ótimas."""
+        # 011c (FR-006): só a rodada atual — nunca mistura com rodadas
+        # anteriores de uma reexecução.
         executions = list(
-            benchmark.executions.select_related("model", "hardware_profile")
+            benchmark.current_run_executions.select_related("model", "hardware_profile")
         )
         groups = AnalyticsService.group_executions_by_model_hardware(executions)
 

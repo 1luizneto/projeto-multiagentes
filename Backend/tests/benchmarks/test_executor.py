@@ -55,6 +55,117 @@ class TestBenchmarkExecutor:
         assert executor_setup.status == BenchmarkStatus.READY
         assert all(e.status == ExecutionStatus.PENDING for e in executor_setup.executions.all())
 
+    def test_reexecucao_incrementa_run_number_e_nao_duplica_por_celula(self, executor_setup):
+        """011c (US1, T006): 2ª chamada de prepare_executions() (reexecução
+        genuína — já existem execuções) incrementa current_run_number, e a
+        contagem da rodada atual por célula continua batendo exatamente com
+        number_of_executions (SC-001 — não duplica/acumula, achado F3 do
+        /speckit-analyze)."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        executor_setup.refresh_from_db()
+        assert executor_setup.current_run_number == 1
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+        executor_setup.refresh_from_db()
+
+        assert executor_setup.current_run_number == 2
+        current = list(executor_setup.current_run_executions)
+        assert len(current) == executor_setup.number_of_executions
+        assert all(e.run_number == 2 for e in current)
+
+    def test_primeira_execucao_nao_incrementa_run_number(self, executor_setup):
+        """011c (US1, T007): 1ª chamada (benchmark nunca executou) mantém
+        current_run_number == 1 — mesmo comportamento de hoje."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+        executor_setup.refresh_from_db()
+
+        assert executor_setup.current_run_number == 1
+
+    def test_reexecucao_preserva_execucoes_avaliacoes_e_recursos_da_rodada_anterior(
+        self, executor_setup
+    ):
+        """011c (US1, T008): reexecutar não apaga nem altera as execuções da
+        rodada anterior — nem as avaliações de qualidade/amostras de
+        recurso associadas a elas (FR-004/SC-004)."""
+        from benchmarks.models import ResponseEvaluation
+        from ollama_metrics.models import ResourceUsageSample
+
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        execucao_antiga = executor_setup.executions.first()
+        execucao_antiga.status = ExecutionStatus.COMPLETED
+        execucao_antiga.generated_response = "Resposta da rodada 1"
+        execucao_antiga.save()
+        ResponseEvaluation.objects.create(
+            execution=execucao_antiga, score=0.8, rationale="OK",
+            judge_model="gemini-2.5-flash",
+        )
+        ResourceUsageSample.objects.create(
+            execution_id=str(execucao_antiga.id), peak_ram_mb=1500.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+
+        execucao_antiga.refresh_from_db()
+        assert execucao_antiga.run_number == 1
+        assert execucao_antiga.generated_response == "Resposta da rodada 1"
+        assert ResponseEvaluation.objects.filter(execution=execucao_antiga).exists()
+        assert ResourceUsageSample.objects.filter(
+            execution_id=str(execucao_antiga.id)
+        ).exists()
+
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_resume_nao_cria_rodada_nova_quando_ha_pending(
+        self, mock_docker_running, executor_setup, monkeypatch
+    ):
+        """011c (US2, T023): benchmark com execuções COMPLETED e PENDING
+        (execução interrompida no meio) — disparar de novo NÃO chama
+        prepare_executions() (não cria rodada nova), só continua
+        processando as PENDING já existentes da mesma rodada."""
+        mock_docker_running.return_value = True
+
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1: 2 execuções
+        execucoes = list(executor_setup.executions.all())
+        execucoes[0].status = ExecutionStatus.COMPLETED
+        execucoes[0].save()
+        # execucoes[1] continua PENDING -> execução interrompida no meio.
+
+        chamadas_prepare = []
+        original_prepare = executor.prepare_executions
+        def _spy_prepare(benchmark):
+            chamadas_prepare.append(benchmark)
+            return original_prepare(benchmark)
+        monkeypatch.setattr(executor, "prepare_executions", _spy_prepare)
+        monkeypatch.setattr(executor, "_run_profile_cells", lambda *a, **k: None)
+
+        executor.execute_all(executor_setup)
+
+        assert chamadas_prepare == []
+        executor_setup.refresh_from_db()
+        assert executor_setup.current_run_number == 1
+        assert executor_setup.executions.count() == 2
+
+    def test_get_progress_ignora_rodada_anterior(self, two_profile_setup):
+        """011c (US1, T009): get_progress() conta só execuções da rodada
+        atual — reexecutar não soma o total da rodada anterior."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)  # rodada 1: 4 execuções
+        for execution in two_profile_setup.executions.all():
+            execution.status = ExecutionStatus.COMPLETED
+            execution.save()
+
+        executor.prepare_executions(two_profile_setup)  # rodada 2: mais 4 (PENDING)
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["total_executions"] == 4
+        assert progress["pending"] == 4
+        assert progress["completed"] == 0
+
     @patch("benchmarks.services.ollama_service.Client")
     def test_execute_all_sequential_success(self, mock_client_class, executor_setup):
         mock_client = mock_client_class.return_value
@@ -1273,6 +1384,32 @@ class TestBenchmarkExecutorProgressWithProfiles:
 class TestGenerateResultsPorCelula:
     """020a (US1): generate_results() agrega latência por célula (modelo x
     perfil x prompt) em vez de misturar o benchmark inteiro num só bloco."""
+
+    def test_generate_results_ignora_rodada_anterior(self, executor_setup):
+        """011c (US1, T010): generate_results() (US-20a) agrega estatísticas
+        só com execuções da rodada atual — latência da rodada anterior não
+        entra na mediana."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        for execution in executor_setup.executions.all():
+            execution.status = ExecutionStatus.COMPLETED
+            execution.response_time = 100.0
+            execution.is_cold_start = False
+            execution.generated_tokens = 10
+            execution.save()
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+        for execution in executor_setup.current_run_executions:
+            execution.status = ExecutionStatus.COMPLETED
+            execution.response_time = 1.0
+            execution.is_cold_start = False
+            execution.generated_tokens = 10
+            execution.save()
+
+        results = executor.generate_results(executor_setup)
+
+        cell = results["cells"][0]
+        assert cell["latency_seconds"]["median"] == 1.0
 
     def test_duas_celulas_por_modelo_nao_se_misturam(self, two_models_one_profile_setup):
         """T005 (FR-004, SC-001): 2 modelos, 1 perfil, 1 prompt -> 2 células

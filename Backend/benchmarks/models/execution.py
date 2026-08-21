@@ -33,6 +33,15 @@ class Execution(models.Model):
     )
     prompt = models.ForeignKey(TextPrompt, on_delete=models.CASCADE)
     attempt_number = models.IntegerField()
+    run_number = models.PositiveIntegerField(
+        default=1,
+        help_text=(
+            "011c: a qual rodada de execução do benchmark esta execução"
+            " pertence. Execuções de rodadas anteriores nunca são apagadas"
+            " numa reexecução — só passam a ficar fora de"
+            " BenchmarkConfig.current_run_executions."
+        ),
+    )
     generated_response = models.TextField(null=True, blank=True)
     response_time = models.FloatField(
         null=True, blank=True, help_text="Tempo de resposta em segundos"
