@@ -51,7 +51,19 @@ class BenchmarkExecutor:
 
     @transaction.atomic
     def prepare_executions(self, benchmark: BenchmarkConfig) -> int:
-        benchmark.executions.filter(status=ExecutionStatus.PENDING).delete()
+        # 011c (FR-001, research.md item 2): reexecução genuína só quando já
+        # existem execuções de alguma rodada anterior — nunca incrementa na
+        # 1ª execução de um benchmark (nada a distinguir ainda).
+        if benchmark.executions.exists():
+            benchmark.current_run_number += 1
+
+        # Rede de segurança de idempotência (comportamento já existente,
+        # agora escopado à rodada atual) — na prática nunca encontra nada,
+        # já que quem chama só invoca prepare_executions() quando não há
+        # PENDING restante de nenhuma rodada.
+        benchmark.executions.filter(
+            run_number=benchmark.current_run_number, status=ExecutionStatus.PENDING
+        ).delete()
 
         executions_to_create = []
         models = list(benchmark.slm_models.all())
@@ -71,6 +83,7 @@ class BenchmarkExecutor:
                                 prompt=prompt,
                                 attempt_number=attempt,
                                 status=ExecutionStatus.PENDING,
+                                run_number=benchmark.current_run_number,
                             )
                         )
 
@@ -131,7 +144,11 @@ class BenchmarkExecutor:
         benchmark.save()
         logger.info(
             "Iniciando execução do benchmark",
-            extra={"benchmark_id": str(benchmark.id), "profiles": len(profiles)},
+            extra={
+                "benchmark_id": str(benchmark.id),
+                "profiles": len(profiles),
+                "run_number": benchmark.current_run_number,
+            },
         )
 
         options = benchmark.generation_parameters.get_ollama_payload()
@@ -346,7 +363,10 @@ class BenchmarkExecutor:
         return self.execute_all(benchmark, strategy)
 
     def get_progress(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        total = benchmark.executions.count()
+        # 011c (FR-006): só a rodada atual — reexecutar não deve somar o
+        # total/contagens da rodada anterior ao progresso exibido.
+        current_run = benchmark.current_run_executions
+        total = current_run.count()
         if total == 0:
             return {
                 "benchmark_id": str(benchmark.id),
@@ -355,22 +375,22 @@ class BenchmarkExecutor:
                 "total": 0,
             }
 
-        completed = benchmark.executions.filter(
+        completed = current_run.filter(
             status=ExecutionStatus.COMPLETED
         ).count()
         # US-12 (FR-006): timeout é uma subcategoria de falha para efeito de
         # relatório — o motivo detalhado continua disponível célula a célula
         # (Execution.error/status), ver data-model.md.
-        failed = benchmark.executions.filter(
+        failed = current_run.filter(
             status__in=[ExecutionStatus.FAILED, ExecutionStatus.TIMEOUT]
         ).count()
-        skipped = benchmark.executions.filter(
+        skipped = current_run.filter(
             status=ExecutionStatus.SKIPPED
         ).count()
-        cancelled = benchmark.executions.filter(
+        cancelled = current_run.filter(
             status=ExecutionStatus.CANCELLED
         ).count()
-        pending = benchmark.executions.filter(
+        pending = current_run.filter(
             status=ExecutionStatus.PENDING
         ).count()
 
@@ -390,13 +410,67 @@ class BenchmarkExecutor:
         }
 
     def generate_results(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        executions = list(benchmark.executions.all())
-        stats = self.analytics.calculate_statistics(executions)
+        # 020a (US1, FR-004): latência é agregada por célula (modelo x
+        # perfil x prompt), nunca misturando células diferentes — só as
+        # contagens em "analytics" (sample_size/successful_executions/
+        # success_rate) fazem sentido agregadas pro benchmark inteiro.
+        # 011c (FR-006): só a rodada atual — nunca mistura com rodadas
+        # anteriores de uma reexecução.
+        executions = list(
+            benchmark.current_run_executions.select_related(
+                "model", "hardware_profile", "prompt"
+            )
+        )
+        overall_stats = self.analytics.calculate_statistics(executions)
+        cell_groups = self.analytics.group_executions_by_cell(executions)
+
+        cells = []
+        for (model_id, hardware_profile_id, prompt_id), cell_executions in cell_groups.items():
+            cell_stats = self.analytics.calculate_statistics(cell_executions)
+            latency = cell_stats["latency_seconds"]
+            first = cell_executions[0]
+            cells.append({
+                "model_id": str(model_id),
+                "model_name": first.model.get_ollama_reference(),
+                "hardware_profile_id": hardware_profile_id,
+                "hardware_profile_name": (
+                    first.hardware_profile.name if hardware_profile_id else None
+                ),
+                "prompt_id": str(prompt_id),
+                "prompt_label": first.prompt.label,
+                "latency_seconds": {
+                    "median": latency["median"],
+                    "iqr": latency["iqr"],
+                    "q1": latency["q1"],
+                    "q3": latency["q3"],
+                    "p95": latency["p95"],
+                    # 020a (US2, FR-006): mean/std_dev/min/max/CI continuam
+                    # disponíveis, mas agrupados à parte — mediana é a
+                    # estatística principal de latência, não a média.
+                    "secondary": {
+                        "mean": latency["mean"],
+                        "std_dev": latency["std_dev"],
+                        "min": latency["min"],
+                        "max": latency["max"],
+                        "confidence_interval_95": latency["confidence_interval_95"],
+                    },
+                },
+                "throughput_tps": cell_stats["throughput_tps"],
+                "cold_start_count": cell_stats["cold_start_count"],
+                "warm_sample_size": cell_stats["warm_sample_size"],
+                "has_sufficient_warm_samples": cell_stats["has_sufficient_warm_samples"],
+            })
+
         return {
             "benchmark_name": benchmark.name,
             "status": benchmark.status,
             "progress": self.get_progress(benchmark),
-            "analytics": stats,
+            "analytics": {
+                "sample_size": overall_stats["sample_size"],
+                "successful_executions": overall_stats["successful_executions"],
+                "success_rate": overall_stats["success_rate"],
+            },
+            "cells": cells,
         }
 
     @staticmethod

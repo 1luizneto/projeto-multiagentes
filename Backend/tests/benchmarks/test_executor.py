@@ -55,6 +55,147 @@ class TestBenchmarkExecutor:
         assert executor_setup.status == BenchmarkStatus.READY
         assert all(e.status == ExecutionStatus.PENDING for e in executor_setup.executions.all())
 
+    def test_reexecucao_incrementa_run_number_e_nao_duplica_por_celula(self, executor_setup):
+        """011c (US1, T006): 2ª chamada de prepare_executions() (reexecução
+        genuína — já existem execuções) incrementa current_run_number, e a
+        contagem da rodada atual por célula continua batendo exatamente com
+        number_of_executions (SC-001 — não duplica/acumula, achado F3 do
+        /speckit-analyze)."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        executor_setup.refresh_from_db()
+        assert executor_setup.current_run_number == 1
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+        executor_setup.refresh_from_db()
+
+        assert executor_setup.current_run_number == 2
+        current = list(executor_setup.current_run_executions)
+        assert len(current) == executor_setup.number_of_executions
+        assert all(e.run_number == 2 for e in current)
+
+    def test_reexecucoes_sucessivas_preservam_todas_as_rodadas_distintas(self, executor_setup):
+        """011c (Convergence, T028): 3ª e 4ª rodadas seguem incrementando
+        run_number normalmente, e TODAS as rodadas anteriores (não só a
+        imediatamente anterior) continuam preservadas e distinguíveis entre
+        si — spec.md Edge Cases ("reexecutado múltiplas vezes seguidas"),
+        achado F1 do /speckit-converge."""
+        executor = BenchmarkExecutor()
+        ids_por_rodada = {}
+        for rodada_esperada in range(1, 5):  # 4 rodadas: 1ª execução + 3 reexecuções
+            executor.prepare_executions(executor_setup)
+            executor_setup.refresh_from_db()
+            assert executor_setup.current_run_number == rodada_esperada
+            ids_por_rodada[rodada_esperada] = set(
+                str(e.id) for e in executor_setup.current_run_executions
+            )
+
+        # Cada rodada tem seu próprio conjunto de ids, sem sobreposição —
+        # todas as 4 continuam no banco, nunca reaproveitadas/misturadas.
+        todos_os_ids = set()
+        for ids_da_rodada in ids_por_rodada.values():
+            assert not (ids_da_rodada & todos_os_ids)
+            todos_os_ids |= ids_da_rodada
+
+        assert executor_setup.executions.count() == 4 * executor_setup.number_of_executions
+        for rodada, ids_esperados in ids_por_rodada.items():
+            ids_no_banco = set(
+                str(e.id) for e in executor_setup.executions.filter(run_number=rodada)
+            )
+            assert ids_no_banco == ids_esperados
+
+    def test_primeira_execucao_nao_incrementa_run_number(self, executor_setup):
+        """011c (US1, T007): 1ª chamada (benchmark nunca executou) mantém
+        current_run_number == 1 — mesmo comportamento de hoje."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+        executor_setup.refresh_from_db()
+
+        assert executor_setup.current_run_number == 1
+
+    def test_reexecucao_preserva_execucoes_avaliacoes_e_recursos_da_rodada_anterior(
+        self, executor_setup
+    ):
+        """011c (US1, T008): reexecutar não apaga nem altera as execuções da
+        rodada anterior — nem as avaliações de qualidade/amostras de
+        recurso associadas a elas (FR-004/SC-004)."""
+        from benchmarks.models import ResponseEvaluation
+        from ollama_metrics.models import ResourceUsageSample
+
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        execucao_antiga = executor_setup.executions.first()
+        execucao_antiga.status = ExecutionStatus.COMPLETED
+        execucao_antiga.generated_response = "Resposta da rodada 1"
+        execucao_antiga.save()
+        ResponseEvaluation.objects.create(
+            execution=execucao_antiga, score=0.8, rationale="OK",
+            judge_model="gemini-2.5-flash",
+        )
+        ResourceUsageSample.objects.create(
+            execution_id=str(execucao_antiga.id), peak_ram_mb=1500.0,
+            sampling_method=ResourceUsageSample.SamplingMethod.DOCKER_STATS,
+        )
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+
+        execucao_antiga.refresh_from_db()
+        assert execucao_antiga.run_number == 1
+        assert execucao_antiga.generated_response == "Resposta da rodada 1"
+        assert ResponseEvaluation.objects.filter(execution=execucao_antiga).exists()
+        assert ResourceUsageSample.objects.filter(
+            execution_id=str(execucao_antiga.id)
+        ).exists()
+
+    @patch("benchmarks.services.benchmark_executor.docker_esta_rodando")
+    def test_resume_nao_cria_rodada_nova_quando_ha_pending(
+        self, mock_docker_running, executor_setup, monkeypatch
+    ):
+        """011c (US2, T023): benchmark com execuções COMPLETED e PENDING
+        (execução interrompida no meio) — disparar de novo NÃO chama
+        prepare_executions() (não cria rodada nova), só continua
+        processando as PENDING já existentes da mesma rodada."""
+        mock_docker_running.return_value = True
+
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1: 2 execuções
+        execucoes = list(executor_setup.executions.all())
+        execucoes[0].status = ExecutionStatus.COMPLETED
+        execucoes[0].save()
+        # execucoes[1] continua PENDING -> execução interrompida no meio.
+
+        chamadas_prepare = []
+        original_prepare = executor.prepare_executions
+        def _spy_prepare(benchmark):
+            chamadas_prepare.append(benchmark)
+            return original_prepare(benchmark)
+        monkeypatch.setattr(executor, "prepare_executions", _spy_prepare)
+        monkeypatch.setattr(executor, "_run_profile_cells", lambda *a, **k: None)
+
+        executor.execute_all(executor_setup)
+
+        assert chamadas_prepare == []
+        executor_setup.refresh_from_db()
+        assert executor_setup.current_run_number == 1
+        assert executor_setup.executions.count() == 2
+
+    def test_get_progress_ignora_rodada_anterior(self, two_profile_setup):
+        """011c (US1, T009): get_progress() conta só execuções da rodada
+        atual — reexecutar não soma o total da rodada anterior."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)  # rodada 1: 4 execuções
+        for execution in two_profile_setup.executions.all():
+            execution.status = ExecutionStatus.COMPLETED
+            execution.save()
+
+        executor.prepare_executions(two_profile_setup)  # rodada 2: mais 4 (PENDING)
+
+        progress = executor.get_progress(two_profile_setup)
+
+        assert progress["total_executions"] == 4
+        assert progress["pending"] == 4
+        assert progress["completed"] == 0
+
     @patch("benchmarks.services.ollama_service.Client")
     def test_execute_all_sequential_success(self, mock_client_class, executor_setup):
         mock_client = mock_client_class.return_value
@@ -1267,3 +1408,225 @@ class TestBenchmarkExecutorProgressWithProfiles:
         assert progress_all_skipped["completed"] == 0
         assert progress_all_skipped["failed"] == 0
         assert progress_all_skipped["percentage"] == 100.0
+
+
+@pytest.mark.django_db
+class TestGenerateResultsPorCelula:
+    """020a (US1): generate_results() agrega latência por célula (modelo x
+    perfil x prompt) em vez de misturar o benchmark inteiro num só bloco."""
+
+    def test_generate_results_ignora_rodada_anterior(self, executor_setup):
+        """011c (US1, T010): generate_results() (US-20a) agrega estatísticas
+        só com execuções da rodada atual — latência da rodada anterior não
+        entra na mediana."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)  # rodada 1
+        for execution in executor_setup.executions.all():
+            execution.status = ExecutionStatus.COMPLETED
+            execution.response_time = 100.0
+            execution.is_cold_start = False
+            execution.generated_tokens = 10
+            execution.save()
+
+        executor.prepare_executions(executor_setup)  # reexecução -> rodada 2
+        for execution in executor_setup.current_run_executions:
+            execution.status = ExecutionStatus.COMPLETED
+            execution.response_time = 1.0
+            execution.is_cold_start = False
+            execution.generated_tokens = 10
+            execution.save()
+
+        results = executor.generate_results(executor_setup)
+
+        cell = results["cells"][0]
+        assert cell["latency_seconds"]["median"] == 1.0
+
+    def test_duas_celulas_por_modelo_nao_se_misturam(self, two_models_one_profile_setup):
+        """T005 (FR-004, SC-001): 2 modelos, 1 perfil, 1 prompt -> 2 células
+        separadas. Uma delas tem 1 execução cold start junto com as warm
+        (FR-005): a estatística da célula deve ignorá-la."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_models_one_profile_setup)
+
+        model_a, model_b = two_models_one_profile_setup.slm_models.all().order_by("name")
+        execs_a = list(
+            two_models_one_profile_setup.executions.filter(model=model_a)
+        )
+        # Célula do model_a: 1 cold start (10s) + 1 warm (1.0s).
+        execs_a[0].status = ExecutionStatus.COMPLETED
+        execs_a[0].is_cold_start = True
+        execs_a[0].response_time = 10.0
+        execs_a[0].save()
+        execs_a[1].status = ExecutionStatus.COMPLETED
+        execs_a[1].is_cold_start = False
+        execs_a[1].response_time = 1.0
+        execs_a[1].save()
+
+        execs_b = list(
+            two_models_one_profile_setup.executions.filter(model=model_b)
+        )
+        # Célula do model_b: 2 warm bem mais lentas que a do model_a.
+        for e, t in zip(execs_b, (5.0, 5.4)):
+            e.status = ExecutionStatus.COMPLETED
+            e.is_cold_start = False
+            e.response_time = t
+            e.save()
+
+        results = executor.generate_results(two_models_one_profile_setup)
+
+        assert len(results["cells"]) == 2
+        cell_a = next(c for c in results["cells"] if c["model_id"] == str(model_a.id))
+        cell_b = next(c for c in results["cells"] if c["model_id"] == str(model_b.id))
+
+        # Cold start da célula A não contamina a estatística dela.
+        assert cell_a["cold_start_count"] == 1
+        assert cell_a["warm_sample_size"] == 1
+        assert cell_a["latency_seconds"]["median"] == 1.0
+
+        # Célula B não é afetada pelos números da célula A (nem vice-versa).
+        assert cell_b["latency_seconds"]["median"] == 5.2
+        assert cell_a["latency_seconds"]["median"] != cell_b["latency_seconds"]["median"]
+
+        # Contrato: bloco de topo não tem mais latência agregada global.
+        assert "latency_seconds" not in results["analytics"]
+        assert "throughput_tps" not in results["analytics"]
+
+    def test_duas_celulas_por_perfil_nao_se_misturam(self, two_profile_setup):
+        """T006 (FR-004): perfis diferentes do mesmo modelo formam células
+        separadas — não só modelos diferentes."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(two_profile_setup)
+
+        model_a = two_profile_setup.slm_models.all().order_by("name").first()
+        profile_1, profile_2 = two_profile_setup.hardware_profiles.all().order_by("name")
+
+        exec_p1 = two_profile_setup.executions.get(model=model_a, hardware_profile=profile_1)
+        exec_p1.status = ExecutionStatus.COMPLETED
+        exec_p1.is_cold_start = False
+        exec_p1.response_time = 2.0
+        exec_p1.save()
+
+        exec_p2 = two_profile_setup.executions.get(model=model_a, hardware_profile=profile_2)
+        exec_p2.status = ExecutionStatus.COMPLETED
+        exec_p2.is_cold_start = False
+        exec_p2.response_time = 3.0
+        exec_p2.save()
+
+        results = executor.generate_results(two_profile_setup)
+
+        cell_p1 = next(
+            c for c in results["cells"]
+            if c["model_id"] == str(model_a.id) and c["hardware_profile_id"] == profile_1.id
+        )
+        cell_p2 = next(
+            c for c in results["cells"]
+            if c["model_id"] == str(model_a.id) and c["hardware_profile_id"] == profile_2.id
+        )
+        assert cell_p1["latency_seconds"]["median"] == 2.0
+        assert cell_p2["latency_seconds"]["median"] == 3.0
+
+    def test_celula_sem_amostra_warm_e_sinalizada_nao_omitida(self, executor_setup):
+        """T007 (FR-007, SC-003): célula sem execução COMPLETED/warm continua
+        aparecendo em `cells`, sinalizada como amostra insuficiente."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+
+        for e in executor_setup.executions.all():
+            e.status = ExecutionStatus.FAILED
+            e.save()
+
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["has_sufficient_warm_samples"] is False
+        assert cell["warm_sample_size"] == 0
+
+    def test_celula_com_perfil_nulo_forma_celula_propria(self, executor_setup):
+        """T008 (edge case, US-03): execuções cujo hardware_profile virou
+        None (perfil excluído após o fato) continuam formando uma célula
+        válida, não são descartadas nem misturadas com outra célula."""
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(executor_setup)
+
+        for e in executor_setup.executions.all():
+            e.status = ExecutionStatus.COMPLETED
+            e.is_cold_start = False
+            e.response_time = 1.5
+            e.hardware_profile = None
+            e.save()
+
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["hardware_profile_id"] is None
+
+    def test_mediana_reflete_tipico_media_fica_secundaria(self, executor_setup):
+        """020a (US2, T013, FR-006): um outlier pontual distorce a média,
+        mas não a mediana — e a média só aparece dentro de `secondary`,
+        não solta no mesmo nível de `median`/`iqr`/`p95`."""
+        model = executor_setup.slm_models.first()
+        profile = executor_setup.hardware_profiles.first()
+        prompt = executor_setup.prompts.first()
+
+        # 4 execuções típicas (~1s) + 1 outlier bem mais lento (20s).
+        for i, t in enumerate((1.0, 1.0, 1.1, 1.2, 20.0), start=1):
+            Execution.objects.create(
+                benchmark=executor_setup,
+                model=model,
+                hardware_profile=profile,
+                prompt=prompt,
+                attempt_number=i,
+                status=ExecutionStatus.COMPLETED,
+                is_cold_start=False,
+                response_time=t,
+            )
+
+        executor = BenchmarkExecutor()
+        results = executor.generate_results(executor_setup)
+
+        cell = results["cells"][0]
+        latency = cell["latency_seconds"]
+
+        # Mediana e p95 continuam no nível superior de latency_seconds.
+        assert "median" in latency
+        assert "p95" in latency
+        # Média fica só dentro de "secondary", não solta no nível superior.
+        assert "mean" not in latency
+        assert "mean" in latency["secondary"]
+
+        # A mediana reflete o comportamento típico (pouco afetada pelo
+        # outlier); a média (dentro de secondary) fica bem mais alta.
+        assert latency["median"] == 1.1
+        assert latency["secondary"]["mean"] > 4.0
+
+    def test_celula_so_com_cold_start_e_sinalizada_nao_omitida(self, executor_setup):
+        """020a (Convergence T018, Edge Case spec.md): célula cuja única
+        execução COMPLETED é a de cold start (nenhuma warm) continua
+        aparecendo em `cells`, sinalizada como amostra insuficiente — não
+        confundir com o caso "tudo FAILED" (T007), aqui a execução teve
+        sucesso, só não é uma medição warm válida."""
+        model = executor_setup.slm_models.first()
+        profile = executor_setup.hardware_profiles.first()
+        prompt = executor_setup.prompts.first()
+
+        Execution.objects.create(
+            benchmark=executor_setup,
+            model=model,
+            hardware_profile=profile,
+            prompt=prompt,
+            attempt_number=1,
+            status=ExecutionStatus.COMPLETED,
+            is_cold_start=True,
+            response_time=8.5,
+        )
+
+        executor = BenchmarkExecutor()
+        results = executor.generate_results(executor_setup)
+
+        assert len(results["cells"]) == 1
+        cell = results["cells"][0]
+        assert cell["cold_start_count"] == 1
+        assert cell["warm_sample_size"] == 0
+        assert cell["has_sufficient_warm_samples"] is False

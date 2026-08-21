@@ -17,6 +17,7 @@ from benchmarks.serializers import BenchmarkSerializer
 from benchmarks.services import (
     BenchmarkComparisonService,
     BenchmarkExecutor,
+    ComparativeMatrixService,
     ConfigurationValidator,
     QualityJudgeService,
     ResultsExportService,
@@ -202,9 +203,10 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
         tags=["Benchmarks"],
         summary="Consultar resultados agregados do benchmark",
         description=(
-            "Retorna estatísticas agregadas (latência, throughput, taxa de sucesso) — não inclui "
-            "os resultados individuais por célula/perfil; use `GET /execucoes/?benchmark=<id>` "
-            "para isso (US-10, FR-007)."
+            "Retorna estatísticas agregadas do benchmark: contagens gerais (`analytics`) e, "
+            "por célula (modelo x perfil de hardware x prompt), mediana/IQR/p95 de latência "
+            "e throughput (`cells`) — US-20a. Para os resultados individuais (uma linha por "
+            "execução/repetição), use `GET /execucoes/?benchmark=<id>`."
         ),
         responses={200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Estatísticas agregadas do benchmark.")},
     )
@@ -212,6 +214,25 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
     def results(self, request, pk=None):
         benchmark = self.get_object()
         data = BenchmarkExecutor().generate_results(benchmark)
+        return Response(data)
+
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Matriz comparativa e fronteira de Pareto (US-20c)",
+        description=(
+            "Retorna a matriz comparativa do benchmark: uma célula por combinação modelo x "
+            "perfil de hardware (agregando todos os prompts/repetições dessa combinação), com "
+            "latência (mediana), qualidade (nota média, US-22) e recurso (RAM pico) — e sinaliza "
+            "quais combinações são Pareto-ótimas (`pareto_optimal`). Escopo deliberadamente "
+            "restrito a dados: nenhum gráfico/imagem é gerado aqui (fica com o frontend). Ver "
+            "`specs/020c-matriz-comparativa-pareto/contracts/matriz-comparativa.md`."
+        ),
+        responses={200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Matriz comparativa do benchmark.")},
+    )
+    @action(detail=True, methods=["get"], url_path="matriz-comparativa")
+    def comparative_matrix(self, request, pk=None):
+        benchmark = self.get_object()
+        data = ComparativeMatrixService().build_matrix(benchmark)
         return Response(data)
 
     @extend_schema(

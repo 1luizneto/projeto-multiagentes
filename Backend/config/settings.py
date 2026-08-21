@@ -94,6 +94,11 @@ MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.6-flash')
 
+# 022a: tamanho do lote de execuções agrupadas por requisição de avaliação
+# ao Gemini (FR-008) — configurável, não fixo no código, mesmo padrão de
+# GEMINI_MODEL acima (research.md item 4).
+GEMINI_JUDGE_BATCH_SIZE = int(os.environ.get('GEMINI_JUDGE_BATCH_SIZE', '10'))
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
