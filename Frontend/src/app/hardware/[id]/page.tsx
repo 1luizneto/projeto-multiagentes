@@ -28,6 +28,18 @@ import {
 } from "@/components/ui/select";
 import { fetchAPI, APIError } from "@/lib/api";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 interface HardwareProfile {
   id: number;
   name: string;
@@ -218,34 +230,77 @@ export default function HardwareProfileDetailPage() {
       animate={{ opacity: 1, y: 0 }}
       className="p-6 md:p-12 max-w-3xl mx-auto space-y-8"
     >
-      <header className="flex flex-col gap-4 border-b-2 border-border pb-6">
-        <Link
-          href="/hardware"
-          className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors w-fit"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Voltar para profiles
-        </Link>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <TerminalSquare className="h-8 w-8 text-primary" />
-              {profile.name}
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
-              {profile.name.toLowerCase().replace(/\s+/g, "-")}.cfg · #{profile.id.toString().padStart(4, "0")}
-            </p>
-          </div>
-          {!isEditing && (
-            <Button
-              onClick={startEdit}
-              variant="outline"
-              className="gap-2 font-mono uppercase text-xs tracking-wider"
-            >
-              <Pencil className="h-4 w-4" />
-              Editar
-            </Button>
-          )}
+      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b-2 border-border pb-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+            <TerminalSquare className="h-8 w-8 text-primary" />
+            {profile.name}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
+            {profile.name.toLowerCase().replace(/\s+/g, "-")}.cfg · #{profile.id.toString().padStart(4, "0")}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {!isEditing ? (
+            <>
+              <Button
+                onClick={startEdit}
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-sm border-2 border-border shadow-sm hover:bg-secondary"
+                title="Editar perfil"
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+
+              <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="destructive"
+                    size="icon"
+                    className="h-8 w-8 rounded-sm shadow-sm"
+                    title="Excluir perfil"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="font-mono">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Excluir este perfil de hardware?</AlertDialogTitle>
+                    <AlertDialogDescription className="text-xs text-muted-foreground font-mono">
+                      Essa ação removerá o perfil <strong className="text-foreground">{profile.name}</strong>. Ele não estará mais disponível para novas seleções de benchmark.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isDeleting} className="font-mono uppercase text-xs">
+                      Cancelar
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleDelete();
+                      }}
+                      disabled={isDeleting}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-mono uppercase text-xs"
+                    >
+                      {isDeleting ? "Excluindo..." : "Sim, excluir perfil"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
+          ) : null}
+
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => router.push("/hardware")}
+            className="h-8 w-8 rounded-sm border-2 border-border shadow-sm hover:bg-secondary"
+            title="Voltar para a lista"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
         </div>
       </header>
 
@@ -263,53 +318,6 @@ export default function HardwareProfileDetailPage() {
                   : "—"
               }
             />
-          </div>
-
-          <div className="rounded-sm border border-destructive/40 bg-destructive/5 p-4 space-y-3">
-            <div className="flex items-start gap-3">
-              <Trash2 className="h-4 w-4 mt-0.5 shrink-0 text-destructive" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-destructive">Zona de perigo</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  A exclusão é permanente. Execuções já gravadas permanecem, mas deixam de apontar para este perfil.
-                </p>
-              </div>
-            </div>
-            {!confirmDelete ? (
-              <Button
-                variant="destructive"
-                onClick={() => setConfirmDelete(true)}
-                className="gap-2 font-mono uppercase text-xs tracking-wider"
-              >
-                <Trash2 className="h-4 w-4" />
-                Excluir perfil
-              </Button>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-mono uppercase tracking-wider text-destructive">
-                  Tem certeza?
-                </span>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                  className="gap-2 font-mono uppercase text-xs tracking-wider"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {isDeleting ? "Excluindo..." : "Sim, excluir"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmDelete(false)}
-                  disabled={isDeleting}
-                  className="font-mono uppercase text-xs tracking-wider"
-                >
-                  Cancelar
-                </Button>
-              </div>
-            )}
           </div>
         </div>
       ) : (
