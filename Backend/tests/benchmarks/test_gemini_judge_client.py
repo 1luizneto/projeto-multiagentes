@@ -15,6 +15,23 @@ def _gemini_response(score=0.9, rationale="Corresponde ao gabarito."):
     return {"candidates": [{"content": {"parts": [{"text": inner}]}}]}
 
 
+def _gemini_batch_response(judgments):
+    """022a: mesmo formato de `_gemini_response`, mas o texto interno é um
+    array JSON de julgamentos — `judgments` é uma lista de dicts, cada um
+    tipicamente `{"execution_id": ..., "score": ..., "rationale": ...}`."""
+    inner = json.dumps(judgments)
+    return {"candidates": [{"content": {"parts": [{"text": inner}]}}]}
+
+
+def _batch_item(execution_id, prompt_text="Pergunta", expected_response="Gabarito", generated_response="Resposta"):
+    return {
+        "execution_id": execution_id,
+        "prompt_text": prompt_text,
+        "expected_response": expected_response,
+        "generated_response": generated_response,
+    }
+
+
 @pytest.fixture(autouse=True)
 def gemini_settings(settings):
     """T006: chave/modelo configurados por padrão pra todos os testes desta
@@ -174,3 +191,155 @@ class TestGeminiJudgeClient:
             GeminiJudgeClient().judge(
                 prompt_text="P", expected_response="G", generated_response="R",
             )
+
+
+@pytest.mark.django_db
+class TestGeminiJudgeClientBatch:
+    """022a: GeminiJudgeClient.judge_batch — agrupa várias execuções numa
+    única requisição (contracts/judge-batch.md). httpx sempre mockado."""
+
+    # --- T003 (US1): caminho feliz, resposta completa e válida ---
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_monta_uma_unica_requisicao_com_todos_os_itens_do_lote(self, mock_client_class):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = _gemini_batch_response(
+            [
+                {"execution_id": "e1", "score": 0.9, "rationale": "Ótimo."},
+                {"execution_id": "e2", "score": 0.4, "rationale": "Parcial."},
+            ]
+        )
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        result = GeminiJudgeClient().judge_batch(
+            [
+                _batch_item("e1", generated_response="Resposta 1"),
+                _batch_item("e2", generated_response="Resposta 2"),
+            ]
+        )
+
+        assert mock_client.post.call_count == 1  # 1 única requisição pro lote inteiro.
+        call = mock_client.post.call_args
+        body = call.kwargs["json"]
+        assert "Resposta 1" in body["contents"][0]["parts"][0]["text"]
+        assert "Resposta 2" in body["contents"][0]["parts"][0]["text"]
+        assert body["generationConfig"]["responseMimeType"] == "application/json"
+
+        assert result["e1"] == {"score": 0.9, "rationale": "Ótimo.", "raw_response": mock_response.json.return_value}
+        assert result["e2"] == {"score": 0.4, "rationale": "Parcial.", "raw_response": mock_response.json.return_value}
+
+    # --- T010-T012 (US2): isolamento por item ---
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_execution_id_ausente_na_resposta_fica_fora_do_dict(self, mock_client_class):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = _gemini_batch_response(
+            [{"execution_id": "e1", "score": 0.9, "rationale": "Ótimo."}]  # e2 ausente.
+        )
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        result = GeminiJudgeClient().judge_batch(
+            [_batch_item("e1"), _batch_item("e2")]
+        )
+
+        assert "e1" in result
+        assert "e2" not in result
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_score_fora_do_intervalo_ou_invalido_descarta_so_aquele_item(self, mock_client_class):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = _gemini_batch_response(
+            [
+                {"execution_id": "e1", "score": 0.9, "rationale": "Ótimo."},
+                {"execution_id": "e2", "score": 1.5, "rationale": "Fora do intervalo."},
+                {"execution_id": "e3", "score": "não-numérico", "rationale": "Formato inválido."},
+            ]
+        )
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        result = GeminiJudgeClient().judge_batch(
+            [_batch_item("e1"), _batch_item("e2"), _batch_item("e3")]
+        )
+
+        assert "e1" in result
+        assert "e2" not in result
+        assert "e3" not in result
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_execution_id_alucinado_e_descartado_sem_afetar_os_demais(self, mock_client_class):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = _gemini_batch_response(
+            [
+                {"execution_id": "e1", "score": 0.9, "rationale": "Ótimo."},
+                {"execution_id": "id-que-nao-foi-enviado", "score": 0.5, "rationale": "Alucinação."},
+            ]
+        )
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        result = GeminiJudgeClient().judge_batch([_batch_item("e1")])
+
+        assert set(result.keys()) == {"e1"}
+
+    # --- T015-T016 (US3): falha do lote inteiro ---
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_levanta_excecao_em_erro_http_do_lote(self, mock_client_class):
+        mock_response = MagicMock(status_code=403)
+        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "403", request=MagicMock(), response=mock_response
+        )
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        with pytest.raises(Exception):
+            GeminiJudgeClient().judge_batch([_batch_item("e1"), _batch_item("e2")])
+
+    @patch("benchmarks.services.gemini_judge_client.time.sleep")
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_429_persistente_no_lote_esgota_tentativas_e_propaga_erro(self, mock_client_class, mock_sleep):
+        response_429 = MagicMock(status_code=429, headers={})
+        response_429.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "429", request=MagicMock(), response=response_429
+        )
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = response_429
+
+        with pytest.raises(httpx.HTTPStatusError):
+            GeminiJudgeClient().judge_batch([_batch_item("e1")])
+
+        assert mock_client.post.call_count == 4  # 1 tentativa + 3 retries, igual a judge().
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_levanta_excecao_em_json_malformado_do_lote(self, mock_client_class):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "isto não é JSON"}]}}]
+        }
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        with pytest.raises(Exception):
+            GeminiJudgeClient().judge_batch([_batch_item("e1")])
+
+    @patch("benchmarks.services.gemini_judge_client.httpx.Client")
+    def test_levanta_excecao_quando_json_valido_mas_nao_e_array(self, mock_client_class):
+        """/speckit-clarify (022a): JSON válido mas em estrutura inesperada
+        (objeto único em vez de array) — mesma regra de resposta ilegível,
+        sem tentar extrair julgamento parcial."""
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = _gemini_response()  # objeto único, não array.
+        mock_response.raise_for_status.return_value = None
+        mock_client = mock_client_class.return_value.__enter__.return_value
+        mock_client.post.return_value = mock_response
+
+        with pytest.raises(Exception):
+            GeminiJudgeClient().judge_batch([_batch_item("e1")])
