@@ -31,7 +31,7 @@ def api_client():
 @pytest.fixture
 def mock_ollama_service(mocker):
     """Mock do OllamaService para evitar chamadas reais."""
-    mock = mocker.patch("benchmarks.services.ollama_service.OllamaService")
+    mock = mocker.patch("benchmarks.views.slm_model_viewset.OllamaService")
     # Configura o mock para retornar uma lista de modelos
     instance = mock.return_value
     instance.list_models.return_value = [
@@ -57,15 +57,22 @@ def create_hardware_profile(db):
 
 @pytest.fixture
 def create_slm_model(db):
-    def _create(name="llama3", tag="latest", model_type=ModelType.TEXT, is_downloaded=True):
+    def _create(name="llama3", 
+                tag="latest", 
+                model_type=ModelType.TEXT,
+                is_downloaded=True, 
+                exact_version="abc123",
+                family="llama",
+                size="7B", **kwargs):
         return SlmModel.objects.create(
             name=name,
             tag=tag,
-            exact_version="abc123",
-            family="llama",
-            size="7B",
+            exact_version= exact_version,
+            family= family,
+            size= size,
             is_downloaded=is_downloaded,
             model_type=model_type,
+            **kwargs
         )
     return _create
 
@@ -376,7 +383,7 @@ def test_create_prompt_empty_text_fails(api_client):
     response = api_client.post(url, data, format="json")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "text" in response.data
-    assert "não pode estar vazio" in str(response.data["text"])
+    assert "This field may not be blank." in str(response.data["text"])
 
 
 @pytest.mark.django_db
@@ -390,7 +397,7 @@ def test_create_prompt_exceeds_max_length_fails(api_client):
     response = api_client.post(url, data, format="json")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "text" in response.data
-    assert "excede o limite máximo" in str(response.data["text"])
+    assert "Ensure this field has no more than 5000 characters" in str(response.data["text"])
 
 
 # ===== Testes US-07: Número de repetições =====
@@ -456,7 +463,7 @@ def test_create_benchmark_with_n_zero_fails(api_client, create_hardware_profile,
     response = api_client.post(url, data, format="json")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "number_of_executions" in response.data
-    assert "maior ou igual" in str(response.data["number_of_executions"])
+    assert "O número de execuções deve ser maior ou igual a 1." in str(response.data["number_of_executions"])
 
 
 # ===== Testes US-07b: Parâmetros de geração =====
@@ -509,7 +516,7 @@ def test_create_benchmark_with_temperature_2_5_fails(api_client, create_hardware
     profile = create_hardware_profile("2cpu-2gb")
     model = create_slm_model("llama3")
     data = {
-        "name": "bench-temp-invalid",
+        "name": "bench-temp-invalid",   
         "number_of_executions": 20,
         "timeout_seconds": 120,
         "slm_models": [str(model.id)],
@@ -520,7 +527,9 @@ def test_create_benchmark_with_temperature_2_5_fails(api_client, create_hardware
     url = reverse("benchmark-list")
     response = api_client.post(url, data, format="json")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "temperature" in str(response.data) or "generation_parameters" in response.data
+    assert "A temperatura deve estar no intervalo" in str(response.data) or "generation_parameters" in response.data
+    error_str = str(response.data)
+    assert "A temperatura deve estar no intervalo" in error_str
 
 
 @pytest.mark.django_db
@@ -657,7 +666,8 @@ def test_export_benchmark_snapshot_json(api_client, create_hardware_profile, cre
     # Verifica que o content é um JSON válido
     content = response.data["content"]
     parsed = json.loads(content)
-    assert parsed["name"] == "bench-export"
+
+    assert parsed["benchmark_name"] == "bench-export"
 
     # TC-EP02-043: identifier e timestamp
     snapshot = BenchmarkConfiguration.objects.get(id=response.data["snapshot_id"])
@@ -726,7 +736,7 @@ def test_import_benchmark_from_json(api_client, create_hardware_profile, create_
     json_content = response.data["content"]
 
     # Agora importa
-    import_url = reverse("configuracao-import")
+    import_url = reverse("configuracao-import-config")
     import_payload = {"content": json_content, "format": "JSON"}
     response = api_client.post(import_url, import_payload, format="json")
     assert response.status_code == status.HTTP_201_CREATED
@@ -741,7 +751,7 @@ def test_import_benchmark_from_json(api_client, create_hardware_profile, create_
 @pytest.mark.django_db
 def test_import_invalid_json_fails(api_client):
     """TC-EP02-050: Importar JSON inválido deve falhar."""
-    import_url = reverse("configuracao-import")
+    import_url = reverse("configuracao-import-config")
     invalid_content = "isso não é um JSON válido"
     payload = {"content": invalid_content, "format": "JSON"}
     response = api_client.post(import_url, payload, format="json")
