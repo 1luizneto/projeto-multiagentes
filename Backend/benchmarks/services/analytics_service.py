@@ -88,6 +88,87 @@ class AnalyticsService:
             "jaccard_similarity": round(jaccard, 4),
         }
 
+    @staticmethod
+    def mann_whitney_u(times_a: list[float], times_b: list[float]) -> dict[str, Any]:
+        """020b (US1/US2, FR-001/FR-002/FR-003): teste não-paramétrico de
+        Mann-Whitney U comparando duas amostras de latência, implementado
+        com stdlib (sem scipy/numpy — research.md item 1). P-valor via
+        aproximação normal (padrão da área, sem correção de empates por
+        ora — research.md item 2). Tamanho de efeito: correlação
+        rank-biserial. Pré-condição: `len(times_a) >= 2 and len(times_b)
+        >= 2` (chamador garante isso, ver data-model.md)."""
+        n1, n2 = len(times_a), len(times_b)
+
+        # Combina as duas amostras, ordena e atribui rank médio em caso de
+        # empate (research.md item 1).
+        combined = sorted(
+            [(t, "a") for t in times_a] + [(t, "b") for t in times_b],
+            key=lambda pair: pair[0],
+        )
+        ranks = [0.0] * len(combined)
+        i = 0
+        while i < len(combined):
+            j = i
+            while j < len(combined) and combined[j][0] == combined[i][0]:
+                j += 1
+            avg_rank = (i + 1 + j) / 2.0  # ranks (i+1)..j, 1-indexados
+            for k in range(i, j):
+                ranks[k] = avg_rank
+            i = j
+
+        r1 = sum(rank for (_, group), rank in zip(combined, ranks) if group == "a")
+        u1 = r1 - n1 * (n1 + 1) / 2
+        u2 = n1 * n2 - u1
+        u = min(u1, u2)
+
+        mean_u = n1 * n2 / 2
+        std_u = math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12)
+        z = (u - mean_u) / std_u if std_u > 0 else 0.0
+        # CDF normal padrão via math.erf — sem scipy.stats.norm.
+        normal_cdf = 0.5 * (1 + math.erf(abs(z) / math.sqrt(2)))
+        p_value = min(2 * (1 - normal_cdf), 1.0)
+
+        effect_size = (1 - (2 * u) / (n1 * n2)) if n1 * n2 else 0.0
+
+        return {
+            "statistic": round(u, 4),
+            "p_value": round(p_value, 4),
+            "effect_size": round(effect_size, 4),
+            "significant": p_value < 0.05,
+        }
+
+    @staticmethod
+    def get_warm_latencies(executions: list[Any]) -> list[float]:
+        """020b (Foundational): extrai só os tempos de latência (segundos)
+        das execuções `COMPLETED` e warm (não-cold-start) — o mesmo filtro
+        que `calculate_statistics()` já aplicava internamente pra montar
+        `times`, agora reaproveitável por quem precisa da amostra crua
+        (não só do agregado), como `mann_whitney_u()` (US-20b)."""
+        times = []
+        for e in executions:
+            status = (
+                getattr(e, "status", None)
+                if not isinstance(e, dict)
+                else e.get("status")
+            )
+            if status != "COMPLETED":
+                continue
+            is_cold = (
+                getattr(e, "is_cold_start", None)
+                if not isinstance(e, dict)
+                else e.get("is_cold_start")
+            )
+            if is_cold is not False:
+                continue
+            t = (
+                getattr(e, "response_time", None)
+                if not isinstance(e, dict)
+                else e.get("response_time")
+            )
+            if t and t > 0:
+                times.append(t)
+        return times
+
     @classmethod
     def calculate_statistics(cls, executions: list[Any]) -> dict[str, Any]:
         if not executions:
@@ -118,7 +199,9 @@ class AnalyticsService:
 
         warm_runs = [e for e in successful_runs if _is_cold_start(e) is False]
 
-        times = []
+        # 020b: times agora vem do helper reaproveitável (mesmo filtro de
+        # antes: COMPLETED + warm + response_time válido).
+        times = cls.get_warm_latencies(warm_runs)
         tps_list = []
 
         for e in warm_runs:
@@ -132,10 +215,8 @@ class AnalyticsService:
                 if not isinstance(e, dict)
                 else e.get("generated_tokens")
             )
-            if t and t > 0:
-                times.append(t)
-                if tok:
-                    tps_list.append(tok / t)
+            if t and t > 0 and tok:
+                tps_list.append(tok / t)
 
         p95_time = 0.0
         if len(times) >= 2:
@@ -144,6 +225,17 @@ class AnalyticsService:
             p95_time = sorted_times[max(0, min(idx, len(sorted_times) - 1))]
         elif times:
             p95_time = times[0]
+
+        # 020a (FR-001/FR-002): mediana e IQR, representando a distribuição
+        # em vez de um número único (mean é sensível a outliers, mediana não).
+        median_time = 0.0
+        q1_time = 0.0
+        q3_time = 0.0
+        if len(times) >= 2:
+            median_time = statistics.median(times)
+            q1_time, _, q3_time = statistics.quantiles(times, n=4)
+        elif times:
+            median_time = q1_time = q3_time = times[0]
 
         return {
             "sample_size": total_runs,
@@ -154,11 +246,15 @@ class AnalyticsService:
                 else 0.0
             ),
             "latency_seconds": {
+                "median": round(median_time, 4),
+                "iqr": round(q3_time - q1_time, 4),
+                "q1": round(q1_time, 4),
+                "q3": round(q3_time, 4),
+                "p95": round(p95_time, 4),
                 "mean": cls.calculate_mean_time(times),
                 "std_dev": cls.calculate_standard_deviation(times),
                 "min": round(min(times), 4) if times else 0.0,
                 "max": round(max(times), 4) if times else 0.0,
-                "p95": round(p95_time, 4),
                 "confidence_interval_95": cls.calculate_confidence_interval(
                     times
                 ),
@@ -178,6 +274,39 @@ class AnalyticsService:
             "warm_sample_size": len(warm_runs),
             "has_sufficient_warm_samples": len(warm_runs) > 0,
         }
+
+    @staticmethod
+    def group_executions_by_cell(
+        executions: list[Any],
+    ) -> dict[tuple[Any, Any, Any], list[Any]]:
+        """020a (US1, FR-004): agrupa execuções pela chave de "célula" usada
+        desde a US-10 (modelo x perfil de hardware x prompt). hardware_profile_id
+        pode ser None (perfil excluído após o fato, US-03) — forma uma
+        célula própria normalmente, não é um caso de erro."""
+        groups: dict[tuple[Any, Any, Any], list[Any]] = {}
+        for execution in executions:
+            key = (
+                execution.model_id,
+                execution.hardware_profile_id,
+                execution.prompt_id,
+            )
+            groups.setdefault(key, []).append(execution)
+        return groups
+
+    @staticmethod
+    def group_executions_by_model_hardware(
+        executions: list[Any],
+    ) -> dict[tuple[Any, Any], list[Any]]:
+        """020c (Foundational, FR-001): agrupa execuções pela combinação
+        modelo x perfil de hardware — mais ampla que a "célula" de
+        `group_executions_by_cell` (US-20a), que inclui `prompt_id`.
+        Agrega todos os prompts e repetições de uma mesma combinação numa
+        única chave, base da "célula da matriz comparativa" (US-20c)."""
+        groups: dict[tuple[Any, Any], list[Any]] = {}
+        for execution in executions:
+            key = (execution.model_id, execution.hardware_profile_id)
+            groups.setdefault(key, []).append(execution)
+        return groups
 
     @staticmethod
     def aggregate_resource_usage(execution_ids: list[str]) -> dict[str, Any]:

@@ -728,7 +728,7 @@ class TestBenchmarkComparisonAPI:
         )
 
         assert response.status_code == status.HTTP_200_OK
-        assert not mock_client_class.return_value.judge.called
+        assert not mock_client_class.return_value.judge_batch.called
 
 
 @pytest.mark.django_db
@@ -991,7 +991,7 @@ class TestResultsExportAPI:
         response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/exportar-resultados/")
 
         assert response.status_code == status.HTTP_200_OK
-        assert not mock_client_class.return_value.judge.called
+        assert not mock_client_class.return_value.judge_batch.called
 
     def test_exportar_benchmark_sem_execucoes_retorna_200_com_lista_vazia(self, api_client, db):
         params = GenerationParameters.objects.create(temperature=0.5)
@@ -1068,7 +1068,10 @@ class TestQualityEvaluationAPI:
         self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
     ):
         mock_client = mock_client_class.return_value
-        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        mock_client.judge_batch.side_effect = lambda items: {
+            item["execution_id"]: {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+            for item in items
+        }
         benchmark = benchmark_para_avaliar["benchmark"]
 
         response = api_client.post(
@@ -1085,15 +1088,18 @@ class TestQualityEvaluationAPI:
         assert elegivel_id in [e["execution_id"] for e in data["evaluated"]]
         assert sem_gabarito_id in data["missing_ground_truth"]
 
-        # FR-009/SC-004: exatamente uma chamada ao juiz, só pra execução elegível.
-        assert mock_client.judge.call_count == 1
+        # 022a: exatamente uma chamada em lote ao juiz, só pra execução elegível.
+        assert mock_client.judge_batch.call_count == 1
 
     @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
     def test_avaliar_com_forcar_reavaliacao_reprocessa(
         self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
     ):
         mock_client = mock_client_class.return_value
-        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        mock_client.judge_batch.side_effect = lambda items: {
+            item["execution_id"]: {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+            for item in items
+        }
         benchmark = benchmark_para_avaliar["benchmark"]
         url = f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/"
 
@@ -1108,7 +1114,7 @@ class TestQualityEvaluationAPI:
             url, data={"forcar_reavaliacao": True}, format="json"
         )
         assert elegivel_id in [e["execution_id"] for e in segunda_com_forcar.data["evaluated"]]
-        assert mock_client.judge.call_count == 2
+        assert mock_client.judge_batch.call_count == 2
 
     def test_avaliar_sem_gemini_api_key_retorna_400(
         self, api_client, settings, benchmark_para_avaliar
@@ -1155,7 +1161,7 @@ class TestQualityEvaluationAPI:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data["evaluated"] == []
-        assert not mock_client_class.return_value.judge.called
+        assert not mock_client_class.return_value.judge_batch.called
 
 
 @pytest.mark.django_db
@@ -1168,11 +1174,14 @@ class TestQualityEvaluationsQueryAPI:
         self, mock_client_class, api_client, gemini_settings, benchmark_para_avaliar
     ):
         mock_client = mock_client_class.return_value
-        mock_client.judge.return_value = {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+        mock_client.judge_batch.side_effect = lambda items: {
+            item["execution_id"]: {"score": 0.9, "rationale": "Correto.", "raw_response": {}}
+            for item in items
+        }
         benchmark = benchmark_para_avaliar["benchmark"]
 
         api_client.post(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliar/", data={}, format="json")
-        mock_client.judge.reset_mock()
+        mock_client.judge_batch.reset_mock()
 
         response = api_client.get(f"/api/v1/benchmarks/benchmarks/{benchmark.id}/avaliacoes/")
 
@@ -1180,7 +1189,7 @@ class TestQualityEvaluationsQueryAPI:
         elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
         current_by_id = {c["execution_id"]: c for c in response.data["current"]}
         assert current_by_id[elegivel_id]["score"] == 0.9
-        assert not mock_client.judge.called
+        assert not mock_client.judge_batch.called
 
     @patch("benchmarks.services.quality_judge_service.GeminiJudgeClient")
     def test_avaliacoes_benchmark_nunca_avaliado_retorna_200_nao_e_erro(
@@ -1194,11 +1203,46 @@ class TestQualityEvaluationsQueryAPI:
         assert response.data["current"] == []
         elegivel_id = str(benchmark_para_avaliar["elegivel"].id)
         assert elegivel_id in response.data["never_evaluated"]
-        assert not mock_client_class.return_value.judge.called
+        assert not mock_client_class.return_value.judge_batch.called
 
     def test_avaliacoes_benchmark_inexistente_retorna_404(self, api_client):
         response = api_client.get(
             "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/avaliacoes/"
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
+class TestComparativeMatrixAPI:
+    """T008 (US1, 020c): contrato HTTP de GET .../{id}/matriz-comparativa/
+    (contracts/matriz-comparativa.md)."""
+
+    def test_matriz_comparativa_retorna_200_com_formato_esperado(
+        self, api_client, benchmark_para_avaliar
+    ):
+        benchmark = benchmark_para_avaliar["benchmark"]
+
+        response = api_client.get(
+            f"/api/v1/benchmarks/benchmarks/{benchmark.id}/matriz-comparativa/"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.data
+        assert data["benchmark_id"] == str(benchmark.id)
+        assert "pareto_axes" in data
+        assert "cells" in data
+        cell = data["cells"][0]
+        for key in (
+            "model_id", "model_name", "hardware_profile_id", "hardware_profile_name",
+            "status", "latency_seconds_median", "quality_score_mean",
+            "resource_peak_ram_mb", "pareto_optimal",
+        ):
+            assert key in cell
+
+    def test_matriz_comparativa_benchmark_inexistente_retorna_404(self, api_client):
+        response = api_client.get(
+            "/api/v1/benchmarks/benchmarks/00000000-0000-0000-0000-000000000000/matriz-comparativa/"
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND

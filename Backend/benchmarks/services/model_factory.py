@@ -7,7 +7,9 @@ class ModelFactory:
     def __init__(self, ollama_service: OllamaService | None = None):
         self.ollama = ollama_service or OllamaService()
 
-    def create_ollama_model(self, name_tag: str) -> SlmModel:
+    def create_ollama_model(
+        self, name_tag: str, catalog: dict | None = None
+    ) -> SlmModel:
         if ":" in name_tag:
             name, tag = name_tag.split(":", 1)
         else:
@@ -51,26 +53,55 @@ class ModelFactory:
                     or f"{raw_size / (1024**3):.2f}GB"
                 )
 
-        model_type = self.determine_model_type(families)
+        # Capabilities REAIS da variante instalada (fonte da verdade por
+        # tamanho), reportadas pelo Ollama — ex.: gemma3:270m => ["completion"]
+        # (text-only), ao passo que o catálogo marca "vision" no nível da
+        # família. "completion" é a base textual — removida por não ser um badge
+        # útil. É isto (não a flag de família) que define capabilities/tipo.
+        raw_caps = info.get("capabilities") or []
+        real_caps = [c for c in raw_caps if c and c.lower() != "completion"]
+
+        model_type = self.determine_model_type(families, real_caps)
+
+        defaults = {
+            "exact_version": exact_version,
+            "family": family,
+            "size": str(size_str),
+            "is_downloaded": is_downloaded,
+            "downloaded_at": timezone.now() if is_downloaded else None,
+            "model_type": model_type,
+            "supported_formats": ["gguf"],
+            # Por variante (não a flag de família do catálogo).
+            "capabilities": real_caps,
+        }
+
+        # Do catálogo público, persistimos só o que é informativo de família:
+        # descrição e a lista de tamanhos disponíveis. As capabilities vêm do
+        # Ollama (acima), para não enganar a UX com "vision" numa variante
+        # text-only.
+        if catalog:
+            if catalog.get("description") is not None:
+                defaults["description"] = catalog["description"]
+            if catalog.get("sizes") is not None:
+                defaults["catalog_sizes"] = catalog["sizes"]
 
         instance, _ = SlmModel.objects.update_or_create(
             name=name,
             tag=tag,
-            defaults={
-                "exact_version": exact_version,
-                "family": family,
-                "size": str(size_str),
-                "is_downloaded": is_downloaded,
-                "downloaded_at": timezone.now() if is_downloaded else None,
-                "model_type": model_type,
-                "supported_formats": ["gguf"],
-            },
+            defaults=defaults,
         )
 
         return instance
 
     @staticmethod
-    def determine_model_type(families: list[str]) -> ModelType:
+    def determine_model_type(
+        families: list[str], capabilities: list[str] | None = None
+    ) -> ModelType:
+        # Fonte primária: capabilities reais da variante (Ollama).
+        caps = {c.lower() for c in (capabilities or []) if c}
+        if caps & {"vision", "image"}:
+            return ModelType.MULTIMODAL
+        # Fallback: identificadores de visão nas famílias do modelo.
         vision_identifiers = {
             "clip",
             "mllama",

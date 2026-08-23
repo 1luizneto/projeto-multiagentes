@@ -97,14 +97,7 @@ export default function NewHardwareProfilePage() {
       animate={{ opacity: 1, y: 0 }}
       className="p-6 md:p-12 max-w-3xl mx-auto space-y-8"
     >
-      <header className="flex flex-col gap-4 border-b-2 border-border pb-6">
-        <Link
-          href="/hardware"
-          className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors w-fit"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Voltar para profiles
-        </Link>
+      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b-2 border-border pb-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
             <TerminalSquare className="h-8 w-8 text-primary" />
@@ -113,6 +106,13 @@ export default function NewHardwareProfilePage() {
           <p className="text-muted-foreground mt-1 text-sm font-medium uppercase tracking-wider font-mono">
             Novo registro de dispositivo edge
           </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/hardware">
+            <Button variant="outline" size="icon" className="rounded-sm border-2 border-border shadow-sm hover:bg-secondary">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
         </div>
       </header>
 

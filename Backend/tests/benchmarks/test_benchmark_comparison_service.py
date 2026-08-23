@@ -10,7 +10,7 @@ from benchmarks.models import (
     SlmModel,
     TextPrompt,
 )
-from benchmarks.services import BenchmarkComparisonService
+from benchmarks.services import BenchmarkComparisonService, BenchmarkExecutor
 from hardware_profiles.models import HardwareProfile
 from ollama_metrics.models import OllamaMetric, ResourceUsageSample
 
@@ -216,6 +216,145 @@ def benchmark_sem_recursos_e_qualidade(db):
     return {"benchmark": benchmark, "model": model}
 
 
+def _make_benchmark(name):
+    """020b: monta um benchmark vazio (sem execuções) com 1 modelo/1
+    perfil/1 prompt -- os testes de latency_statistical_test adicionam as
+    execuções que precisam por cima, com os response_time/is_cold_start
+    que cada cenário exige."""
+    params = GenerationParameters.objects.create(temperature=0.7)
+    benchmark = BenchmarkConfig.objects.create(
+        name=name, number_of_executions=5, generation_parameters=params
+    )
+    model = SlmModel.objects.create(
+        name=f"model-{name}", tag="latest", exact_version=f"sha256:{name}",
+        model_type=ModelType.TEXT, family="ollama", size="1B",
+    )
+    profile = HardwareProfile.objects.create(name=f"perfil-{name}", vcpus=2, ram_mb=2048)
+    prompt = TextPrompt.objects.create(benchmark_config=benchmark, label="q", text="Pergunta")
+    benchmark.slm_models.add(model)
+    benchmark.hardware_profiles.add(profile)
+    return benchmark, model, profile, prompt
+
+
+def _add_executions(
+    benchmark, model, profile, prompt, times, is_cold_start=False, start_attempt=1,
+    run_number=1,
+):
+    for i, t in enumerate(times, start=start_attempt):
+        Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=i, status=ExecutionStatus.COMPLETED, is_cold_start=is_cold_start,
+            response_time=t, generated_tokens=10, run_number=run_number,
+        )
+
+
+@pytest.mark.django_db
+class TestComparePerformanceLatencyStatisticalTest:
+    """020b (US1): latency_statistical_test em _compare_performance."""
+
+    def test_indisponivel_quando_um_lado_sem_amostra_warm(self):
+        """T006a: benchmark_b só tem execução de cold start (nenhuma
+        warm) -- has_sufficient_warm_samples é False, teste não roda."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Sem Warm")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Sem Warm")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [9.0], is_cold_start=True)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["available"] is False
+        # T019 (Convergence, achado F1): shape completo em None quando
+        # indisponível -- não só statistic/p_value.
+        assert test_result["statistic"] is None
+        assert test_result["p_value"] is None
+        assert test_result["effect_size"] is None
+        assert test_result["significant"] is None
+        assert test_result["practical_difference"] is None
+
+    def test_indisponivel_quando_um_lado_tem_so_uma_amostra_warm(self):
+        """T006b (achado I1 do /speckit-analyze): has_sufficient_warm_samples
+        sozinho (len > 0) NÃO é suficiente -- precisa de len >= 2 de cada
+        lado pro teste estatístico rodar."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Uma Warm")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Uma Warm")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0])  # só 1 warm
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        performance = result["metrics"]["performance"]
+        # has_sufficient_warm_samples é True (len > 0), mas isso sozinho
+        # não basta -- é exatamente o achado I1.
+        assert performance["has_sufficient_warm_samples"]["b"] is True
+        assert performance["latency_statistical_test"]["available"] is False
+
+    def test_disponivel_com_amostra_suficiente_e_favorable_inalterado(self):
+        """T007: com amostra warm suficiente (>=2) dos dois lados, o teste
+        roda e favorable de latency_seconds_mean/p95 continua exatamente
+        como já era antes desta feature (decisão de /speckit-clarify,
+        FR-007) -- o teste estatístico não influencia favorable."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Suficiente")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Suficiente")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0, 5.1, 5.2, 5.3, 5.4])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        performance = result["metrics"]["performance"]
+        test_result = performance["latency_statistical_test"]
+        assert test_result["available"] is True
+        # T019 (Convergence, achado F1, spec.md SC-001): shape completo
+        # presente quando disponível -- não só statistic/p_value.
+        assert test_result["statistic"] is not None
+        assert test_result["p_value"] is not None
+        assert test_result["effect_size"] is not None
+        assert test_result["significant"] is not None
+        assert test_result["practical_difference"] is not None
+        # favorable continua decidido só pelo valor bruto (mean/p95), como
+        # sempre foi -- não é gateado pela significância (Clarifications).
+        assert performance["latency_seconds_mean"]["favorable"] == "a"
+        assert performance["latency_seconds_p95"]["favorable"] == "a"
+
+    def test_practical_difference_presente_quando_significativo(self):
+        """T013 (US3, FR-004): diferença significativa -> practical_difference
+        é uma string com a razão entre as medianas (research.md item 4,
+        reaproveita calculate_statistics -- não recalcula mediana)."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Pratico")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.1, 1.2, 1.3, 1.4])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Pratico")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [5.0, 5.1, 5.2, 5.3, 5.4])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["significant"] is True
+        assert isinstance(test_result["practical_difference"], str)
+        assert "×" in test_result["practical_difference"]
+
+    def test_practical_difference_indica_sem_diferenca_quando_nao_significativo(self):
+        """T014 (US3, FR-005, achado U1 do /speckit-analyze): diferença NÃO
+        significativa -> practical_difference é uma mensagem explícita
+        dizendo que não há diferença detectável -- nunca `null`/omitido,
+        pra não deixar essa informação implícita só em `significant`."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Perf A Sem Diferenca")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0, 2.0, 3.0, 4.0, 5.0])
+
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Perf B Sem Diferenca")
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0, 2.0, 3.0, 4.0, 5.0])
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        test_result = result["metrics"]["performance"]["latency_statistical_test"]
+        assert test_result["significant"] is False
+        assert test_result["practical_difference"] is not None
+        assert "diferença" in test_result["practical_difference"].lower()
+
+
 @pytest.mark.django_db
 class TestCompareResourcesQualityDisk:
     """T021 (US4): FR-005a/FR-005b/FR-005c — achado A1 do /speckit-analyze:
@@ -351,3 +490,95 @@ class TestCompareResourcesQualityDisk:
         assert models_by_name["model-x"]["a"] == 1_300_000_000
         assert models_by_name["model-x"]["b"] is None
         assert "favorable" not in models_by_name["model-x"]
+
+
+@pytest.mark.django_db
+class TestCompareIgnoraRodadaAnterior:
+    """T014-T015 (US1, 011c): _validate/_compare_performance/_execution_ids/
+    _model_disk_sizes consideram só a rodada atual; reexecutar A não afeta B."""
+
+    def test_compare_performance_ignora_rodada_anterior(self):
+        """T014: sample_size/latência refletem só a rodada atual de A."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("A011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("B011c")
+
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [100.0, 100.0], run_number=1)
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        _add_executions(
+            benchmark_a, model_a, profile_a, prompt_a, [1.0, 1.0],
+            run_number=2, start_attempt=3,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0, 1.0], run_number=1)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+        perf = result["metrics"]["performance"]
+
+        assert perf["sample_size"]["a"] == 2
+        assert perf["latency_seconds_mean"]["a"] == 1.0
+
+    def test_validate_considera_so_rodada_atual(self):
+        """T014: _validate() (has_completed) recusa quando a rodada ATUAL
+        ainda não tem nenhuma COMPLETED, mesmo com rodada anterior completa."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Aval011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Bval011c")
+
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0], run_number=1)
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.PENDING, run_number=2,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+
+        with pytest.raises(ValueError, match="Aval011c"):
+            BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+    def test_model_disk_sizes_ignora_rodada_anterior(self):
+        """T015(a): achado F1 do /speckit-analyze — _model_disk_sizes() é um
+        ponto de leitura distinto de _execution_ids(), também precisa do filtro."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Adisk011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Bdisk011c")
+
+        exec_antiga = Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, response_time=1.0,
+            generated_tokens=10, run_number=1,
+        )
+        OllamaMetric.objects.create(
+            execution_id=str(exec_antiga.id), model_name=model_a.name, repetition_number=1,
+            model_disk_size_bytes=999_000_000,
+        )
+        benchmark_a.current_run_number = 2
+        benchmark_a.save()
+        exec_atual = Execution.objects.create(
+            benchmark=benchmark_a, model=model_a, hardware_profile=profile_a, prompt=prompt_a,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, response_time=1.0,
+            generated_tokens=10, run_number=2,
+        )
+        OllamaMetric.objects.create(
+            execution_id=str(exec_atual.id), model_name=model_a.name, repetition_number=1,
+            model_disk_size_bytes=1_300_000_000,
+        )
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+
+        result = BenchmarkComparisonService().compare(benchmark_a, benchmark_b)
+
+        models_by_name = {m["model_name"]: m for m in result["metrics"]["disk"]["models"]}
+        assert models_by_name[model_a.name]["a"] == 1_300_000_000
+
+    def test_reexecutar_benchmark_a_nao_afeta_benchmark_b(self):
+        """T015(b): FR-005/SC-005 — achado F2 do /speckit-analyze."""
+        benchmark_a, model_a, profile_a, prompt_a = _make_benchmark("Aiso011c")
+        benchmark_b, model_b, profile_b, prompt_b = _make_benchmark("Biso011c")
+        _add_executions(benchmark_a, model_a, profile_a, prompt_a, [1.0], run_number=1)
+        _add_executions(benchmark_b, model_b, profile_b, prompt_b, [1.0], run_number=1)
+        execucao_b_id = benchmark_b.executions.first().id
+
+        BenchmarkExecutor().prepare_executions(benchmark_a)  # reexecuta só A
+
+        benchmark_b.refresh_from_db()
+        assert benchmark_b.current_run_number == 1
+        assert benchmark_b.executions.count() == 1
+        assert benchmark_b.executions.first().id == execucao_b_id

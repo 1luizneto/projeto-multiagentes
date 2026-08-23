@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 # Timeout padrão de fallback (usado só se, por algum motivo, uma lista de
 # tasks vazia chegar em _run_profile_cells). O valor efetivo, configurável
 # por benchmark, vem de BenchmarkConfig.timeout_seconds (US-17).
-INFERENCE_TIMEOUT_SECONDS = 120
+INFERENCE_TIMEOUT_SECONDS = 300
 
 class ExecutionStrategy:
     SEQUENTIAL = "SEQUENTIAL"
@@ -51,7 +51,19 @@ class BenchmarkExecutor:
 
     @transaction.atomic
     def prepare_executions(self, benchmark: BenchmarkConfig) -> int:
-        benchmark.executions.filter(status=ExecutionStatus.PENDING).delete()
+        # 011c (FR-001, research.md item 2): reexecução genuína só quando já
+        # existem execuções de alguma rodada anterior — nunca incrementa na
+        # 1ª execução de um benchmark (nada a distinguir ainda).
+        if benchmark.executions.exists():
+            benchmark.current_run_number += 1
+
+        # Rede de segurança de idempotência (comportamento já existente,
+        # agora escopado à rodada atual) — na prática nunca encontra nada,
+        # já que quem chama só invoca prepare_executions() quando não há
+        # PENDING restante de nenhuma rodada.
+        benchmark.executions.filter(
+            run_number=benchmark.current_run_number, status=ExecutionStatus.PENDING
+        ).delete()
 
         executions_to_create = []
         models = list(benchmark.slm_models.all())
@@ -71,6 +83,7 @@ class BenchmarkExecutor:
                                 prompt=prompt,
                                 attempt_number=attempt,
                                 status=ExecutionStatus.PENDING,
+                                run_number=benchmark.current_run_number,
                             )
                         )
 
@@ -122,6 +135,11 @@ class BenchmarkExecutor:
                 " não é possível iniciar a execução."
             )
 
+        # Garante que os modelos do benchmark existam no volume compartilhado
+        # (baixando via ollama-images-manager se faltarem) antes de subir os
+        # containers restritos — que apenas leem o volume compartilhado.
+        self._ensure_models_available(list(benchmark.slm_models.all()))
+
         pending_qs = benchmark.executions.filter(status=ExecutionStatus.PENDING)
         if not pending_qs.exists():
             self.prepare_executions(benchmark)
@@ -131,7 +149,11 @@ class BenchmarkExecutor:
         benchmark.save()
         logger.info(
             "Iniciando execução do benchmark",
-            extra={"benchmark_id": str(benchmark.id), "profiles": len(profiles)},
+            extra={
+                "benchmark_id": str(benchmark.id),
+                "profiles": len(profiles),
+                "run_number": benchmark.current_run_number,
+            },
         )
 
         options = benchmark.generation_parameters.get_ollama_payload()
@@ -196,23 +218,32 @@ class BenchmarkExecutor:
             # um container novo não tem nenhum modelo residente em memória,
             # então a próxima chamada de qualquer modelo aqui é cold start.
             current_loaded_model: str | None = None
+            # Nome determinístico por perfil (ex.: ollama-2cpu-2gb). O container
+            # é reusado entre as células deste perfil (mede cold/warm start) e
+            # recriado após OOM/timeout.
+            container_name = f"ollama-{profile.name}"
+            # Rede e volume compartilhados do compose: o container entra na
+            # mesma rede do backend (alcançável por nome) e monta o volume de
+            # modelos gerido pelo ollama-images-manager (reaproveita downloads).
+            bench_network = os.environ.get("BENCH_NETWORK", "edge-net")
+            models_volume = os.environ.get("OLLAMA_MODELS_VOLUME", "ollama_models")
             with executor_container.iniciar_servico_restrito(
                 imagem="ollama/ollama",
                 perfil=perfil_simples,
-                portas={"11434/tcp": None},
+                name=container_name,
+                network=bench_network,
                 volumes={
                     # rw: o processo `ollama serve` precisa gravar em
                     # /root/.ollama mesmo sem baixar modelo novo (ex.: gera
                     # sua chave de identidade `id_ed25519` na primeira vez) —
                     # montagem somente leitura faz o container morrer no
                     # startup (validado empiricamente durante a US-10).
-                    os.path.expanduser("~/.ollama"): {
+                    models_volume: {
                         "bind": "/root/.ollama",
                         "mode": "rw",
                     }
                 },
             ) as container:
-                porta = executor_container.obter_porta_publicada(container)
                 # US-17: timeout configurável por benchmark, em vez do
                 # INFERENCE_TIMEOUT_SECONDS fixo da US-12. Todas as tasks
                 # deste perfil pertencem ao mesmo benchmark, logo têm o
@@ -220,8 +251,10 @@ class BenchmarkExecutor:
                 timeout_seconds = (
                     tasks[0]["timeout_seconds"] if tasks else INFERENCE_TIMEOUT_SECONDS
                 )
+                # Comunicação por nome na rede compartilhada — sem porta
+                # publicada no host nem host.docker.internal/localhost.
                 svc = OllamaService(
-                    host=f"http://localhost:{porta}",
+                    host=f"http://{container_name}:11434",
                     timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
@@ -310,6 +343,34 @@ class BenchmarkExecutor:
 
                 remaining = [t for t in remaining if t not in processed]
 
+    def _ensure_models_available(self, models: list) -> None:
+        """SQLite é a fonte de verdade: modelos marcados como instalados
+        (is_downloaded=True) estão no volume compartilhado e não exigem tocar
+        no manager. Só para os que faltam, levanta o ollama-images-manager sob
+        demanda, baixa e registra — evitando subir o manager à toa."""
+        if not models:
+            return
+        faltantes = [m for m in models if not m.is_downloaded]
+        if not faltantes:
+            return
+
+        from benchmarks.services.model_manager_service import OnDemandModelManager
+        from benchmarks.services.model_factory import ModelFactory
+
+        manager = OnDemandModelManager()
+        with manager.up() as svc:
+            for model in faltantes:
+                referencia = model.get_ollama_reference()
+                if not svc.verify_model(referencia):
+                    logger.info(
+                        "Modelo ausente; baixando via manager sob demanda.",
+                        extra={"model": referencia},
+                    )
+                    for _ in svc.pull_model(referencia):
+                        pass
+                ModelFactory(ollama_service=svc).create_ollama_model(referencia)
+                model.refresh_from_db()
+
     @staticmethod
     def _wait_for_service_ready(
         ollama_service: OllamaService,
@@ -346,7 +407,10 @@ class BenchmarkExecutor:
         return self.execute_all(benchmark, strategy)
 
     def get_progress(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        total = benchmark.executions.count()
+        # 011c (FR-006): só a rodada atual — reexecutar não deve somar o
+        # total/contagens da rodada anterior ao progresso exibido.
+        current_run = benchmark.current_run_executions
+        total = current_run.count()
         if total == 0:
             return {
                 "benchmark_id": str(benchmark.id),
@@ -355,22 +419,22 @@ class BenchmarkExecutor:
                 "total": 0,
             }
 
-        completed = benchmark.executions.filter(
+        completed = current_run.filter(
             status=ExecutionStatus.COMPLETED
         ).count()
         # US-12 (FR-006): timeout é uma subcategoria de falha para efeito de
         # relatório — o motivo detalhado continua disponível célula a célula
         # (Execution.error/status), ver data-model.md.
-        failed = benchmark.executions.filter(
+        failed = current_run.filter(
             status__in=[ExecutionStatus.FAILED, ExecutionStatus.TIMEOUT]
         ).count()
-        skipped = benchmark.executions.filter(
+        skipped = current_run.filter(
             status=ExecutionStatus.SKIPPED
         ).count()
-        cancelled = benchmark.executions.filter(
+        cancelled = current_run.filter(
             status=ExecutionStatus.CANCELLED
         ).count()
-        pending = benchmark.executions.filter(
+        pending = current_run.filter(
             status=ExecutionStatus.PENDING
         ).count()
 
@@ -390,13 +454,67 @@ class BenchmarkExecutor:
         }
 
     def generate_results(self, benchmark: BenchmarkConfig) -> dict[str, Any]:
-        executions = list(benchmark.executions.all())
-        stats = self.analytics.calculate_statistics(executions)
+        # 020a (US1, FR-004): latência é agregada por célula (modelo x
+        # perfil x prompt), nunca misturando células diferentes — só as
+        # contagens em "analytics" (sample_size/successful_executions/
+        # success_rate) fazem sentido agregadas pro benchmark inteiro.
+        # 011c (FR-006): só a rodada atual — nunca mistura com rodadas
+        # anteriores de uma reexecução.
+        executions = list(
+            benchmark.current_run_executions.select_related(
+                "model", "hardware_profile", "prompt"
+            )
+        )
+        overall_stats = self.analytics.calculate_statistics(executions)
+        cell_groups = self.analytics.group_executions_by_cell(executions)
+
+        cells = []
+        for (model_id, hardware_profile_id, prompt_id), cell_executions in cell_groups.items():
+            cell_stats = self.analytics.calculate_statistics(cell_executions)
+            latency = cell_stats["latency_seconds"]
+            first = cell_executions[0]
+            cells.append({
+                "model_id": str(model_id),
+                "model_name": first.model.get_ollama_reference(),
+                "hardware_profile_id": hardware_profile_id,
+                "hardware_profile_name": (
+                    first.hardware_profile.name if hardware_profile_id else None
+                ),
+                "prompt_id": str(prompt_id),
+                "prompt_label": first.prompt.label,
+                "latency_seconds": {
+                    "median": latency["median"],
+                    "iqr": latency["iqr"],
+                    "q1": latency["q1"],
+                    "q3": latency["q3"],
+                    "p95": latency["p95"],
+                    # 020a (US2, FR-006): mean/std_dev/min/max/CI continuam
+                    # disponíveis, mas agrupados à parte — mediana é a
+                    # estatística principal de latência, não a média.
+                    "secondary": {
+                        "mean": latency["mean"],
+                        "std_dev": latency["std_dev"],
+                        "min": latency["min"],
+                        "max": latency["max"],
+                        "confidence_interval_95": latency["confidence_interval_95"],
+                    },
+                },
+                "throughput_tps": cell_stats["throughput_tps"],
+                "cold_start_count": cell_stats["cold_start_count"],
+                "warm_sample_size": cell_stats["warm_sample_size"],
+                "has_sufficient_warm_samples": cell_stats["has_sufficient_warm_samples"],
+            })
+
         return {
             "benchmark_name": benchmark.name,
             "status": benchmark.status,
             "progress": self.get_progress(benchmark),
-            "analytics": stats,
+            "analytics": {
+                "sample_size": overall_stats["sample_size"],
+                "successful_executions": overall_stats["successful_executions"],
+                "success_rate": overall_stats["success_rate"],
+            },
+            "cells": cells,
         }
 
     @staticmethod

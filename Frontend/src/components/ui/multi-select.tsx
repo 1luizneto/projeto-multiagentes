@@ -5,7 +5,7 @@ import { X, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface MultiSelectProps {
-  options: { label: string; value: string }[];
+  options: { label: React.ReactNode; value: string }[];
   value: string[];
   onValueChange: (value: string[]) => void;
   placeholder?: string;
@@ -84,8 +84,8 @@ export function MultiSelect({
           {/* Overlay invisível para fechar ao clicar fora */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
 
-          <div className="absolute top-full z-50 mt-1 max-h-60 w-full overflow-auto rounded-sm border-2 border-border bg-popover text-popover-foreground shadow-md font-mono">
-            <div className="p-1">
+          <div className="absolute top-full left-0 z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-sm border-2 border-border bg-popover text-popover-foreground shadow-xl font-mono">
+            <div className="p-1 space-y-0.5">
               {options.map((option) => {
                 const isSelected = value.includes(option.value);
                 return (
@@ -93,20 +93,20 @@ export function MultiSelect({
                     key={option.value}
                     onClick={() => toggleOption(option.value)}
                     className={cn(
-                      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-2 pl-8 pr-2 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground",
+                      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-2 pl-8 pr-3 text-xs outline-none transition-colors hover:bg-accent hover:text-accent-foreground",
                       isSelected ? "bg-primary/10 text-primary font-bold" : ""
                     )}
                   >
                     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-                      {isSelected && <Check className="h-4 w-4" />}
+                      {isSelected && <Check className="h-3.5 w-3.5" />}
                     </span>
-                    {option.label}
+                    <span className="min-w-0 flex-1">{option.label}</span>
                   </div>
                 );
               })}
               {options.length === 0 && (
-                <div className="py-4 text-center text-sm text-muted-foreground">
-                  Nenhuma opção carregada.
+                <div className="py-4 text-center text-xs text-muted-foreground">
+                  Nenhuma opção encontrada.
                 </div>
               )}
             </div>

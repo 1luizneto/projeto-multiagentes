@@ -43,10 +43,21 @@ class BenchmarkConfig(models.Model):
         blank=True,
     )
     timeout_seconds = models.PositiveIntegerField(
-        default=120,
+        default=300,
         help_text=(
             "Tempo máximo (em segundos) que uma inferência pode levar antes"
-            " de ser abortada e marcada como TIMEOUT."
+            " de ser abortada e marcada como TIMEOUT. Default são para"
+            " inferência CPU-only (edge simulado), que é lenta."
+        ),
+    )
+    current_run_number = models.PositiveIntegerField(
+        default=1,
+        help_text=(
+            "011c: número da rodada de execução mais recente deste"
+            " benchmark. Só é incrementado por"
+            " BenchmarkExecutor.prepare_executions() numa reexecução"
+            " genuína (research.md item 2) — nunca decrementado, nunca"
+            " alterado em nenhum outro lugar."
         ),
     )
 
@@ -81,6 +92,15 @@ class BenchmarkConfig(models.Model):
             raise ValidationError(
                 f"O benchmark deve possuir entre 1 e 3 modelos. Alocados: {count}."
             )
+
+    @property
+    def current_run_executions(self):
+        """011c (contracts/current-run-scoping.md): ponto único de leitura
+        das execuções da rodada mais recente — todo serviço que precisa das
+        execuções "atuais" (resultados, matriz, progresso, comparação,
+        avaliação, exportação) usa isto em vez de `self.executions`
+        diretamente, pra nunca misturar rodadas de uma reexecução."""
+        return self.executions.filter(run_number=self.current_run_number)
 
     def __str__(self):
         return self.name

@@ -103,6 +103,144 @@ class TestAnalyticsService:
         assert stats["warm_sample_size"] == 2
         assert stats["has_sufficient_warm_samples"] is True
 
+    def test_mann_whitney_u_amostras_claramente_diferentes(self):
+        """020b (US1, T004, FR-001/FR-002): duas amostras completamente
+        separadas (todo A < todo B) -> U mínimo possível, p-valor baixo,
+        significativo. Valores conferidos à mão (research.md item 1)."""
+        times_a = [1.0, 2.0, 3.0, 4.0, 5.0]
+        times_b = [10.0, 11.0, 12.0, 13.0, 14.0]
+
+        result = AnalyticsService.mann_whitney_u(times_a, times_b)
+
+        assert result["statistic"] == 0.0
+        assert result["p_value"] < 0.05
+        assert result["significant"] is True
+        assert result["effect_size"] == 1.0  # separação máxima
+
+    def test_mann_whitney_u_amostras_identicas_nao_significativo(self):
+        """020b (US1, T005, FR-001/FR-002): duas amostras idênticas -> sem
+        diferença nenhuma, p-valor máximo (1.0), não significativo, efeito
+        zero. Valores conferidos à mão (research.md item 1)."""
+        times_a = [1.0, 2.0, 3.0, 4.0, 5.0]
+        times_b = [1.0, 2.0, 3.0, 4.0, 5.0]
+
+        result = AnalyticsService.mann_whitney_u(times_a, times_b)
+
+        assert result["statistic"] == 12.5
+        assert result["p_value"] == 1.0
+        assert result["significant"] is False
+        assert result["effect_size"] == 0.0
+
+    def test_mann_whitney_u_effect_size_distingue_diferenca_grande_de_pequena(self):
+        """020b (US2, T011, FR-003): duas amostras totalmente separadas
+        (diferença "grande") têm |effect_size| maior do que duas amostras
+        parcialmente sobrepostas (diferença "pequena"), mesmo as duas sendo
+        estatisticamente significativas — p-valor sozinho não distingue
+        isso, é exatamente o que o tamanho de efeito resolve."""
+        # Diferença grande: separação total (mesmo caso de T004).
+        grande = AnalyticsService.mann_whitney_u(
+            [1.0, 2.0, 3.0, 4.0, 5.0], [10.0, 11.0, 12.0, 13.0, 14.0]
+        )
+        # Diferença pequena: sobreposição parcial (metade dos valores de A
+        # coincide com os menores de B) — ainda significativo, mas menos.
+        # Valores conferidos à mão (research.md item 1): U=12.5, effect_size=0.75.
+        pequena = AnalyticsService.mann_whitney_u(
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            [6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        )
+
+        assert grande["significant"] is True
+        assert pequena["significant"] is True
+        assert abs(grande["effect_size"]) > abs(pequena["effect_size"])
+        assert grande["effect_size"] == 1.0
+        assert pequena["effect_size"] == 0.75
+
+    def test_get_warm_latencies_filtra_completed_e_warm(self):
+        """020b (Foundational, T002): só tempos de execuções COMPLETED e
+        warm (não-cold-start) entram — mesmo filtro que calculate_statistics
+        já aplicava, agora reaproveitável isoladamente."""
+        warm = MagicMock(status=ExecutionStatus.COMPLETED, is_cold_start=False, response_time=1.5)
+        cold = MagicMock(status=ExecutionStatus.COMPLETED, is_cold_start=True, response_time=9.0)
+        failed = MagicMock(status=ExecutionStatus.FAILED, is_cold_start=None, response_time=None)
+
+        times = AnalyticsService.get_warm_latencies([warm, cold, failed])
+
+        assert times == [1.5]
+
+    def test_group_executions_by_cell(self):
+        """020a (US1, T004/FR-004): agrupa execuções pela chave (model_id,
+        hardware_profile_id, prompt_id) — a definição de "célula" usada
+        desde a US-10 (matriz modelos x perfis x prompts)."""
+        e1 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e2 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e3 = MagicMock(model_id="model-b", hardware_profile_id=1, prompt_id="prompt-1")
+        e4 = MagicMock(model_id="model-a", hardware_profile_id=2, prompt_id="prompt-1")
+
+        groups = AnalyticsService.group_executions_by_cell([e1, e2, e3, e4])
+
+        assert len(groups) == 3
+        assert groups[("model-a", 1, "prompt-1")] == [e1, e2]
+        assert groups[("model-b", 1, "prompt-1")] == [e3]
+        assert groups[("model-a", 2, "prompt-1")] == [e4]
+
+    def test_group_executions_by_model_hardware(self):
+        """020c (Foundational, T002): agrupa execuções pela chave (model_id,
+        hardware_profile_id) — mais ampla que a "célula" de US-20a
+        (group_executions_by_cell), que inclui prompt_id. Execuções de
+        prompts e repetições diferentes da mesma combinação modelo x perfil
+        caem na mesma chave."""
+        e1 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e2 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-2")
+        e3 = MagicMock(model_id="model-a", hardware_profile_id=1, prompt_id="prompt-1")
+        e4 = MagicMock(model_id="model-b", hardware_profile_id=1, prompt_id="prompt-1")
+        e5 = MagicMock(model_id="model-a", hardware_profile_id=2, prompt_id="prompt-1")
+
+        groups = AnalyticsService.group_executions_by_model_hardware([e1, e2, e3, e4, e5])
+
+        assert len(groups) == 3
+        assert groups[("model-a", 1)] == [e1, e2, e3]
+        assert groups[("model-b", 1)] == [e4]
+        assert groups[("model-a", 2)] == [e5]
+
+    def test_calculate_statistics_calcula_mediana_e_iqr(self):
+        """020a (Foundational, FR-001/FR-002): mediana e IQR passam a existir
+        no bloco latency_seconds, calculados só sobre a amostra warm."""
+        executions = [
+            MagicMock(
+                status=ExecutionStatus.COMPLETED,
+                response_time=t,
+                generated_tokens=10,
+                is_cold_start=False,
+            )
+            for t in (1.0, 2.0, 3.0, 4.0, 5.0)
+        ]
+
+        stats = AnalyticsService.calculate_statistics(executions)
+
+        assert stats["latency_seconds"]["median"] == 3.0
+        assert stats["latency_seconds"]["q1"] == 1.5
+        assert stats["latency_seconds"]["q3"] == 4.5
+        assert stats["latency_seconds"]["iqr"] == 3.0
+
+    def test_calculate_statistics_mediana_com_uma_unica_amostra_warm(self):
+        """020a (Convergence T017, Edge Case spec.md): com só 1 execução
+        warm, mediana/Q1/Q3 caem no próprio valor único, IQR fica 0 — não é
+        erro, só amostra pequena demais pra ter dispersão."""
+        unica = MagicMock(
+            status=ExecutionStatus.COMPLETED,
+            response_time=2.5,
+            generated_tokens=10,
+            is_cold_start=False,
+        )
+
+        stats = AnalyticsService.calculate_statistics([unica])
+
+        latency = stats["latency_seconds"]
+        assert latency["median"] == 2.5
+        assert latency["q1"] == 2.5
+        assert latency["q3"] == 2.5
+        assert latency["iqr"] == 0.0
+
     def test_calculate_statistics_exclui_cold_start_da_latencia(self):
         """US-13b (US2): a execução de cold start (bem mais lenta) não deve
         contaminar mean/p95 da amostra de latência — só as warm entram."""

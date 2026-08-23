@@ -257,3 +257,33 @@ class TestBuildExportDict:
 
         assert len(doc["results"]) == 2
         assert doc["benchmark"]["status"] == benchmark.status
+
+
+@pytest.mark.django_db
+class TestBuildExportDictIgnoraRodadaAnterior:
+    """T013 (US1, 011c): exportação considera só a rodada atual."""
+
+    def test_execucao_de_rodada_anterior_nao_e_exportada(self, benchmark_basico):
+        benchmark = benchmark_basico["benchmark"]
+        model = benchmark_basico["model"]
+        profile = benchmark_basico["profile"]
+        prompt = benchmark_basico["prompt"]
+
+        Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Rodada 1",
+            run_number=1,
+        )
+        benchmark.current_run_number = 2
+        benchmark.save()
+        execucao_atual = Execution.objects.create(
+            benchmark=benchmark, model=model, hardware_profile=profile, prompt=prompt,
+            attempt_number=1, status=ExecutionStatus.COMPLETED, generated_response="Rodada 2",
+            run_number=2,
+        )
+
+        doc = ResultsExportService().build_export_dict(benchmark)
+
+        assert len(doc["results"]) == 1
+        assert doc["results"][0]["execution_id"] == str(execucao_atual.id)
+        assert doc["results"][0]["generated_response"] == "Rodada 2"

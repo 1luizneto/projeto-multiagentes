@@ -90,17 +90,44 @@ class ExecutorDeContainer:
     # ser explicitamente encerrado pelo `with`. Diferente de `rodar_container`,
     # que é para jobs one-shot que rodam um comando e terminam sozinhos.
 
+    def _remover_container_por_nome(self, nome):
+        # Idempotência: uma execução anterior interrompida pode ter deixado um
+        # container com este nome. Remove antes de recriar pra evitar conflito
+        # de nome ("Conflict. The container name ... is already in use").
+        if not nome:
+            return
+        try:
+            antigo = self.client.containers.get(nome)
+        except docker.errors.NotFound:
+            return
+        except Exception as e:
+            logger.warning(f"Não foi possível verificar container '{nome}': {e}")
+            return
+        try:
+            antigo.remove(force=True)
+            logger.info(f"Container remanescente '{nome}' removido antes de recriar.")
+        except Exception as e:
+            logger.warning(f"Falha ao remover container remanescente '{nome}': {e}")
+
     @contextmanager
-    def iniciar_servico_restrito(self, imagem, perfil, portas, volumes=None, comando=None):
+    def iniciar_servico_restrito(
+        self, imagem, perfil, portas=None, volumes=None, comando=None,
+        name=None, network=None,
+    ):
 
         container = None
         container_id = None
+
+        self._remover_container_por_nome(name)
 
         try:
             container = self.client.containers.run(
                 image=imagem,
                 command=comando,
                 detach=True,
+
+                name=name,
+                network=network,
 
                 nano_cpus=int(perfil.cpu * 1_000_000_000),
 

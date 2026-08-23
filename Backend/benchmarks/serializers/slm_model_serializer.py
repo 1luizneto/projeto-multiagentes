@@ -16,6 +16,9 @@ class SlmModelSerializer(serializers.ModelSerializer):
             "is_downloaded",
             "model_type",
             "supported_formats",
+            "description",
+            "capabilities",
+            "catalog_sizes",
         ]
         read_only_fields = [
             "id",
@@ -26,4 +29,7 @@ class SlmModelSerializer(serializers.ModelSerializer):
             "is_downloaded",
             "model_type",
             "supported_formats",
+            "description",
+            "capabilities",
+            "catalog_sizes",
         ]

@@ -43,7 +43,9 @@ class QualityJudgeService:
         missing_ground_truth: list[str] = []
         not_completed: list[dict[str, Any]] = []
 
-        for execution in benchmark.executions.select_related("prompt").all():
+        # 011c (FR-008): só a rodada atual — execuções elegíveis de rodada
+        # anterior nunca entram em nenhuma das 5 listas.
+        for execution in benchmark.current_run_executions.select_related("prompt"):
             if execution.status != ExecutionStatus.COMPLETED:
                 not_completed.append(
                     {"execution_id": str(execution.id), "status": execution.status}
@@ -62,7 +64,16 @@ class QualityJudgeService:
     ) -> dict[str, Any]:
         """US1 (FR-001/FR-002/FR-003/FR-004/FR-005/FR-006/FR-008/FR-012):
         dispara a avaliação. Toda execução do benchmark cai em exatamente
-        uma das 5 listas retornadas (SC-002)."""
+        uma das 5 listas retornadas (SC-002).
+
+        022a: as execuções que precisam de julgamento (elegíveis menos
+        `kept`) são agrupadas em lotes de até `GEMINI_JUDGE_BATCH_SIZE`
+        (FR-001/FR-008) — uma chamada a `judge_batch()` por lote, em vez de
+        uma chamada a `judge()` por execução. A falha da requisição de um
+        lote inteiro é isolada daquele lote (FR-005); a ausência/invalidez
+        de um item específico dentro de um lote bem-sucedido é isolada
+        daquela execução (FR-004) — ambas viram entradas em `failures`,
+        sem abortar o restante do processamento."""
         self._require_api_key()
 
         eligible, missing_ground_truth, not_completed = self._classify(benchmark)
@@ -74,37 +85,68 @@ class QualityJudgeService:
         failures: list[dict[str, Any]] = []
         client = GeminiJudgeClient()
 
+        to_judge: list[Execution] = []
         for execution in eligible:
             execution_id = str(execution.id)
             existing = current_evaluations.get(execution_id)
             if existing is not None and not force:
                 kept.append({"execution_id": execution_id, "score": existing.score})
                 continue
+            to_judge.append(execution)
+
+        batch_size = settings.GEMINI_JUDGE_BATCH_SIZE
+        for i in range(0, len(to_judge), batch_size):
+            batch = to_judge[i : i + batch_size]
+            items = [
+                {
+                    "execution_id": str(execution.id),
+                    "prompt_text": execution.prompt.text,
+                    "expected_response": execution.prompt.expected_response,
+                    "generated_response": execution.generated_response,
+                }
+                for execution in batch
+            ]
 
             try:
-                judged = client.judge(
-                    prompt_text=execution.prompt.text,
-                    expected_response=execution.prompt.expected_response,
-                    generated_response=execution.generated_response,
-                )
-            except Exception as e:  # FR-006: falha isolada não aborta as demais.
+                judged_by_id = client.judge_batch(items)
+            except Exception as e:  # FR-005: falha do lote inteiro isolada dele.
+                batch_execution_ids = [str(execution.id) for execution in batch]
                 logger.warning(
-                    "Falha ao avaliar execução",
-                    extra={"execution_id": execution_id, "error": str(e)},
+                    "Falha ao avaliar lote de execuções",
+                    extra={"execution_ids": batch_execution_ids, "error": str(e)},
                 )
-                failures.append({"execution_id": execution_id, "error": str(e)})
+                failures.extend(
+                    {"execution_id": execution_id, "error": str(e)}
+                    for execution_id in batch_execution_ids
+                )
                 continue
 
-            ResponseEvaluation.objects.create(
-                execution=execution,
-                score=judged["score"],
-                rationale=judged["rationale"],
-                judge_model=settings.GEMINI_MODEL,
-                raw_response=judged["raw_response"],
-            )
-            evaluated.append(
-                {"execution_id": execution_id, "score": judged["score"], "rationale": judged["rationale"]}
-            )
+            for execution in batch:
+                execution_id = str(execution.id)
+                judged = judged_by_id.get(execution_id)
+                if judged is None:  # FR-004: item ausente/inválido, falha isolada.
+                    failures.append(
+                        {
+                            "execution_id": execution_id,
+                            "error": "Julgamento ausente ou inválido na resposta do lote.",
+                        }
+                    )
+                    continue
+
+                ResponseEvaluation.objects.create(
+                    execution=execution,
+                    score=judged["score"],
+                    rationale=judged["rationale"],
+                    judge_model=settings.GEMINI_MODEL,
+                    raw_response=judged["raw_response"],
+                )
+                evaluated.append(
+                    {
+                        "execution_id": execution_id,
+                        "score": judged["score"],
+                        "rationale": judged["rationale"],
+                    }
+                )
 
         return {
             "benchmark_id": str(benchmark.id),

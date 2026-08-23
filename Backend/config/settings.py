@@ -42,6 +42,13 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
+# URL do ollama-images-manager (gerenciador de modelos) usada para LISTAR e
+# BAIXAR modelos. Dentro do compose é o nome do serviço; localmente (nativo)
+# cai no daemon local. Substitui as antigas variáveis de contorno de host.
+OLLAMA_MANAGER_URL = os.environ.get(
+    'OLLAMA_MANAGER_URL', 'http://localhost:11434'
+)
+
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()
 ]
@@ -93,6 +100,11 @@ MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
 # data com uma chave real antes de trocar o default.
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.6-flash')
+
+# 022a: tamanho do lote de execuções agrupadas por requisição de avaliação
+# ao Gemini (FR-008) — configurável, não fixo no código, mesmo padrão de
+# GEMINI_MODEL acima (research.md item 4).
+GEMINI_JUDGE_BATCH_SIZE = int(os.environ.get('GEMINI_JUDGE_BATCH_SIZE', '10'))
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

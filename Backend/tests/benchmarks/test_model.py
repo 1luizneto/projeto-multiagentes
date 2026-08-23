@@ -7,6 +7,7 @@ from PIL import Image
 from benchmarks.models import (
     BenchmarkConfig,
     BenchmarkConfiguration,
+    Execution,
     FileFormat,
     GenerationParameters,
     MultimodalPrompt,
@@ -207,3 +208,51 @@ class TestBenchmarkConfig:
             base_benchmark.validate_models_limit()
         except ValidationError:
             pytest.fail("validate_models_limit() disparou erro inesperado para 2 modelos.")
+
+    def test_current_run_number_default_e_1(self, base_benchmark):
+        """011c (Foundational, T002): campo novo, valor padrão 1 — benchmark
+        recém-criado (nunca reexecutado) está implicitamente na rodada 1."""
+        assert base_benchmark.current_run_number == 1
+
+    def test_execution_run_number_default_e_1(self, base_benchmark):
+        """011c (Foundational, T002): mesma lógica, agora em Execution —
+        execuções existentes antes desta feature viram "rodada 1" via
+        default da migração (data-model.md)."""
+        model = SlmModel.objects.create(
+            name="m-run-default", tag="latest", exact_version="sha256:run-default",
+            family="ollama", size="7B",
+        )
+        prompt = TextPrompt.objects.create(
+            benchmark_config=base_benchmark, label="q1", text="Pergunta"
+        )
+        execution = Execution.objects.create(
+            benchmark=base_benchmark, model=model, prompt=prompt, attempt_number=1,
+        )
+        assert execution.run_number == 1
+
+    def test_current_run_executions_ignora_rodada_anterior(self, base_benchmark):
+        """011c (Foundational, T003): current_run_executions filtra só as
+        execuções cujo run_number bate com current_run_number do benchmark
+        — execuções de outra rodada (mesmo benchmark) ficam de fora."""
+        model = SlmModel.objects.create(
+            name="m-current-run", tag="latest", exact_version="sha256:current-run",
+            family="ollama", size="7B",
+        )
+        prompt = TextPrompt.objects.create(
+            benchmark_config=base_benchmark, label="q1", text="Pergunta"
+        )
+        execucao_rodada_1 = Execution.objects.create(
+            benchmark=base_benchmark, model=model, prompt=prompt, attempt_number=1,
+            run_number=1,
+        )
+        execucao_rodada_2 = Execution.objects.create(
+            benchmark=base_benchmark, model=model, prompt=prompt, attempt_number=1,
+            run_number=2,
+        )
+        base_benchmark.current_run_number = 2
+        base_benchmark.save()
+
+        current = list(base_benchmark.current_run_executions)
+
+        assert current == [execucao_rodada_2]
+        assert execucao_rodada_1 not in current

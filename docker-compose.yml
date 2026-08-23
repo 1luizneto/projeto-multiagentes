@@ -1,4 +1,8 @@
 services:
+  # O ollama-images-manager NÃO é mais um serviço persistente: o backend o
+  # levanta sob demanda (via docker.sock) apenas para instalar/remover/
+  # provisionar modelos, montando o volume `ollama_models` na rede `edge-net`,
+  # e o derruba ao terminar. Ver benchmarks/services/model_manager_service.py.
   backend:
     build:
       context: ./Backend
@@ -7,23 +11,59 @@ services:
     env_file:
       - .env
     environment:
-      # Fixa o HOME do container pra bater exatamente com o caminho do
-      # host montado abaixo (${OLLAMA_MODELS_DIR}) — o código do backend
-      # resolve "~/.ollama" (Python `os.path.expanduser`) pra montar esse
-      # mesmo diretório nos containers Ollama irmãos que ele cria via
-      # socket do Docker do host. Se HOME não bater com o bind mount, o
-      # container irmão monta um diretório vazio/inexistente.
-      - HOME=${DOCKER_HOME:-/home/ubuntu}
       - DJANGO_DB_PATH=/data/db.sqlite3
+      # Descoberta de serviço dentro da rede do compose (substitui as antigas
+      # variáveis de contorno de host: OLLAMA_HOST/OLLAMA_CONTAINER_HOST/etc).
+      - OLLAMA_MANAGER_URL=${OLLAMA_MANAGER_URL:-http://ollama-images-manager:11434}
+      # Rede e volume (nomes fixos, sem prefixo de projeto) que os containers
+      # de benchmark criados via docker.sock devem usar para compartilhar
+      # modelos e serem alcançados por nome.
+      - BENCH_NETWORK=${BENCH_NETWORK:-edge-net}
+      - OLLAMA_MODELS_VOLUME=${OLLAMA_MODELS_VOLUME:-ollama_models}
+    # Recursos: reserva perto do idle (~200 MB) e limite com folga para os
+    # picos de execução (imagens base64 de prompts multimodais, sampling via
+    # psutil, judge). NÃO deixar o limite perto do idle — causaria OOM durante
+    # o benchmark. cpus limita o backend sem roubar CPU dos containers de
+    # benchmark (que têm limite próprio por perfil).
+    cpus: "0.5"
+    mem_reservation: 256m
+    mem_limit: 768m
     ports:
       - "8000:8000"
+    networks:
+      - edge-net
     volumes:
       - backend_data:/data
-      # Acesso ao Docker do host (Docker-outside-of-Docker) — necessário
-      # pra US-10/US-11 criarem containers Ollama restritos por perfil.
+      # Docker-outside-of-Docker: o backend cria os containers Ollama de
+      # benchmark (irmãos) e o ollama-images-manager sob demanda via socket
+      # do Docker do host.
       - /var/run/docker.sock:/var/run/docker.sock
-      # Mesmo caminho no host e no container (ver comentário do HOME acima).
-      - ${OLLAMA_MODELS_DIR:-/home/ubuntu/.ollama}:${DOCKER_HOME:-/home/ubuntu}/.ollama
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        # NEXT_PUBLIC_* é embutido no build e roda NO NAVEGADOR (host), então
+        # precisa da URL alcançável pelo host — não o nome de serviço interno.
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: edge-slm-frontend
+    restart: unless-stopped
+    # Next.js standalone é leve (~50 MB idle); folga pequena para SSR.
+    cpus: "0.2"
+    mem_reservation: 64m
+    mem_limit: 256m
+    ports:
+      - "3000:3000"
+    networks:
+      - edge-net
+    depends_on:
+      - backend
+
+networks:
+  edge-net:
+    name: edge-net
 
 volumes:
   backend_data:
+  ollama_models:
+    name: ollama_models

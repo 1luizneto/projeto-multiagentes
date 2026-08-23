@@ -63,8 +63,10 @@ class BenchmarkComparisonService:
     def _diff_sets(
         benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
     ) -> dict[str, Any]:
-        models_a = {m.get_exact_version() for m in benchmark_a.slm_models.all()}
-        models_b = {m.get_exact_version() for m in benchmark_b.slm_models.all()}
+        # Nome legível (name:tag, ex.: "llama3.2:1b") em vez do digest exato
+        # (name@sha256:...), para exibição na tela/PDF de comparação.
+        models_a = {m.get_ollama_reference() for m in benchmark_a.slm_models.all()}
+        models_b = {m.get_ollama_reference() for m in benchmark_b.slm_models.all()}
         profiles_a = {p.name for p in benchmark_a.hardware_profiles.all()}
         profiles_b = {p.name for p in benchmark_b.hardware_profiles.all()}
 
@@ -113,7 +115,10 @@ class BenchmarkComparisonService:
             raise ValueError("Não é possível comparar um benchmark consigo mesmo.")
 
         for benchmark in (benchmark_a, benchmark_b):
-            has_completed = benchmark.executions.filter(
+            # 011c (FR-006): só a rodada atual — uma rodada atual ainda sem
+            # nenhuma COMPLETED recusa a comparação, mesmo com rodada
+            # anterior completa.
+            has_completed = benchmark.current_run_executions.filter(
                 status=ExecutionStatus.COMPLETED
             ).exists()
             if not has_completed:
@@ -148,8 +153,11 @@ class BenchmarkComparisonService:
         """FR-005/FR-006/FR-006a: métricas de desempenho lado a lado,
         reaproveitando AnalyticsService.calculate_statistics (US-14/17/13b)
         sem recalcular nada do zero."""
-        stats_a = AnalyticsService.calculate_statistics(list(benchmark_a.executions.all()))
-        stats_b = AnalyticsService.calculate_statistics(list(benchmark_b.executions.all()))
+        # 011c (FR-006): só a rodada atual de cada benchmark.
+        executions_a = list(benchmark_a.current_run_executions)
+        executions_b = list(benchmark_b.current_run_executions)
+        stats_a = AnalyticsService.calculate_statistics(executions_a)
+        stats_b = AnalyticsService.calculate_statistics(executions_b)
 
         # FR-006a: quando qualquer um dos dois lados não tem amostra warm
         # suficiente, o 0.0 que calculate_statistics já retorna pra
@@ -158,6 +166,46 @@ class BenchmarkComparisonService:
         warm_a = stats_a["has_sufficient_warm_samples"]
         warm_b = stats_b["has_sufficient_warm_samples"]
         insufficient_warm_sample = not (warm_a and warm_b)
+
+        # 020b (US1, FR-001/FR-006): teste de Mann-Whitney U na latência.
+        # Gate correto é len >= 2 de cada lado — has_sufficient_warm_samples
+        # sozinho é só len > 0 e NÃO basta (achado I1 do /speckit-analyze).
+        times_a = AnalyticsService.get_warm_latencies(executions_a)
+        times_b = AnalyticsService.get_warm_latencies(executions_b)
+        if len(times_a) >= 2 and len(times_b) >= 2:
+            mw_result = AnalyticsService.mann_whitney_u(times_a, times_b)
+            # 020b (US3, FR-004/FR-005): descrição em termos práticos —
+            # reaproveita a mediana já calculada em calculate_statistics()
+            # (research.md item 4), não recalcula do zero. Quando NÃO
+            # significativo, mensagem explícita em vez de `null` — informa
+            # ativamente que não há diferença detectável (achado U1 do
+            # /speckit-analyze), sem afirmar superioridade nenhuma (FR-005).
+            if mw_result["significant"]:
+                median_a = stats_a["latency_seconds"]["median"]
+                median_b = stats_b["latency_seconds"]["median"]
+                if median_a <= median_b:
+                    faster, slower, ratio = benchmark_a.name, benchmark_b.name, median_b / median_a
+                else:
+                    faster, slower, ratio = benchmark_b.name, benchmark_a.name, median_a / median_b
+                practical_difference = (
+                    f"{faster} é {round(ratio, 1)}× mais rápido que {slower} na mediana"
+                )
+            else:
+                practical_difference = "Sem diferença estatisticamente detectável na latência"
+            latency_statistical_test = {
+                "available": True,
+                **mw_result,
+                "practical_difference": practical_difference,
+            }
+        else:
+            latency_statistical_test = {
+                "available": False,
+                "practical_difference": None,
+                "statistic": None,
+                "p_value": None,
+                "effect_size": None,
+                "significant": None,
+            }
 
         def _favorable_perf(value_a, value_b, higher_is_better):
             if insufficient_warm_sample:
@@ -184,6 +232,9 @@ class BenchmarkComparisonService:
                     higher_is_better=False,
                 ),
             },
+            # 020b: campo aditivo — nunca influencia o `favorable` acima
+            # (decisão de /speckit-clarify, FR-007).
+            "latency_statistical_test": latency_statistical_test,
             "throughput_tps_mean": {
                 "a": stats_a["throughput_tps"]["mean"],
                 "b": stats_b["throughput_tps"]["mean"],
@@ -210,7 +261,8 @@ class BenchmarkComparisonService:
 
     @staticmethod
     def _execution_ids(benchmark: BenchmarkConfig) -> list[str]:
-        return [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+        # 011c (FR-006): só a rodada atual.
+        return [str(pk) for pk in benchmark.current_run_executions.values_list("id", flat=True)]
 
     def _compare_resources(
         self, benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
@@ -290,7 +342,11 @@ class BenchmarkComparisonService:
     def _model_disk_sizes(benchmark: BenchmarkConfig) -> dict[str, int]:
         """Tamanho em disco mais recente por modelo (US-16), a partir dos
         `OllamaMetric` das execuções deste benchmark."""
-        execution_ids = [str(pk) for pk in benchmark.executions.values_list("id", flat=True)]
+        # 011c (FR-006, achado F1 do /speckit-analyze): ponto de leitura
+        # distinto de _execution_ids() — precisa do mesmo filtro por rodada.
+        execution_ids = [
+            str(pk) for pk in benchmark.current_run_executions.values_list("id", flat=True)
+        ]
         metrics = (
             OllamaMetric.objects.filter(
                 execution_id__in=execution_ids, model_disk_size_bytes__isnull=False
