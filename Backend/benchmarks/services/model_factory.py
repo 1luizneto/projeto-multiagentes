@@ -16,30 +16,49 @@ class ModelFactory:
             name, tag = name_tag, "latest"
             name_tag = f"{name}:{tag}"
 
+        # Metadados do modelo via `show` — autoritativo por modelo e disponível
+        # logo após o pull. (info só existe dentro do try; capabilities lidas
+        # aqui para evitar NameError se o show falhar.)
         try:
             info = self.ollama.get_model_info(name_tag)
-            details = info.get("details", {})
+            details = info.get("details", {}) or {}
             family = details.get("family", "unknown")
             families = details.get("families", [family])
+            raw_caps = info.get("capabilities") or []
         except Exception:
-            details, family, families = {}, "unknown", []
+            details, family, families, raw_caps = {}, "unknown", [], []
 
-        installed = self.ollama.list_models()
-        matched = next(
-            (
-                m
-                for m in installed
-                if m.get("name") == name_tag or m.get("model") == name_tag
-            ),
-            None,
-        )
+        # Capabilities REAIS da variante instalada (fonte da verdade por
+        # tamanho). "completion" é a base textual — removida por não ser badge.
+        real_caps = [c for c in raw_caps if c and c.lower() != "completion"]
 
+        # is_downloaded é AUTORITATIVO via `show` (verify_model): logo após um
+        # pull fresco o `list_models` pode ainda não ter indexado o modelo — o
+        # código antigo, baseado no list, gravava is_downloaded=False e o modelo
+        # "sumia" dos instalados até reinstalar. O show reflete o manifesto na
+        # hora, então é a fonte confiável de presença.
+        try:
+            is_downloaded = self.ollama.verify_model(name_tag)
+        except Exception:
+            is_downloaded = False
+
+        # Digest/size (reprodutibilidade) — best-effort do list_models, que pode
+        # estar defasado logo após o pull; se faltar agora, um sync_models
+        # posterior completa. Não define is_downloaded.
         exact_version = ""
         size_str = details.get("parameter_size", "unknown")
-        is_downloaded = False
-
+        try:
+            matched = next(
+                (
+                    m
+                    for m in self.ollama.list_models()
+                    if m.get("name") == name_tag or m.get("model") == name_tag
+                ),
+                None,
+            )
+        except Exception:
+            matched = None
         if matched:
-            is_downloaded = True
             raw_digest = matched.get("digest", "")
             exact_version = (
                 raw_digest
@@ -52,14 +71,6 @@ class ModelFactory:
                     details.get("parameter_size")
                     or f"{raw_size / (1024**3):.2f}GB"
                 )
-
-        # Capabilities REAIS da variante instalada (fonte da verdade por
-        # tamanho), reportadas pelo Ollama — ex.: gemma3:270m => ["completion"]
-        # (text-only), ao passo que o catálogo marca "vision" no nível da
-        # família. "completion" é a base textual — removida por não ser um badge
-        # útil. É isto (não a flag de família) que define capabilities/tipo.
-        raw_caps = info.get("capabilities") or []
-        real_caps = [c for c in raw_caps if c and c.lower() != "completion"]
 
         model_type = self.determine_model_type(families, real_caps)
 

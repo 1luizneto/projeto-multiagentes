@@ -125,18 +125,18 @@ function MetricRow({
   return (
     <tr className="border-b border-border/50">
       <td className="px-4 py-2.5 text-muted-foreground">{label}</td>
-      <td className={`px-4 py-2.5 font-mono ${favorable === "a" ? "font-bold text-primary" : "text-foreground"}`}>
+      <td className={`px-4 py-2.5 font-mono ${favorable === "a" ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
         {!available ? <Unavailable /> : (
           <span className="inline-flex items-center gap-1.5">
-            {favorable === "a" && <Trophy className="h-3 w-3 text-primary" />}
+            {favorable === "a" && <Trophy className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
             {fmt(a, digits, unit)}
           </span>
         )}
       </td>
-      <td className={`px-4 py-2.5 font-mono ${favorable === "b" ? "font-bold text-primary" : "text-foreground"}`}>
+      <td className={`px-4 py-2.5 font-mono ${favorable === "b" ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
         {!available ? <Unavailable /> : (
           <span className="inline-flex items-center gap-1.5">
-            {favorable === "b" && <Trophy className="h-3 w-3 text-primary" />}
+            {favorable === "b" && <Trophy className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
             {fmt(b, digits, unit)}
           </span>
         )}
