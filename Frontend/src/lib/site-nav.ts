@@ -52,8 +52,8 @@ export const SITE_ROUTES: SiteRoute[] = [
   {
     href: "/resultados",
     title: "Resultados",
-    sysPath: "/SYS/REPORTS/COMPARE",
-    keywords: ["matriz", "grafico", "tradeoff", "pareto", "export", "csv"],
+    sysPath: "/SYS/REPORTS/RESULTADOS",
+    keywords: ["benchmarks finalizados", "metricas", "ttft", "ram", "qualidade", "avaliar", "export", "csv"],
     group: "Pages",
   },
 ];
@@ -69,6 +69,10 @@ export function resolveSysPath(pathname: string): string {
   if (pathname.startsWith("/benchmarks/")) {
     const id = pathname.split("/")[2];
     return `/SYS/TASKS/BENCHMARKS/${id?.slice(0, 10).toUpperCase() ?? "RUN"}`;
+  }
+  if (pathname.startsWith("/resultados/")) {
+    const id = pathname.split("/")[2];
+    return `/SYS/REPORTS/RESULTADOS/${id?.slice(0, 10).toUpperCase() ?? "VIEW"}`;
   }
   return pathname.toUpperCase() || "/SYS";
 }
