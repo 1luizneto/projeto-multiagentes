@@ -22,6 +22,16 @@ export interface InstalledModel {
   size: string;
   is_downloaded: boolean;
   model_type: string;
+  description: string;
+  capabilities: string[];
+  catalog_sizes: string[];
+}
+
+// Metadados do catálogo salvos ao instalar.
+export interface CatalogMeta {
+  description?: string;
+  capabilities?: string[];
+  sizes?: string[];
 }
 
 class ModelService {
@@ -46,6 +56,7 @@ class ModelService {
   // progresso. Lê o stream até o fim; chama onProgress a cada linha (opcional).
   async install(
     name: string,
+    catalog?: CatalogMeta,
     onProgress?: (chunk: Record<string, unknown>) => void
   ): Promise<void> {
     const token =
@@ -61,7 +72,12 @@ class ModelService {
     const response = await fetch(`${BASE_URL}/benchmarks/modelos/baixar/`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({
+        name,
+        description: catalog?.description,
+        capabilities: catalog?.capabilities,
+        sizes: catalog?.sizes,
+      }),
     });
     if (!response.ok || !response.body) {
       throw new Error(`Falha ao instalar o modelo (${response.status}).`);

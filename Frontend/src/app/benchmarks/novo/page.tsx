@@ -98,8 +98,8 @@ export default function NewBenchmarkPage() {
       toast.error("Selecione pelo menos 1 prompt para o teste.");
       return;
     }
-    if (numExecutions < 5) {
-      toast.error("O número mínimo de repetições por combinação é 5.");
+    if (isNaN(numExecutions) || numExecutions < 5 || numExecutions > 21 || numExecutions % 2 === 0) {
+      toast.error("Repetições por célula deve ser um número ímpar entre 5 e 21.");
       return;
     }
 
@@ -155,7 +155,18 @@ export default function NewBenchmarkPage() {
     }
   };
 
-  const isInvalidExecutions = parseInt(executions, 10) < 5 || isNaN(parseInt(executions, 10));
+  // Repetições por célula: 5 a 21, apenas ímpares.
+  const numExec = parseInt(executions, 10);
+  const executionsError = isNaN(numExec)
+    ? "Informe um número."
+    : numExec < 5
+    ? "O mínimo é 5."
+    : numExec > 21
+    ? "O máximo é 21."
+    : numExec % 2 === 0
+    ? "Deve ser um valor ímpar."
+    : null;
+  const isInvalidExecutions = executionsError !== null;
 
   return (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-6 md:p-12 max-w-4xl mx-auto space-y-6">
@@ -243,12 +254,14 @@ export default function NewBenchmarkPage() {
             <div className="space-y-3">
               <div className="flex items-center gap-2 border-b border-border/50 pb-2">
                 <Settings2 className="h-4 w-4 text-muted-foreground" />
-                <Label className="font-bold text-xs uppercase text-muted-foreground">Repetições por Célula (Mín: 5)</Label>
+                <Label className="font-bold text-xs uppercase text-muted-foreground">Repetições por Célula (5 a 21, ímpar)</Label>
               </div>
               <Input
                 required
                 type="number"
                 min="5"
+                max="21"
+                step="2"
                 value={executions}
                 onChange={(e) => setExecutions(e.target.value)}
                 className={`rounded-sm font-mono text-sm ${isInvalidExecutions ? "border-destructive focus-visible:ring-destructive" : ""}`}
@@ -256,7 +269,7 @@ export default function NewBenchmarkPage() {
               {isInvalidExecutions && (
                 <p className="text-[11px] text-destructive font-semibold flex items-center gap-1 mt-1 font-mono">
                   <AlertCircle className="h-3 w-3" />
-                  O mínimo necessário estatístico para o benchmark são 5 execuções.
+                  {executionsError}
                 </p>
               )}
             </div>

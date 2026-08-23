@@ -7,7 +7,9 @@ class ModelFactory:
     def __init__(self, ollama_service: OllamaService | None = None):
         self.ollama = ollama_service or OllamaService()
 
-    def create_ollama_model(self, name_tag: str) -> SlmModel:
+    def create_ollama_model(
+        self, name_tag: str, catalog: dict | None = None
+    ) -> SlmModel:
         if ":" in name_tag:
             name, tag = name_tag.split(":", 1)
         else:
@@ -53,18 +55,31 @@ class ModelFactory:
 
         model_type = self.determine_model_type(families)
 
+        defaults = {
+            "exact_version": exact_version,
+            "family": family,
+            "size": str(size_str),
+            "is_downloaded": is_downloaded,
+            "downloaded_at": timezone.now() if is_downloaded else None,
+            "model_type": model_type,
+            "supported_formats": ["gguf"],
+        }
+
+        # Metadados do catálogo público (descrição/capabilities/tamanhos),
+        # quando fornecidos pela tela ao instalar. Só sobrescreve o que veio —
+        # preserva o existente numa re-sincronização sem catálogo.
+        if catalog:
+            if catalog.get("description") is not None:
+                defaults["description"] = catalog["description"]
+            if catalog.get("capabilities") is not None:
+                defaults["capabilities"] = catalog["capabilities"]
+            if catalog.get("sizes") is not None:
+                defaults["catalog_sizes"] = catalog["sizes"]
+
         instance, _ = SlmModel.objects.update_or_create(
             name=name,
             tag=tag,
-            defaults={
-                "exact_version": exact_version,
-                "family": family,
-                "size": str(size_str),
-                "is_downloaded": is_downloaded,
-                "downloaded_at": timezone.now() if is_downloaded else None,
-                "model_type": model_type,
-                "supported_formats": ["gguf"],
-            },
+            defaults=defaults,
         )
 
         return instance

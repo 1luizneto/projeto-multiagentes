@@ -63,8 +63,10 @@ class BenchmarkComparisonService:
     def _diff_sets(
         benchmark_a: BenchmarkConfig, benchmark_b: BenchmarkConfig
     ) -> dict[str, Any]:
-        models_a = {m.get_exact_version() for m in benchmark_a.slm_models.all()}
-        models_b = {m.get_exact_version() for m in benchmark_b.slm_models.all()}
+        # Nome legível (name:tag, ex.: "llama3.2:1b") em vez do digest exato
+        # (name@sha256:...), para exibição na tela/PDF de comparação.
+        models_a = {m.get_ollama_reference() for m in benchmark_a.slm_models.all()}
+        models_b = {m.get_ollama_reference() for m in benchmark_b.slm_models.all()}
         profiles_a = {p.name for p in benchmark_a.hardware_profiles.all()}
         profiles_b = {p.name for p in benchmark_b.hardware_profiles.all()}
 

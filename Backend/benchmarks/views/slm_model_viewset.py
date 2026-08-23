@@ -48,6 +48,14 @@ class SlmModelViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Metadados do catálogo (opcionais) enviados pela tela ao instalar —
+        # persistidos para exibir no card de instalados.
+        catalog = {
+            "description": request.data.get("description"),
+            "capabilities": request.data.get("capabilities"),
+            "sizes": request.data.get("sizes"),
+        }
+
         manager = OnDemandModelManager()
 
         def event_stream():
@@ -57,7 +65,9 @@ class SlmModelViewSet(viewsets.ReadOnlyModelViewSet):
                 with manager.up() as svc:
                     for chunk in svc.pull_model(model_name):
                         yield f"{json.dumps(chunk)}\n"
-                    ModelFactory(ollama_service=svc).create_ollama_model(model_name)
+                    ModelFactory(ollama_service=svc).create_ollama_model(
+                        model_name, catalog=catalog
+                    )
             except Exception as e:
                 yield f"{json.dumps({'error': str(e)})}\n"
 

@@ -22,6 +22,8 @@ import {
   ListChecks,
 } from "lucide-react";
 import { useSmoothTheme } from "@/hooks/use-smooth-theme";
+import { Switch } from "@/components/ui/switch";
+import { useMonitorPreference } from "@/components/monitor-preference";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
 
@@ -48,6 +50,7 @@ export function AppSidebar() {
   const [mounted, setMounted] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { state, toggleSidebar } = useSidebar();
+  const { showMonitor, setShowMonitor } = useMonitorPreference();
 
   useEffect(() => {
     setMounted(true);
@@ -196,6 +199,15 @@ export function AppSidebar() {
                 exit={{ opacity: 0, y: 10, height: 0 }}
                 className="flex flex-col gap-1 overflow-hidden"
               >
+                <SidebarMenuItem>
+                  <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 group-data-[collapsible=icon]:hidden">
+                    <span className="font-mono text-xs uppercase tracking-wider text-sidebar-foreground/80">
+                      Exibir Monitor
+                    </span>
+                    <Switch checked={showMonitor} onCheckedChange={setShowMonitor} />
+                  </div>
+                </SidebarMenuItem>
+
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

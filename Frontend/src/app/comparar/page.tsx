@@ -85,6 +85,16 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / 1e6).toFixed(0)} MB`;
 }
 
+// Descreve um lado (A/B) como "<modelos> em <perfis>", reconstruído do
+// config_diff (comuns + exclusivos daquele lado).
+function describeSide(cd: ComparePayload["config_diff"], side: "a" | "b"): string {
+  const only = <T,>(o: { common: T[]; only_a: T[]; only_b: T[] }) =>
+    [...o.common, ...(side === "a" ? o.only_a : o.only_b)];
+  const models = only(cd.models).join(", ") || "—";
+  const profiles = only(cd.hardware_profiles).join(", ") || "—";
+  return `${models} em ${profiles}`;
+}
+
 // FR-004 (mesmo padrão de /resultados/[id]) — indisponível é explícito,
 // nunca um zero/traço genérico indistinguível de dado real.
 function Unavailable() {
@@ -324,10 +334,16 @@ export default function CompararPage() {
             <div className="rounded-sm border-2 border-border bg-card p-4 text-center">
               <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">A</p>
               <p className="font-semibold text-foreground">{comparison.benchmark_a.name}</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                {describeSide(comparison.config_diff, "a")}
+              </p>
             </div>
             <div className="rounded-sm border-2 border-border bg-card p-4 text-center">
               <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">B</p>
               <p className="font-semibold text-foreground">{comparison.benchmark_b.name}</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                {describeSide(comparison.config_diff, "b")}
+              </p>
             </div>
           </div>
 

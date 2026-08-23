@@ -8,10 +8,11 @@ python manage.py migrate --noinput
 python manage.py seed_hardware_profiles
 python manage.py seed_prompts
 
-# Provisiona o modelo padrão (llama3.2:1b) sob demanda: levanta o
-# ollama-images-manager, faz o pull e registra no SQLite. Idempotente e
+# Reconcilia o SQLite com os modelos realmente baixados no Ollama (fonte da
+# verdade): cria o que falta, remove/marca o que não existe mais, e garante o
+# modelo padrão. Levanta o ollama-images-manager sob demanda. Idempotente e
 # não-fatal (|| true garante que uma falha aqui não impeça o backend de subir).
-python manage.py ensure_default_model || true
+python manage.py sync_models || true
 
 # A execução de benchmark (POST /benchmarks/{id}/executar/) roda de forma
 # síncrona dentro do request e pode levar minutos. O timeout padrão do

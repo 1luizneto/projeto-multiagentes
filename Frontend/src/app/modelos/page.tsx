@@ -21,6 +21,7 @@ interface Row {
   key: string;
   name: string;
   description: string;
+  typeLabel: string;
   sizes: string[];
   capabilities: string[];
   installRef: string;
@@ -28,10 +29,25 @@ interface Row {
   installedId: string | null;
 }
 
+// Rótulo de tipo exibido: TEXT | IMAGE | IMAGE/VIDEO (derivado das capabilities
+// e do model_type do backend).
+function typeLabel(modelType: string, capabilities: string[]): string {
+  const caps = capabilities.map((c) => c.toLowerCase());
+  if (caps.some((c) => c.includes("video") || c.includes("audio"))) return "IMAGE/VIDEO";
+  if (
+    caps.some((c) => ["vision", "image", "clip", "mllama", "llava"].some((k) => c.includes(k))) ||
+    modelType === "MULTIMODAL" ||
+    modelType === "VISION_LANGUAGE"
+  )
+    return "IMAGE";
+  return "TEXT";
+}
+
 const catalogToRow = (m: CatalogModel): Row => ({
   key: m.name,
   name: m.name,
   description: m.description,
+  typeLabel: typeLabel("", m.capabilities),
   sizes: m.sizes,
   capabilities: m.capabilities,
   installRef: m.install_ref,
@@ -41,10 +57,11 @@ const catalogToRow = (m: CatalogModel): Row => ({
 
 const installedToRow = (m: InstalledModel): Row => ({
   key: m.id,
-  name: `${m.name}:${m.tag}`,
-  description: `${m.model_type} · ${m.size}`,
-  sizes: [],
-  capabilities: [],
+  name: m.name,
+  description: m.description,
+  typeLabel: typeLabel(m.model_type, m.capabilities),
+  sizes: m.catalog_sizes.length ? m.catalog_sizes : [m.tag],
+  capabilities: m.capabilities,
   installRef: `${m.name}:${m.tag}`,
   isInstalled: true,
   installedId: m.id,
@@ -103,16 +120,20 @@ export default function ModelsManagementPage() {
   const handleInstall = async (row: Row) => {
     setBusy((b) => ({ ...b, [row.key]: "Instalando..." }));
     try {
-      await modelService.install(row.installRef, (chunk) => {
-        const total = Number(chunk.total) || 0;
-        const completed = Number(chunk.completed) || 0;
-        const pct = total > 0 ? Math.round((completed / total) * 100) : null;
-        const status = typeof chunk.status === "string" ? chunk.status : "baixando";
-        setBusy((b) => ({
-          ...b,
-          [row.key]: pct !== null ? `${status} ${pct}%` : status,
-        }));
-      });
+      await modelService.install(
+        row.installRef,
+        { description: row.description, capabilities: row.capabilities, sizes: row.sizes },
+        (chunk) => {
+          const total = Number(chunk.total) || 0;
+          const completed = Number(chunk.completed) || 0;
+          const pct = total > 0 ? Math.round((completed / total) * 100) : null;
+          const status = typeof chunk.status === "string" ? chunk.status : "baixando";
+          setBusy((b) => ({
+            ...b,
+            [row.key]: pct !== null ? `${status} ${pct}%` : status,
+          }));
+        }
+      );
       toast.success(`Modelo ${row.installRef} instalado.`);
       await refresh();
     } catch (err) {
@@ -216,6 +237,9 @@ export default function ModelsManagementPage() {
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.description}</p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Badge variant="outline" className="rounded-sm font-mono text-[10px] font-bold">
+                      {row.typeLabel}
+                    </Badge>
                     {row.capabilities.map((c) => (
                       <Badge key={c} variant="outline" className="rounded-sm font-mono text-[10px] text-indigo-500">
                         {c}

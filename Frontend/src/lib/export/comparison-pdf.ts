@@ -36,6 +36,19 @@ export interface ComparisonData {
     };
     disk: { models: { model_name: string; a: number | null; b: number | null }[] };
   };
+  config_diff: {
+    models: { common: string[]; only_a: string[]; only_b: string[] };
+    hardware_profiles: { common: string[]; only_a: string[]; only_b: string[] };
+  };
+}
+
+// "<modelos> em <perfis>" para um lado (A/B), reconstruído do config_diff.
+function describeSide(data: ComparisonData, side: "a" | "b"): string {
+  const pick = <T,>(o: { common: T[]; only_a: T[]; only_b: T[] }) =>
+    [...o.common, ...(side === "a" ? o.only_a : o.only_b)];
+  const models = pick(data.config_diff.models).join(", ") || "—";
+  const profiles = pick(data.config_diff.hardware_profiles).join(", ") || "—";
+  return `${models} em ${profiles}`;
 }
 
 // Uma linha da matriz: rótulo + valores formatados + lado favorável.
@@ -160,9 +173,10 @@ export function exportComparisonPdf(data: ComparisonData): void {
   doc.text("Comparação de Benchmarks", 40, 48);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text(`A: ${nameA}    B: ${nameB}`, 40, 66);
+  doc.text(`A: ${nameA} (${describeSide(data, "a")})`, 40, 66);
+  doc.text(`B: ${nameB} (${describeSide(data, "b")})`, 40, 82);
 
-  let cursorY = 84;
+  let cursorY = 100;
   const firstColLabel = "Métrica";
 
   for (const section of buildSections(data)) {

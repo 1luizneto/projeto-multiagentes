@@ -8,6 +8,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppNavbar } from "@/components/app-navbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MonitorPreferenceProvider } from "@/components/monitor-preference";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const jetbrains = JetBrains_Mono({
@@ -43,13 +44,15 @@ export default async function RootLayout({
           disableTransitionOnChange={false}
         >
           <TooltipProvider>
-            <SidebarProvider defaultOpen={sidebarOpen}>
-              <AppSidebar />
-              <main className="flex-1 overflow-y-auto relative bg-transparent">
-                <AppNavbar />
-                {children}
-              </main>
-            </SidebarProvider>
+            <MonitorPreferenceProvider>
+              <SidebarProvider defaultOpen={sidebarOpen}>
+                <AppSidebar />
+                <main className="flex-1 overflow-y-auto relative bg-transparent">
+                  <AppNavbar />
+                  {children}
+                </main>
+              </SidebarProvider>
+            </MonitorPreferenceProvider>
           </TooltipProvider>
           <Toaster position="top-right" richColors />
         </ThemeProvider>
