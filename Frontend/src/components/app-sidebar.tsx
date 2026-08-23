@@ -18,6 +18,8 @@ import {
   BarChart3,
   Scale,
   Boxes,
+  ChevronRight,
+  ListChecks,
 } from "lucide-react";
 import { useSmoothTheme } from "@/hooks/use-smooth-theme";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,21 +53,25 @@ export function AppSidebar() {
     setMounted(true);
   }, []);
 
-  const navItems = [
+  const topItems = [
     { title: "Dashboard", icon: LayoutDashboard, url: "/" },
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
     { title: "Modelos", icon: Boxes, url: "/modelos" },
-    {
-      title: "Benchmarks",
-      icon: Activity,
-      url: "/benchmarks",
-      subItems: [
-        { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
-        { title: "Resultados", icon: BarChart3, url: "/resultados" },
-        { title: "Comparar", icon: Scale, url: "/comparar" },
-      ],
-    },
   ];
+
+  // Benchmarks é um grupo pai colapsável (não navega). "Execuções" assume a
+  // página que era a de Benchmarks (/benchmarks).
+  const benchmarksSubItems = [
+    { title: "Execuções", icon: ListChecks, url: "/benchmarks" },
+    { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
+    { title: "Resultados", icon: BarChart3, url: "/resultados" },
+    { title: "Comparar", icon: Scale, url: "/comparar" },
+  ];
+
+  const isSubActive = (url: string) => pathname.startsWith(url);
+  const benchmarksActive = benchmarksSubItems.some((s) => isSubActive(s.url));
+  // Abre o grupo por padrão quando a rota atual pertence a ele.
+  const [benchOpen, setBenchOpen] = useState(benchmarksActive);
 
   return (
     <Sidebar collapsible="icon">
@@ -116,7 +122,7 @@ export function AppSidebar() {
           <SidebarGroupLabel className="font-mono text-[10px] tracking-widest">WORKSPACE</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
+              {topItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild
@@ -128,26 +134,53 @@ export function AppSidebar() {
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
-
-                  {item.subItems && (
-                    <SidebarMenuSub>
-                      {item.subItems.map((sub) => (
-                        <SidebarMenuSubItem key={sub.title}>
-                          <SidebarMenuSubButton
-                            asChild
-                            isActive={pathname.startsWith(sub.url)}
-                          >
-                            <Link href={sub.url}>
-                              <sub.icon className="h-4 w-4" />
-                              <span>{sub.title}</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  )}
                 </SidebarMenuItem>
               ))}
+
+              {/* Benchmarks: grupo pai colapsável (não navega) */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => setBenchOpen((o) => !o)}
+                  isActive={benchmarksActive}
+                  tooltip="Benchmarks"
+                  className="cursor-pointer"
+                >
+                  <Activity className="h-4 w-4" />
+                  <span>Benchmarks</span>
+                  <motion.span
+                    animate={{ rotate: benchOpen ? 90 : 0 }}
+                    transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                    className="ml-auto flex items-center group-data-[collapsible=icon]:hidden"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </motion.span>
+                </SidebarMenuButton>
+
+                <AnimatePresence initial={false}>
+                  {benchOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden group-data-[collapsible=icon]:hidden"
+                    >
+                      <SidebarMenuSub>
+                        {benchmarksSubItems.map((sub) => (
+                          <SidebarMenuSubItem key={sub.title}>
+                            <SidebarMenuSubButton asChild isActive={isSubActive(sub.url)}>
+                              <Link href={sub.url}>
+                                <sub.icon className="h-4 w-4" />
+                                <span>{sub.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

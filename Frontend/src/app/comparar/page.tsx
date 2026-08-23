@@ -14,7 +14,10 @@ import {
   Settings2,
   CheckCircle2,
   XCircle,
+  Download,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -162,6 +165,22 @@ export default function CompararPage() {
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isComparing, setIsComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (!comparison) return;
+    setExporting(true);
+    try {
+      // import dinâmico: só carrega o jsPDF (e a matriz) ao exportar.
+      const { exportComparisonPdf } = await import("@/lib/export/comparison-pdf");
+      exportComparisonPdf(comparison);
+    } catch (err) {
+      console.error("Erro ao gerar PDF:", err);
+      toast.error("Falha ao gerar o PDF.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -541,6 +560,18 @@ export default function CompararPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Exportar PDF (matriz comparativa) */}
+          <div className="flex justify-end pt-2">
+            <Button
+              onClick={handleExportPdf}
+              disabled={exporting}
+              className="gap-2 rounded-sm border-2 border-primary font-mono text-xs font-bold uppercase tracking-wider"
+            >
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Exportar PDF
+            </Button>
           </div>
         </div>
       )}
