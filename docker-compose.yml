@@ -20,6 +20,14 @@ services:
       # modelos e serem alcançados por nome.
       - BENCH_NETWORK=${BENCH_NETWORK:-edge-net}
       - OLLAMA_MODELS_VOLUME=${OLLAMA_MODELS_VOLUME:-ollama_models}
+    # Recursos: reserva perto do idle (~200 MB) e limite com folga para os
+    # picos de execução (imagens base64 de prompts multimodais, sampling via
+    # psutil, judge). NÃO deixar o limite perto do idle — causaria OOM durante
+    # o benchmark. cpus limita o backend sem roubar CPU dos containers de
+    # benchmark (que têm limite próprio por perfil).
+    cpus: "0.5"
+    mem_reservation: 256m
+    mem_limit: 768m
     ports:
       - "8000:8000"
     networks:
@@ -40,6 +48,10 @@ services:
         - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
     container_name: edge-slm-frontend
     restart: unless-stopped
+    # Next.js standalone é leve (~50 MB idle); folga pequena para SSR.
+    cpus: "0.2"
+    mem_reservation: 64m
+    mem_limit: 256m
     ports:
       - "3000:3000"
     networks:

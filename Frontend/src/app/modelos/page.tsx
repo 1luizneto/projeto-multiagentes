@@ -11,17 +11,44 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   modelService,
   type CatalogModel,
   type InstalledModel,
 } from "@/lib/services/model-service";
+import { modelKind, type TypeKind } from "@/lib/model-utils";
+import { TypeBadge } from "@/components/type-badge";
 
 // Linha unificada exibida na tela (catálogo ou instalados locais).
 interface Row {
   key: string;
   name: string;
   description: string;
-  typeLabel: string;
+  kind: TypeKind;
   sizes: string[];
   capabilities: string[];
   installRef: string;
@@ -29,25 +56,11 @@ interface Row {
   installedId: string | null;
 }
 
-// Rótulo de tipo exibido: TEXT | IMAGE | IMAGE/VIDEO (derivado das capabilities
-// e do model_type do backend).
-function typeLabel(modelType: string, capabilities: string[]): string {
-  const caps = capabilities.map((c) => c.toLowerCase());
-  if (caps.some((c) => c.includes("video") || c.includes("audio"))) return "IMAGE/VIDEO";
-  if (
-    caps.some((c) => ["vision", "image", "clip", "mllama", "llava"].some((k) => c.includes(k))) ||
-    modelType === "MULTIMODAL" ||
-    modelType === "VISION_LANGUAGE"
-  )
-    return "IMAGE";
-  return "TEXT";
-}
-
 const catalogToRow = (m: CatalogModel): Row => ({
   key: m.name,
   name: m.name,
   description: m.description,
-  typeLabel: typeLabel("", m.capabilities),
+  kind: modelKind("", m.capabilities),
   sizes: m.sizes,
   capabilities: m.capabilities,
   installRef: m.install_ref,
@@ -59,7 +72,7 @@ const installedToRow = (m: InstalledModel): Row => ({
   key: m.id,
   name: m.name,
   description: m.description,
-  typeLabel: typeLabel(m.model_type, m.capabilities),
+  kind: modelKind(m.model_type, m.capabilities),
   sizes: m.catalog_sizes.length ? m.catalog_sizes : [m.tag],
   capabilities: m.capabilities,
   installRef: `${m.name}:${m.tag}`,
@@ -74,6 +87,10 @@ export default function ModelsManagementPage() {
   const [isLoading, setIsLoading] = useState(false);
   // Estado de operação por linha (instalar/remover em andamento).
   const [busy, setBusy] = useState<Record<string, string>>({});
+  // Dialog de instalar (escolha de variante) e modal de confirmação de remoção.
+  const [installTarget, setInstallTarget] = useState<Row | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string>("");
+  const [removeTarget, setRemoveTarget] = useState<Row | null>(null);
 
   const loadInstalled = useCallback(async () => {
     setIsLoading(true);
@@ -117,11 +134,17 @@ export default function ModelsManagementPage() {
   const refresh = () =>
     installedOnly || !query.trim() ? loadInstalled() : runSearch(query);
 
-  const handleInstall = async (row: Row) => {
+  // Abre o dialog de instalar com a variante padrão pré-selecionada.
+  const openInstall = (row: Row) => {
+    setSelectedSize(row.sizes[0] ?? "");
+    setInstallTarget(row);
+  };
+
+  const handleInstall = async (row: Row, ref: string) => {
     setBusy((b) => ({ ...b, [row.key]: "Instalando..." }));
     try {
       await modelService.install(
-        row.installRef,
+        ref,
         { description: row.description, capabilities: row.capabilities, sizes: row.sizes },
         (chunk) => {
           const total = Number(chunk.total) || 0;
@@ -134,7 +157,7 @@ export default function ModelsManagementPage() {
           }));
         }
       );
-      toast.success(`Modelo ${row.installRef} instalado.`);
+      toast.success(`Modelo ${ref} instalado.`);
       await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao instalar o modelo.");
@@ -237,9 +260,7 @@ export default function ModelsManagementPage() {
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.description}</p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Badge variant="outline" className="rounded-sm font-mono text-[10px] font-bold">
-                      {row.typeLabel}
-                    </Badge>
+                    <TypeBadge kind={row.kind} />
                     {row.capabilities.map((c) => (
                       <Badge key={c} variant="outline" className="rounded-sm font-mono text-[10px] text-indigo-500">
                         {c}
@@ -259,7 +280,7 @@ export default function ModelsManagementPage() {
                       variant="outline"
                       size="sm"
                       disabled={isBusy}
-                      onClick={() => handleRemove(row)}
+                      onClick={() => setRemoveTarget(row)}
                       className="gap-2 rounded-sm border-destructive/50 font-mono text-xs uppercase tracking-wider text-destructive hover:bg-destructive/10"
                     >
                       {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
@@ -269,8 +290,7 @@ export default function ModelsManagementPage() {
                     <Button
                       size="sm"
                       disabled={isBusy}
-                      onClick={() => handleInstall(row)}
-                      title={`Instala ${row.installRef}`}
+                      onClick={() => openInstall(row)}
                       className="gap-2 rounded-sm border-2 border-primary font-mono text-xs font-bold uppercase tracking-wider"
                     >
                       {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
@@ -283,6 +303,111 @@ export default function ModelsManagementPage() {
           })}
         </div>
       )}
+
+      {/* Dialog de instalar: escolha da variante + confirmar */}
+      <Dialog open={installTarget !== null} onOpenChange={(o) => !o && setInstallTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-mono">{installTarget?.name}</DialogTitle>
+            <DialogDescription>
+              {installTarget?.description || "Escolha a variante (tamanho) que deseja instalar."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {installTarget && installTarget.capabilities.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                Capabilities da família:
+              </span>
+              {installTarget.capabilities.map((c) => (
+                <Badge key={c} variant="outline" className="rounded-sm font-mono text-[10px] text-indigo-500">
+                  {c}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <label className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+              Variante
+            </label>
+            {installTarget && installTarget.sizes.length > 0 ? (
+              <Select value={selectedSize} onValueChange={setSelectedSize}>
+                <SelectTrigger className="w-full rounded-sm font-mono text-sm">
+                  <SelectValue placeholder="Selecione a variante" />
+                </SelectTrigger>
+                <SelectContent>
+                  {installTarget.sizes.map((s) => (
+                    <SelectItem key={s} value={s} className="font-mono">
+                      {installTarget.name}:{s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="font-mono text-sm text-muted-foreground">
+                {installTarget?.installRef} (tag única)
+              </p>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              A capability é da família e nem toda variante a suporta (ex.: em modelos de
+              visão, geralmente só os tamanhos maiores). O tipo real (TEXT/IMAGE) é
+              confirmado após a instalação.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="rounded-sm font-mono text-xs uppercase"
+              onClick={() => setInstallTarget(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="gap-2 rounded-sm border-2 border-primary font-mono text-xs font-bold uppercase tracking-wider"
+              onClick={() => {
+                if (!installTarget) return;
+                const ref = selectedSize
+                  ? `${installTarget.name}:${selectedSize}`
+                  : installTarget.installRef;
+                const target = installTarget;
+                setInstallTarget(null);
+                handleInstall(target, ref);
+              }}
+            >
+              <Download className="h-4 w-4" /> Instalar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de confirmação de remoção */}
+      <AlertDialog open={removeTarget !== null} onOpenChange={(o) => !o && setRemoveTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover modelo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O modelo <span className="font-mono font-semibold">{removeTarget?.name}</span> será
+              removido do disco. Esta ação pode ser desfeita reinstalando o modelo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-sm font-mono text-xs uppercase">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-sm bg-destructive font-mono text-xs uppercase text-white hover:bg-destructive/90"
+              onClick={() => {
+                if (removeTarget) handleRemove(removeTarget);
+                setRemoveTarget(null);
+              }}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

@@ -27,6 +27,8 @@ import { fetchAPI } from "@/lib/api";
 import { promptService } from "@/lib/services/prompt-service";
 import { PromptItem } from "@/types/prompt";
 import { formatModelDisplayName } from "@/lib/utils";
+import { modelKind } from "@/lib/model-utils";
+import { TypeBadge } from "@/components/type-badge";
 
 export default function NewBenchmarkPage() {
   const router = useRouter();
@@ -38,7 +40,7 @@ export default function NewBenchmarkPage() {
   const [selectedPrompts, setSelectedPrompts] = useState<string[]>([]);
   const [executions, setExecutions] = useState("5");
 
-  const [availableModels, setAvailableModels] = useState<{ label: string; value: string }[]>([]);
+  const [availableModels, setAvailableModels] = useState<{ label: React.ReactNode; value: string }[]>([]);
   const [availableProfiles, setAvailableProfiles] = useState<{ label: string; value: string }[]>([]);
   const [availablePrompts, setAvailablePrompts] = useState<PromptItem[]>([]);
 
@@ -53,10 +55,31 @@ export default function NewBenchmarkPage() {
 
         if (Array.isArray(modelsData)) {
           setAvailableModels(
-            modelsData.map((m: { id: string; name: string; tag?: string }) => ({
-              label: formatModelDisplayName(m.name, m.tag),
-              value: m.id,
-            }))
+            modelsData.map(
+              (m: {
+                id: string;
+                name: string;
+                tag?: string;
+                model_type?: string;
+                capabilities?: string[];
+              }) => {
+                const caps = Array.isArray(m.capabilities) ? m.capabilities : [];
+                return {
+                  label: (
+                    <span className="flex w-full items-center gap-2">
+                      <span className="truncate">
+                        {formatModelDisplayName(m.name, m.tag)}
+                        {caps.length > 0 && (
+                          <span className="text-muted-foreground"> · {caps.join(", ")}</span>
+                        )}
+                      </span>
+                      <TypeBadge kind={modelKind(m.model_type ?? "", caps)} className="ml-auto shrink-0" />
+                    </span>
+                  ),
+                  value: m.id,
+                };
+              }
+            )
           );
         }
         if (Array.isArray(profilesData)) {
@@ -242,7 +265,12 @@ export default function NewBenchmarkPage() {
               </div>
               <MultiSelect
                 options={availablePrompts.map((p) => ({
-                  label: `${p.label} (${p.type === "MULTIMODAL" ? "VLM" : "TXT"})`,
+                  label: (
+                    <span className="flex w-full items-center gap-2">
+                      <span className="truncate">{p.label}</span>
+                      <TypeBadge kind={p.type} className="ml-auto shrink-0" />
+                    </span>
+                  ),
                   value: p.id as string,
                 }))}
                 value={selectedPrompts}

@@ -5,7 +5,7 @@ import { X, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface MultiSelectProps {
-  options: { label: string; value: string }[];
+  options: { label: React.ReactNode; value: string }[];
   value: string[];
   onValueChange: (value: string[]) => void;
   placeholder?: string;
@@ -100,7 +100,7 @@ export function MultiSelect({
                     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                       {isSelected && <Check className="h-3.5 w-3.5" />}
                     </span>
-                    <span className="truncate">{option.label}</span>
+                    <span className="min-w-0 flex-1">{option.label}</span>
                   </div>
                 );
               })}
