@@ -27,7 +27,9 @@ import {
   Trophy,
   Loader2,
   Ban,
+  Wand2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -37,6 +39,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchAPI, APIError } from "@/lib/api";
 import { formatModelDisplayName } from "@/lib/utils";
 
@@ -239,6 +244,10 @@ export default function ResultadosBenchmarkPage() {
   // Inspect Modal State
   const [inspectedModel, setInspectedModel] = useState<string | null>(null);
 
+  // US2 — Avaliar Qualidade (FR-006/FR-007)
+  const [forcarReavaliacao, setForcarReavaliacao] = useState(false);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+
   const modelDisplayMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const m of modelsList) {
@@ -304,6 +313,46 @@ export default function ResultadosBenchmarkPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // T011/T012/T013 — US2: dispara POST .../avaliar/, depois recarrega via
+  // exportar-resultados/ (mesma fonte de T005) pra refletir a avaliação
+  // corrente por execução. FR-007: por padrão só avalia o que ainda não
+  // foi avaliado — forcarReavaliacao é a opção explícita pra reprocessar.
+  const handleAvaliar = async () => {
+    if (!id) return;
+    setIsEvaluating(true);
+    try {
+      const res = await fetchAPI(`/benchmarks/${id}/avaliar/`, {
+        method: "POST",
+        body: JSON.stringify({ forcar_reavaliacao: forcarReavaliacao }),
+      });
+      const evaluatedCount = Array.isArray(res?.evaluated) ? res.evaluated.length : 0;
+      const keptCount = Array.isArray(res?.kept) ? res.kept.length : 0;
+      if (evaluatedCount === 0 && keptCount === 0) {
+        // G3 (Edge Case spec.md) — nada elegível (missing_ground_truth/not_completed
+        // preenchem o resto), nunca deixar parecer que o botão falhou silenciosamente.
+        toast.info("Nenhuma execução com gabarito e concluída pra avaliar neste benchmark.");
+      } else if (forcarReavaliacao) {
+        toast.success(`${evaluatedCount} resposta(s) reavaliada(s).`);
+      } else {
+        toast.success(
+          `${evaluatedCount} resposta(s) avaliada(s)${keptCount ? `, ${keptCount} já avaliada(s) mantida(s)` : ""}.`
+        );
+      }
+      await loadData();
+    } catch (err) {
+      if (err instanceof APIError && err.status === 400) {
+        // FR-009 — GEMINI_API_KEY ausente no backend: mensagem do backend
+        // tal como veio, sem reformular.
+        toast.error(err.data?.error || "Avaliação de qualidade indisponível.");
+      } else {
+        toast.error("Falha ao avaliar qualidade. Tente novamente.");
+        console.error("Erro ao avaliar qualidade:", err);
+      }
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
 
   const availableModels = useMemo(() => {
     const rawNames = [...new Set(results.map((e) => baseModelName(e.model_name)).filter(Boolean))];
@@ -463,7 +512,32 @@ export default function ResultadosBenchmarkPage() {
             Métricas reais, matriz comparativa e trade-offs
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-sm border border-border bg-card px-3 py-2">
+            <Switch
+              id="forcar-reavaliacao"
+              size="sm"
+              checked={forcarReavaliacao}
+              onCheckedChange={setForcarReavaliacao}
+              disabled={isEvaluating}
+            />
+            <Label htmlFor="forcar-reavaliacao" className="cursor-pointer font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Forçar reavaliação
+            </Label>
+          </div>
+          <Button
+            onClick={handleAvaliar}
+            disabled={isEvaluating || results.length === 0}
+            className="rounded-sm font-mono text-xs uppercase tracking-wider"
+            title="Dispara a avaliação de qualidade (LLM-as-judge) das respostas deste benchmark"
+          >
+            {isEvaluating ? (
+              <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Wand2 className="mr-2 h-3.5 w-3.5" />
+            )}
+            {isEvaluating ? "Avaliando..." : "Avaliar Qualidade"}
+          </Button>
           <Button variant="outline" onClick={exportCsv} className="rounded-sm font-mono text-xs uppercase tracking-wider">
             <Download className="mr-2 h-3.5 w-3.5" /> CSV
           </Button>
@@ -924,13 +998,25 @@ export default function ResultadosBenchmarkPage() {
                           <strong className="text-foreground font-mono">{ex.generated_tokens ?? "—"}</strong>
                         </div>
                         {ex.quality_evaluation && (
-                          <div className="flex items-center gap-1.5 text-muted-foreground">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                            <span>Qualidade (Judge):</span>
-                            <strong className="text-foreground font-mono">
-                              {((ex.quality_evaluation.score ?? 0) * 100).toFixed(0)}%
-                            </strong>
-                          </div>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <div className="flex cursor-help items-center gap-1.5 text-muted-foreground">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <span>Qualidade (Judge):</span>
+                                <strong className="text-foreground font-mono">
+                                  {((ex.quality_evaluation.score ?? 0) * 100).toFixed(0)}%
+                                </strong>
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs whitespace-pre-wrap text-xs">
+                              {ex.quality_evaluation.rationale || "Sem justificativa registrada."}
+                              {ex.quality_evaluation.judge_model && (
+                                <div className="mt-1 text-[10px] uppercase text-muted-foreground">
+                                  {ex.quality_evaluation.judge_model}
+                                </div>
+                              )}
+                            </TooltipContent>
+                          </Tooltip>
                         )}
                       </div>
                     </div>
