@@ -26,6 +26,12 @@ class SlmModel(models.Model):
         max_length=20, choices=ModelType.choices, default=ModelType.TEXT
     )
     supported_formats = models.JSONField(default=list, blank =True)
+    # Metadados do catálogo público (ollama.com), persistidos ao instalar para
+    # exibir no card de modelos instalados (descrição, capabilities e os
+    # tamanhos disponíveis da família, ex.: ["1b", "3b"]).
+    description = models.TextField(blank=True, default="")
+    capabilities = models.JSONField(default=list, blank=True)
+    catalog_sizes = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "Modelo SLM"

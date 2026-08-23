@@ -41,6 +41,7 @@ import {
 import { IsoModel } from "@/components/iso-model";
 import { PromptItem, PromptType } from "@/types/prompt";
 import { promptService } from "@/lib/services/prompt-service";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -58,7 +59,7 @@ export default function PromptsManagementPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<PromptType | "ALL">("ALL");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = usePersistentState<"grid" | "list">("viewMode:prompts", "grid");
 
   // AlertDialog delete state
   const [deletePromptId, setDeletePromptId] = useState<string | null>(null);

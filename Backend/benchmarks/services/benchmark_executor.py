@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 # Timeout padrão de fallback (usado só se, por algum motivo, uma lista de
 # tasks vazia chegar em _run_profile_cells). O valor efetivo, configurável
 # por benchmark, vem de BenchmarkConfig.timeout_seconds (US-17).
-INFERENCE_TIMEOUT_SECONDS = 120
+INFERENCE_TIMEOUT_SECONDS = 300
 
 class ExecutionStrategy:
     SEQUENTIAL = "SEQUENTIAL"
@@ -135,6 +135,11 @@ class BenchmarkExecutor:
                 " não é possível iniciar a execução."
             )
 
+        # Garante que os modelos do benchmark existam no volume compartilhado
+        # (baixando via ollama-images-manager se faltarem) antes de subir os
+        # containers restritos — que apenas leem o volume compartilhado.
+        self._ensure_models_available(list(benchmark.slm_models.all()))
+
         pending_qs = benchmark.executions.filter(status=ExecutionStatus.PENDING)
         if not pending_qs.exists():
             self.prepare_executions(benchmark)
@@ -213,23 +218,32 @@ class BenchmarkExecutor:
             # um container novo não tem nenhum modelo residente em memória,
             # então a próxima chamada de qualquer modelo aqui é cold start.
             current_loaded_model: str | None = None
+            # Nome determinístico por perfil (ex.: ollama-2cpu-2gb). O container
+            # é reusado entre as células deste perfil (mede cold/warm start) e
+            # recriado após OOM/timeout.
+            container_name = f"ollama-{profile.name}"
+            # Rede e volume compartilhados do compose: o container entra na
+            # mesma rede do backend (alcançável por nome) e monta o volume de
+            # modelos gerido pelo ollama-images-manager (reaproveita downloads).
+            bench_network = os.environ.get("BENCH_NETWORK", "edge-net")
+            models_volume = os.environ.get("OLLAMA_MODELS_VOLUME", "ollama_models")
             with executor_container.iniciar_servico_restrito(
                 imagem="ollama/ollama",
                 perfil=perfil_simples,
-                portas={"11434/tcp": None},
+                name=container_name,
+                network=bench_network,
                 volumes={
                     # rw: o processo `ollama serve` precisa gravar em
                     # /root/.ollama mesmo sem baixar modelo novo (ex.: gera
                     # sua chave de identidade `id_ed25519` na primeira vez) —
                     # montagem somente leitura faz o container morrer no
                     # startup (validado empiricamente durante a US-10).
-                    os.path.expanduser("~/.ollama"): {
+                    models_volume: {
                         "bind": "/root/.ollama",
                         "mode": "rw",
                     }
                 },
             ) as container:
-                porta = executor_container.obter_porta_publicada(container)
                 # US-17: timeout configurável por benchmark, em vez do
                 # INFERENCE_TIMEOUT_SECONDS fixo da US-12. Todas as tasks
                 # deste perfil pertencem ao mesmo benchmark, logo têm o
@@ -237,8 +251,10 @@ class BenchmarkExecutor:
                 timeout_seconds = (
                     tasks[0]["timeout_seconds"] if tasks else INFERENCE_TIMEOUT_SECONDS
                 )
+                # Comunicação por nome na rede compartilhada — sem porta
+                # publicada no host nem host.docker.internal/localhost.
                 svc = OllamaService(
-                    host=f"http://localhost:{porta}",
+                    host=f"http://{container_name}:11434",
                     timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
@@ -326,6 +342,34 @@ class BenchmarkExecutor:
                         break
 
                 remaining = [t for t in remaining if t not in processed]
+
+    def _ensure_models_available(self, models: list) -> None:
+        """SQLite é a fonte de verdade: modelos marcados como instalados
+        (is_downloaded=True) estão no volume compartilhado e não exigem tocar
+        no manager. Só para os que faltam, levanta o ollama-images-manager sob
+        demanda, baixa e registra — evitando subir o manager à toa."""
+        if not models:
+            return
+        faltantes = [m for m in models if not m.is_downloaded]
+        if not faltantes:
+            return
+
+        from benchmarks.services.model_manager_service import OnDemandModelManager
+        from benchmarks.services.model_factory import ModelFactory
+
+        manager = OnDemandModelManager()
+        with manager.up() as svc:
+            for model in faltantes:
+                referencia = model.get_ollama_reference()
+                if not svc.verify_model(referencia):
+                    logger.info(
+                        "Modelo ausente; baixando via manager sob demanda.",
+                        extra={"model": referencia},
+                    )
+                    for _ in svc.pull_model(referencia):
+                        pass
+                ModelFactory(ollama_service=svc).create_ollama_model(referencia)
+                model.refresh_from_db()
 
     @staticmethod
     def _wait_for_service_ready(

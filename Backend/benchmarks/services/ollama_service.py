@@ -49,11 +49,13 @@ class OllamaService:
     def pull_model(
         self, model_name: str
     ) -> Generator[dict[str, Any], None, None]:
-        """Gera um fluxo contínuo (stream) do progresso de download."""
+        """Gera um fluxo contínuo (stream) do progresso de download. Cada
+        chunk é normalizado para dict puro (o client devolve objetos Pydantic
+        `ProgressResponse`, que não são JSON-serializáveis diretamente)."""
         try:
             stream = self.client.pull(model_name, stream=True)
             for chunk in stream:
-                yield chunk
+                yield _as_plain_dict(chunk)
         except Exception as e:
             logger.error(f"Erro durante o pull do modelo {model_name}: {e}")
             raise
@@ -122,3 +124,7 @@ class OllamaService:
     def get_installed_models(self) -> list[str]:
         models = self.list_models()
         return [m.get("name", "") for m in models if m.get("name")]
+
+    def delete_model(self, model_name: str) -> None:
+        """Remove o blob do modelo do volume (`ollama rm`)."""
+        self.client.delete(model_name)

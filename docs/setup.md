@@ -1,122 +1,108 @@
 # Setup & Conexão entre as partes
 
-Como rodar o projeto (local e via Docker), configurar as variáveis de ambiente e entender
-como frontend, backend, Docker e Ollama se conectam em runtime.
+Como rodar o projeto (stack única via Docker Compose) e entender como frontend, backend,
+gerenciador de modelos e containers de benchmark se conectam em runtime.
 
 ---
 
 ## 1. Pré-requisitos
 
-- **Docker** e **Docker Compose** (obrigatório — a execução de benchmarks depende de criar
-  containers restritos no host).
-- **Ollama** com pelo menos um modelo baixado no host (ex.: `ollama pull llama3`), pois os
-  containers restritos reaproveitam o diretório de modelos do host (`~/.ollama`).
-- Para desenvolvimento sem Docker: **Python 3.12** e **Node.js** (≥ 20).
+- **Docker** e **Docker Compose** — só isso. O gerenciamento de modelos roda dentro do
+  compose (não é mais preciso instalar Ollama no host).
+- Para desenvolvimento sem Docker (opcional): **Python 3.12** e **Node.js ≥ 20**.
 
 ---
 
-## 2. Variáveis de ambiente (`.env`)
-
-Copie `.env.example` para `.env` e preencha:
-
-| Variável | Descrição |
-|----------|-----------|
-| `DJANGO_SECRET_KEY` | Chave secreta do Django. Gere com `python -c "import secrets; print(secrets.token_urlsafe(50))"`. |
-| `DJANGO_DEBUG` | `False` em produção. |
-| `DJANGO_ALLOWED_HOSTS` | IP/hostname do backend (separados por vírgula). |
-| `DJANGO_CORS_ALLOWED_ORIGINS` | Origem(ns) do frontend, sem barra final (ex.: `http://<ip>:3000`). |
-| `OLLAMA_MODELS_DIR` | Caminho **no host** dos modelos Ollama já baixados (deve existir antes do `up`). |
-| `DOCKER_HOME` | `HOME` usado dentro dos containers; deve casar com o bind mount de `~/.ollama`. |
-
-> **Por que `HOME`/`OLLAMA_MODELS_DIR` importam**: o backend resolve `~/.ollama`
-> (`os.path.expanduser`) para montar o **mesmo** diretório de modelos nos containers Ollama
-> irmãos que ele cria. Se o `HOME` do container backend não bater com o bind mount, os
-> containers irmãos montam um diretório vazio e a inferência falha. Ver comentários em
-> `docker-compose.yml`.
-
----
-
-## 3. Rodar via Docker Compose (recomendado)
+## 2. Rodar tudo (recomendado)
 
 ```bash
-cp .env.example .env        # e edite os valores
-mkdir -p /home/ubuntu/.ollama   # ou o caminho de OLLAMA_MODELS_DIR
-
+cp .env.example .env        # e revise os valores (ver seção 4)
 docker compose up --build
 ```
 
-O serviço `edge-slm-backend` sobe em `http://<host>:8000`. O `entrypoint.sh` aplica as
-migrations e inicia o `gunicorn` (3 workers). O compose monta:
+Isso sobe **três serviços** e deixa o ambiente pronto pra uso:
 
-- `/var/run/docker.sock` → permite ao backend criar containers Ollama irmãos.
-- `${OLLAMA_MODELS_DIR}` → `${DOCKER_HOME}/.ollama` → modelos compartilhados.
-- volume `backend_data` → `/data` (SQLite persistente em `/data/db.sqlite3`).
+- `ollama-images-manager` — baixa o modelo inicial (`llama3.2:1b`) num volume compartilhado
+  e só fica *healthy* quando o modelo está presente.
+- `backend` — aplica migrations, roda os seeds (perfis de hardware + 3 prompts de exemplo
+  com gabarito) e sobe a API em `http://localhost:8000`.
+- `frontend` — dashboard em `http://localhost:3000`.
 
----
+> `make setup` cria o `.env` e valida o Docker; `make up` equivale ao `docker compose up`.
 
-## 4. Rodar em desenvolvimento (sem Docker para o backend)
-
-```bash
-# Backend
-cd Backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_hardware_profiles   # (opcional) perfis de exemplo
-python manage.py runserver 0.0.0.0:8000
-```
-
-```bash
-# Frontend (noutro terminal)
-cd Frontend
-npm install
-npm run dev    # http://localhost:3000
-```
-
-> Para o frontend falar com o backend local, ajuste `BASE_URL` em `Frontend/src/lib/api.ts`
-> para `http://localhost:8000/api/v1`. A origem `http://localhost:3000` já está liberada no
-> CORS por padrão.
->
-> **Atenção**: rodar o backend fora do Docker ainda exige um **Docker Engine acessível** na
-> máquina (o executor precisa criar containers restritos). Sem Docker, o endpoint
-> `/executar/` retorna `503`.
+Ao terminar, você já tem: modelo baixado, perfis de hardware, prompts de exemplo e o
+dashboard no ar — sem passos manuais.
 
 ---
 
-## 5. Como as partes se conectam
+## 3. Como as partes se conectam
 
 ```mermaid
 flowchart TB
-    subgraph dev["Cliente"]
-        FE["Frontend :3000"]
-    end
     subgraph host["Host (Docker Engine)"]
-        BE["Backend :8000<br/>(gunicorn)"]
+        FE["frontend :3000"]
+        BE["backend :8000 (gunicorn)"]
+        MG["ollama-images-manager<br/>(daemon de modelos)"]
         SOCK[["docker.sock"]]
-        OLL["Container Ollama restrito<br/>(efêmero, por perfil)"]
-        VOL[("Volume backend_data<br/>SQLite")]
-        MODELS[["~/.ollama (modelos)"]]
+        OLL["ollama-&lt;perfil&gt;<br/>(container de benchmark, efêmero)"]
+        VOL[("volume ollama_models")]
+        DB[("volume backend_data<br/>SQLite")]
     end
 
-    FE -->|"REST /api/v1 (HTTP/JSON, CORS)"| BE
-    BE -->|"grava/lê"| VOL
+    FE -->|"REST /api/v1 (via navegador → localhost:8000)"| BE
+    BE -->|"listar/baixar modelos"| MG
     BE -->|"SDK docker via socket"| SOCK
-    SOCK -->|"cria/remove"| OLL
-    OLL -.->|"monta"| MODELS
-    BE -->|"HTTP :11434 (localhost:porta publicada)"| OLL
-    BE -->|"psutil"| host
+    SOCK -->|"cria/remove (rede edge-net)"| OLL
+    BE -->|"inferência http://ollama-&lt;perfil&gt;:11434"| OLL
+    MG -->|"monta rw"| VOL
+    OLL -->|"monta rw (mesmos modelos)"| VOL
+    BE -->|"grava/lê"| DB
 ```
 
-1. **Frontend → Backend** — `fetchAPI()` chama `.../api/v1/...`. Em dev/demo, via túnel
-   ngrok (com header `ngrok-skip-browser-warning`); em produção, IP/hostname direto. O CORS
-   controla quais origens podem chamar.
-2. **Backend → Docker** — o `ExecutorDeContainer` (SDK `docker`) usa o socket montado para
-   subir containers `ollama/ollama` com `nano_cpus`/`mem_limit` do perfil da célula.
-3. **Backend → Ollama** — descobre a porta publicada do container e faz inferência HTTP na
-   `:11434` via `OllamaService`.
-4. **Backend → Host** — `psutil` lê vCPUs/RAM (validação de perfil) e amostra
-   CPU/RAM/clock/temperatura durante a inferência.
-5. **Backend → SQLite** — persistência da configuração, células e métricas.
+1. **Frontend → Backend** — o fetch roda no navegador, então usa a URL do host
+   (`NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`, embutida no build).
+2. **Backend → Manager** — lista e baixa modelos no `ollama-images-manager`
+   (`OLLAMA_MANAGER_URL`), que persiste tudo no volume `ollama_models`.
+3. **Backend → containers de benchmark** — o `ExecutorDeContainer` cria containers
+   `ollama-<perfil>` (ex.: `ollama-2cpu-2gb`) na rede `edge-net`, montando o mesmo volume
+   de modelos; o backend faz inferência **pelo nome do container** (`:11434`), sem porta
+   publicada no host.
+4. **Backend → SQLite** — persistência no volume `backend_data`.
+
+---
+
+## 4. Variáveis de ambiente (`.env`)
+
+| Variável | Descrição |
+|----------|-----------|
+| `DJANGO_SECRET_KEY` | Chave secreta do Django. |
+| `DJANGO_DEBUG` | `False` em produção. |
+| `DJANGO_ALLOWED_HOSTS` | Hosts permitidos (local: `127.0.0.1,localhost,0.0.0.0`). |
+| `DJANGO_CORS_ALLOWED_ORIGINS` | Origem(ns) do frontend, sem barra final. |
+| `OLLAMA_DEFAULT_MODEL` | Modelo baixado automaticamente no `up` (default `llama3.2:1b`). |
+| `OLLAMA_MANAGER_URL` | URL do gerenciador de modelos (compose: `http://ollama-images-manager:11434`). |
+| `BENCH_NETWORK` | Rede compartilhada dos containers de benchmark (`edge-net`). |
+| `OLLAMA_MODELS_VOLUME` | Volume compartilhado de modelos (`ollama_models`). |
+| `NEXT_PUBLIC_API_URL` | URL da API alcançável pelo navegador (embutida no build do frontend). |
+| `GUNICORN_TIMEOUT` | Timeout do worker do gunicorn (`0` = sem limite; execução é síncrona). |
+| `GEMINI_API_KEY` | Chave do LLM-as-judge (US-22), opcional. |
+
+---
+
+## 5. Desenvolvimento sem Docker (opcional)
+
+Para rodar o backend nativamente, aponte `OLLAMA_MANAGER_URL=http://localhost:11434` e tenha
+um Ollama local com o modelo baixado. A execução de benchmark ainda exige um Docker Engine
+acessível (o executor cria os containers restritos).
+
+```bash
+cd Backend && python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate && python manage.py seed_hardware_profiles && python manage.py seed_prompts
+python manage.py runserver 0.0.0.0:8000
+# noutro terminal:
+cd Frontend && npm install && npm run dev
+```
 
 ---
 
@@ -124,24 +110,22 @@ flowchart TB
 
 | URL | O que é |
 |-----|---------|
-| `http://<host>:8000/api/docs/` | Swagger UI (explorar/testar a API). |
-| `http://<host>:8000/api/redoc/` | Documentação Redoc. |
-| `http://<host>:8000/api/schema/` | Schema OpenAPI (YAML). |
-| `http://<host>:8000/admin/` | Django admin. |
-| `http://<host>:8000/api/v1/hardware-profiles/host-info/` | Confirma detecção do host. |
+| `http://localhost:3000` | Dashboard. |
+| `http://localhost:8000/api/docs/` | Swagger UI. |
+| `http://localhost:8000/api/v1/benchmarks/modelos/` | Lista os modelos (via manager). |
+| `http://localhost:8000/api/v1/hardware-profiles/host-info/` | Confirma detecção do host. |
 
 ---
 
-## 7. Checklist de troubleshooting
+## 7. Troubleshooting
 
-- **`/executar/` retorna 503** → Docker não está acessível ao backend (`docker_esta_rodando()`
-  falhou). Verifique o socket montado.
-- **Células falham com "modelo não encontrado" (404)** → o modelo não está em `~/.ollama` do
-  host ou o bind mount/`HOME` não casam. Rode `ollama pull <modelo>` no host e confira
-  `OLLAMA_MODELS_DIR`/`DOCKER_HOME`.
-- **CORS bloqueado no navegador** → adicione a origem do frontend em
-  `DJANGO_CORS_ALLOWED_ORIGINS`.
-- **Células com status TIMEOUT** → aumente `timeout_seconds` na configuração do benchmark
-  (modelo grande em perfil restrito pode demorar).
-- **Muitas células FAILED por OOM** → o perfil tem RAM insuficiente para o modelo; aumente a
-  RAM do perfil ou use um modelo menor.
+- **Manager não fica *healthy*** → ainda baixando o modelo inicial; acompanhe
+  `docker compose logs -f ollama-images-manager`. O backend só sobe quando ele fica healthy.
+- **`/executar/` retorna 503** → Docker inacessível ao backend (socket montado?).
+- **Célula com "modelo não encontrado" (404)** → o modelo não está no volume compartilhado;
+  o backend tenta baixar via manager no início da execução — veja os logs do backend.
+- **CORS bloqueado** → adicione a origem em `DJANGO_CORS_ALLOWED_ORIGINS`.
+- **Células com TIMEOUT** → inferência CPU-only é lenta; aumente `timeout_seconds` do
+  benchmark (default 300s) ou use um modelo/perfil menos restrito.
+- **`docker compose down -v`** → remove o volume `ollama_models`; o modelo é rebaixado no
+  próximo `up`.

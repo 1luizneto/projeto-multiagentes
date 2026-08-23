@@ -14,7 +14,10 @@ import {
   Settings2,
   CheckCircle2,
   XCircle,
+  Download,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -80,6 +83,16 @@ function fmt(v: number | null | undefined, digits = 1, unit = ""): string {
 function formatBytes(bytes: number | null): string {
   if (bytes === null || bytes === undefined) return "—";
   return `${(bytes / 1e6).toFixed(0)} MB`;
+}
+
+// Descreve um lado (A/B) como "<modelos> em <perfis>", reconstruído do
+// config_diff (comuns + exclusivos daquele lado).
+function describeSide(cd: ComparePayload["config_diff"], side: "a" | "b"): string {
+  const only = <T,>(o: { common: T[]; only_a: T[]; only_b: T[] }) =>
+    [...o.common, ...(side === "a" ? o.only_a : o.only_b)];
+  const models = only(cd.models).join(", ") || "—";
+  const profiles = only(cd.hardware_profiles).join(", ") || "—";
+  return `${models} em ${profiles}`;
 }
 
 // FR-004 (mesmo padrão de /resultados/[id]) — indisponível é explícito,
@@ -162,6 +175,22 @@ export default function CompararPage() {
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isComparing, setIsComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (!comparison) return;
+    setExporting(true);
+    try {
+      // import dinâmico: só carrega o jsPDF (e a matriz) ao exportar.
+      const { exportComparisonPdf } = await import("@/lib/export/comparison-pdf");
+      exportComparisonPdf(comparison);
+    } catch (err) {
+      console.error("Erro ao gerar PDF:", err);
+      toast.error("Falha ao gerar o PDF.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -305,10 +334,16 @@ export default function CompararPage() {
             <div className="rounded-sm border-2 border-border bg-card p-4 text-center">
               <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">A</p>
               <p className="font-semibold text-foreground">{comparison.benchmark_a.name}</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                {describeSide(comparison.config_diff, "a")}
+              </p>
             </div>
             <div className="rounded-sm border-2 border-border bg-card p-4 text-center">
               <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">B</p>
               <p className="font-semibold text-foreground">{comparison.benchmark_b.name}</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                {describeSide(comparison.config_diff, "b")}
+              </p>
             </div>
           </div>
 
@@ -541,6 +576,18 @@ export default function CompararPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Exportar PDF (matriz comparativa) */}
+          <div className="flex justify-end pt-2">
+            <Button
+              onClick={handleExportPdf}
+              disabled={exporting}
+              className="gap-2 rounded-sm border-2 border-primary font-mono text-xs font-bold uppercase tracking-wider"
+            >
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Exportar PDF
+            </Button>
           </div>
         </div>
       )}
