@@ -56,6 +56,13 @@ export const SITE_ROUTES: SiteRoute[] = [
     keywords: ["benchmarks finalizados", "metricas", "ttft", "ram", "qualidade", "avaliar", "export", "csv"],
     group: "Pages",
   },
+  {
+    href: "/comparar",
+    title: "Comparar",
+    sysPath: "/SYS/REPORTS/COMPARE",
+    keywords: ["matriz", "grafico", "tradeoff", "pareto", "benchmark_a", "benchmark_b"],
+    group: "Pages",
+  },
 ];
 
 export function resolveSysPath(pathname: string): string {
