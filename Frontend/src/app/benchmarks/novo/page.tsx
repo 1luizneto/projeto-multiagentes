@@ -66,14 +66,9 @@ export default function NewBenchmarkPage() {
                 const caps = Array.isArray(m.capabilities) ? m.capabilities : [];
                 return {
                   label: (
-                    <span className="flex w-full items-center gap-2">
-                      <span className="truncate">
-                        {formatModelDisplayName(m.name, m.tag)}
-                        {caps.length > 0 && (
-                          <span className="text-muted-foreground"> · {caps.join(", ")}</span>
-                        )}
-                      </span>
-                      <TypeBadge kind={modelKind(m.model_type ?? "", caps)} className="ml-auto shrink-0" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{formatModelDisplayName(m.name, m.tag)}</span>
+                      <TypeBadge kind={modelKind(m.model_type ?? "", caps)} className="shrink-0" />
                     </span>
                   ),
                   value: m.id,
@@ -266,9 +261,9 @@ export default function NewBenchmarkPage() {
               <MultiSelect
                 options={availablePrompts.map((p) => ({
                   label: (
-                    <span className="flex w-full items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{p.label}</span>
-                      <TypeBadge kind={p.type} className="ml-auto shrink-0" />
+                      <TypeBadge kind={p.type} className="shrink-0" />
                     </span>
                   ),
                   value: p.id as string,

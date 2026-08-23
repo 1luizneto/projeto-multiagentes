@@ -674,6 +674,26 @@ class BenchmarkExecutor:
                             f" {task['timeout_seconds']}s."
                         ),
                     }
+                elif isinstance(e, ResponseError) and getattr(e, "status_code", None) in (400, 404):
+                    # Erros de cliente (imagem/entrada inválida = 400, modelo
+                    # não encontrado = 404) NÃO se resolvem com retry — falha
+                    # rápido com mensagem clara, em vez de deixar a célula
+                    # "aguardando" reprocessando (relevante em multimodal, onde
+                    # cada tentativa recarrega um modelo grande).
+                    if e.status_code == 404:
+                        error_message = (
+                            f"Modelo '{task['model_name']}' não encontrado no"
+                            " container restrito (não está no volume compartilhado)."
+                        )
+                    else:
+                        error_message = (
+                            "Requisição de inferência inválida (400) — verifique"
+                            f" o prompt/imagem: {str(e)[:200]}"
+                        )
+                    return exec_id, {
+                        "status": ExecutionStatus.FAILED,
+                        "error": error_message,
+                    }
                 if attempt == max_retries:
                     if isinstance(e, ResponseError) and e.status_code == 404:
                         error_message = (

@@ -104,6 +104,10 @@ export default function BenchmarkDetailsPage() {
       latency_seconds?: { mean?: number };
       success_rate?: number;
     };
+    cells?: {
+      latency_seconds?: { median?: number; secondary?: { mean?: number } };
+      throughput_tps?: { mean?: number };
+    }[];
     avg_latency?: number;
     throughput?: number;
     success_rate?: number;
@@ -274,8 +278,23 @@ export default function BenchmarkDetailsPage() {
   const total = progresso?.total_executions || progresso?.total || 0;
   const currentProgressPct = progresso?.percentage ?? (total ? Math.round(((progresso?.completed || 0) / total) * 100) : 0);
   const analytics = resultados?.analytics;
-  const throughput = analytics?.throughput_tps?.mean ?? resultados?.throughput ?? 0;
-  const latency = analytics?.latency_seconds?.mean ?? resultados?.avg_latency ?? 0;
+  // O backend agrega latência/throughput POR CÉLULA (não mistura células), então
+  // o headline é a média das células. Cai nos campos antigos se não houver células.
+  const cells = resultados?.cells ?? [];
+  const avg = (nums: number[]) =>
+    nums.length ? nums.reduce((s, n) => s + n, 0) / nums.length : 0;
+  const cellThroughputs = cells
+    .map((c) => c.throughput_tps?.mean)
+    .filter((n): n is number => typeof n === "number");
+  const cellLatencies = cells
+    .map((c) => c.latency_seconds?.secondary?.mean ?? c.latency_seconds?.median)
+    .filter((n): n is number => typeof n === "number");
+  const throughput = cellThroughputs.length
+    ? avg(cellThroughputs)
+    : analytics?.throughput_tps?.mean ?? resultados?.throughput ?? 0;
+  const latency = cellLatencies.length
+    ? avg(cellLatencies)
+    : analytics?.latency_seconds?.mean ?? resultados?.avg_latency ?? 0;
   const success = analytics?.success_rate ?? resultados?.success_rate ?? 0;
 
   return (
