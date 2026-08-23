@@ -328,16 +328,35 @@ export default function ResultadosBenchmarkPage() {
       });
       const evaluatedCount = Array.isArray(res?.evaluated) ? res.evaluated.length : 0;
       const keptCount = Array.isArray(res?.kept) ? res.kept.length : 0;
-      if (evaluatedCount === 0 && keptCount === 0) {
+      // `failures` é uma das 5 categorias do contrato (avaliar-qualidade.md) —
+      // execuções elegíveis cuja chamada ao juiz falhou (erro/timeout do
+      // serviço externo, ex.: 503 do Gemini). Antes disso não era checado
+      // aqui, então um lote inteiro podia falhar sem nenhum aviso na tela,
+      // mesmo com outras execuções avaliadas com sucesso (achado real do
+      // usuário: "diz que X% foi avaliada" sem indicar que o resto falhou).
+      const failuresCount = Array.isArray(res?.failures) ? res.failures.length : 0;
+
+      if (evaluatedCount === 0 && keptCount === 0 && failuresCount === 0) {
         // G3 (Edge Case spec.md) — nada elegível (missing_ground_truth/not_completed
         // preenchem o resto), nunca deixar parecer que o botão falhou silenciosamente.
         toast.info("Nenhuma execução com gabarito e concluída pra avaliar neste benchmark.");
-      } else if (forcarReavaliacao) {
-        toast.success(`${evaluatedCount} resposta(s) reavaliada(s).`);
       } else {
-        toast.success(
-          `${evaluatedCount} resposta(s) avaliada(s)${keptCount ? `, ${keptCount} já avaliada(s) mantida(s)` : ""}.`
-        );
+        const parts: string[] = [];
+        if (evaluatedCount > 0) parts.push(`${evaluatedCount} ${forcarReavaliacao ? "reavaliada(s)" : "avaliada(s)"}`);
+        if (keptCount > 0) parts.push(`${keptCount} já avaliada(s) mantida(s)`);
+        const summary = parts.length ? parts.join(", ") : "nenhuma resposta nova avaliada";
+
+        if (failuresCount > 0) {
+          // FR-009 — falha parcial também precisa ser comunicada com clareza,
+          // não só a falta de GEMINI_API_KEY (400). Erro do serviço externo
+          // (503/timeout) não é bloqueante nem apaga o que já deu certo, mas
+          // o usuário precisa saber que sobrou execução sem avaliação.
+          toast.warning(
+            `${summary}. ${failuresCount} falharam ao avaliar (erro do serviço externo) — pode tentar de novo depois.`
+          );
+        } else {
+          toast.success(`${summary}.`);
+        }
       }
       await loadData();
     } catch (err) {
@@ -443,6 +462,11 @@ export default function ResultadosBenchmarkPage() {
       runs: filtered.length,
       tps: mean(aggregates.map((a) => a.tps).filter((n): n is number => n != null)),
       ttft: mean(aggregates.map((a) => a.ttftS).filter((n): n is number => n != null)),
+      // Visibilidade direta do que "Avaliar Qualidade" produziu, sem precisar
+      // abrir o inspetor de nenhum modelo pra descobrir — achado real do
+      // usuário: dava pra ver que algo tinha sido avaliado (toast/matriz),
+      // mas não onde checar o resultado.
+      evaluated: filtered.filter((e) => e.quality_evaluation != null).length,
     };
   }, [filtered, aggregates]);
 
@@ -612,12 +636,13 @@ export default function ResultadosBenchmarkPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-5">
         {[
           ["Execuções", String(kpis.runs)],
           ["Melhor tok/s", kpis.tps ? kpis.tps.toFixed(1) : "—"],
           ["Menor TTFT", kpis.ttft ? `${kpis.ttft.toFixed(2)} s` : "—"],
           ["Células", String(aggregates.length)],
+          ["Qualidade avaliada", `${kpis.evaluated}/${kpis.runs}`],
         ].map(([k, v]) => (
           <div key={k} className="bg-background px-5 py-4">
             <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{k}</p>
