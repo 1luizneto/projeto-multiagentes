@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 import Link from "next/link";
 import { toast } from "sonner";
 import { LayoutGrid, List as ListIcon, Plus, Cpu, TerminalSquare } from "lucide-react";
@@ -49,7 +50,7 @@ const formatRamDisplay = (ram: string) => {
 export default function HardwareListPage() {
   const [profiles, setProfiles] = useState<HardwareProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = usePersistentState<"grid" | "list">("viewMode:hardware", "grid");
   const router = useRouter();
 
   const loadProfiles = async () => {

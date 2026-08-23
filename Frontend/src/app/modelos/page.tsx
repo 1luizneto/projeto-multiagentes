@@ -86,9 +86,10 @@ export default function ModelsManagementPage() {
     }
   }, []);
 
-  // Filtro "instalados" → lista local; senão, busca no catálogo (com debounce).
+  // Sem busca (ou filtro ligado) → lista os instalados, para a tela não abrir
+  // vazia. Com termo de busca → catálogo público (com debounce).
   useEffect(() => {
-    if (installedOnly) {
+    if (installedOnly || !query.trim()) {
       loadInstalled();
       return;
     }
@@ -96,7 +97,8 @@ export default function ModelsManagementPage() {
     return () => clearTimeout(t);
   }, [query, installedOnly, loadInstalled, runSearch]);
 
-  const refresh = () => (installedOnly ? loadInstalled() : runSearch(query));
+  const refresh = () =>
+    installedOnly || !query.trim() ? loadInstalled() : runSearch(query);
 
   const handleInstall = async (row: Row) => {
     setBusy((b) => ({ ...b, [row.key]: "Instalando..." }));
@@ -186,11 +188,9 @@ export default function ModelsManagementPage() {
       ) : rows.length === 0 ? (
         <div className="rounded-sm border-2 border-dashed border-border bg-secondary/10 py-20 text-center">
           <p className="font-mono text-muted-foreground">
-            {installedOnly
-              ? "> 0 modelos_instalados.log"
-              : query.trim()
+            {query.trim()
               ? "> 0 resultados.log"
-              : "> digite um termo para buscar no catálogo"}
+              : "> 0 modelos_instalados.log · busque acima para instalar"}
           </p>
         </div>
       ) : (

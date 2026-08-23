@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -47,7 +48,7 @@ type HardwareProfileItem = {
 
 export default function BenchmarksListPage() {
   const router = useRouter();
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = usePersistentState<"grid" | "list">("viewMode:benchmarks", "grid");
   const [benchmarks, setBenchmarks] = useState<Bench[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, { completed: number; total: number; percentage: number }>>({});
   const [modelsMap, setModelsMap] = useState<Record<string, SlmModelItem>>({});

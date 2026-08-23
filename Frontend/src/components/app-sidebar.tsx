@@ -34,6 +34,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 
@@ -52,10 +55,16 @@ export function AppSidebar() {
     { title: "Dashboard", icon: LayoutDashboard, url: "/" },
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
     { title: "Modelos", icon: Boxes, url: "/modelos" },
-    { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
-    { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
-    { title: "Resultados", icon: BarChart3, url: "/resultados" },
-    { title: "Comparar", icon: Scale, url: "/comparar" },
+    {
+      title: "Benchmarks",
+      icon: Activity,
+      url: "/benchmarks",
+      subItems: [
+        { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
+        { title: "Resultados", icon: BarChart3, url: "/resultados" },
+        { title: "Comparar", icon: Scale, url: "/comparar" },
+      ],
+    },
   ];
 
   return (
@@ -119,6 +128,24 @@ export function AppSidebar() {
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
+
+                  {item.subItems && (
+                    <SidebarMenuSub>
+                      {item.subItems.map((sub) => (
+                        <SidebarMenuSubItem key={sub.title}>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={pathname.startsWith(sub.url)}
+                          >
+                            <Link href={sub.url}>
+                              <sub.icon className="h-4 w-4" />
+                              <span>{sub.title}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  )}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
