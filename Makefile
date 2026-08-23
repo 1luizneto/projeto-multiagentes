@@ -48,6 +48,14 @@ check-docker: ## Verifica se o Docker está instalado e rodando (necessário p/ 
 front: ## Roda apenas o frontend em modo dev
 	cd $(FRONTEND_DIR) && npm run dev
 
+# Host da API consumido pelo front-dev (Node, sem Docker). Sobrescreva se o
+# túnel ngrok mudar: make front-dev FRONT_DEV_API=https://novo-host/api/v1
+FRONT_DEV_API ?= https://pointless-upriver-definite.ngrok-free.dev/api/v1
+
+.PHONY: front-dev
+front-dev: ## Roda o frontend via Node (sem Docker) apontando pra API ngrok
+	cd $(FRONTEND_DIR) && NEXT_PUBLIC_API_URL=$(FRONT_DEV_API) npm run dev
+
 .PHONY: front-install
 front-install: ## Instala as dependências do frontend
 	cd $(FRONTEND_DIR) && npm install

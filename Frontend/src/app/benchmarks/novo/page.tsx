@@ -292,7 +292,11 @@ export default function NewBenchmarkPage() {
                 step="2"
                 value={executions}
                 onChange={(e) => setExecutions(e.target.value)}
-                className={`rounded-sm font-mono text-sm ${isInvalidExecutions ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                className={`min-h-[44px] w-full rounded-sm border-2 bg-background/50 px-3 font-mono text-sm ${
+                  isInvalidExecutions
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : "border-border"
+                }`}
               />
               {isInvalidExecutions && (
                 <p className="text-[11px] text-destructive font-semibold flex items-center gap-1 mt-1 font-mono">
