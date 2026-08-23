@@ -41,7 +41,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchAPI, APIError } from "@/lib/api";
 import { formatModelDisplayName } from "@/lib/utils";
 
@@ -946,7 +945,7 @@ export default function ResultadosBenchmarkPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div className="space-y-3">
                           <div className="space-y-1">
                             <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
@@ -979,6 +978,39 @@ export default function ResultadosBenchmarkPage() {
                             ) : (
                               <div className="h-full flex items-center justify-center text-xs text-muted-foreground p-4 rounded-sm border border-dashed border-border bg-muted/20 italic">
                                 {ex.error || "Nenhum texto gerado."}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Avaliação de qualidade — caixa própria, sempre visível, mesmo
+                            padrão das outras (US2, a pedido do usuário: antes só aparecia
+                            num tooltip ao passar o mouse, difícil de achar/ler) */}
+                        <div className="space-y-1 flex flex-col">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-purple-500 flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Avaliação de Qualidade (Judge)
+                            {ex.quality_evaluation && (
+                              <Badge variant="purple" className="ml-auto font-mono text-[10px] font-bold">
+                                {((ex.quality_evaluation.score ?? 0) * 100).toFixed(0)}%
+                              </Badge>
+                            )}
+                          </span>
+                          <div className="flex-1 min-h-[140px]">
+                            {ex.quality_evaluation ? (
+                              <div className="h-full max-h-72 overflow-y-auto text-xs bg-purple-500/10 border border-purple-500/20 text-purple-950 dark:text-purple-300 p-3.5 rounded-sm whitespace-pre-wrap leading-relaxed">
+                                {ex.quality_evaluation.rationale || "Sem justificativa registrada."}
+                                {ex.quality_evaluation.judge_model && (
+                                  <p className="mt-2 text-[10px] uppercase tracking-wider text-purple-950/60 dark:text-purple-300/60">
+                                    {ex.quality_evaluation.judge_model}
+                                    {ex.quality_evaluation.evaluated_at
+                                      ? ` · ${new Date(ex.quality_evaluation.evaluated_at).toLocaleString("pt-BR")}`
+                                      : ""}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="h-full flex items-center justify-center text-xs text-muted-foreground p-4 rounded-sm border border-dashed border-border bg-muted/20 italic text-center">
+                                Ainda não avaliada. Use o botão &ldquo;Avaliar Qualidade&rdquo; no topo da página.
                               </div>
                             )}
                           </div>
@@ -1022,27 +1054,6 @@ export default function ResultadosBenchmarkPage() {
                           <span>Tokens:</span>
                           <strong className="text-foreground font-mono">{ex.generated_tokens ?? "—"}</strong>
                         </div>
-                        {ex.quality_evaluation && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <div className="flex cursor-help items-center gap-1.5 text-muted-foreground">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                                <span>Qualidade (Judge):</span>
-                                <strong className="text-foreground font-mono">
-                                  {((ex.quality_evaluation.score ?? 0) * 100).toFixed(0)}%
-                                </strong>
-                              </div>
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-xs whitespace-pre-wrap text-xs">
-                              {ex.quality_evaluation.rationale || "Sem justificativa registrada."}
-                              {ex.quality_evaluation.judge_model && (
-                                <div className="mt-1 text-[10px] uppercase text-muted-foreground">
-                                  {ex.quality_evaluation.judge_model}
-                                </div>
-                              )}
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
                       </div>
                     </div>
                   );
