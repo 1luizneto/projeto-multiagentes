@@ -987,20 +987,23 @@ export default function ResultadosBenchmarkPage() {
                             padrão das outras (US2, a pedido do usuário: antes só aparecia
                             num tooltip ao passar o mouse, difícil de achar/ler) */}
                         <div className="space-y-1 flex flex-col">
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-purple-500 flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-sky-500 flex items-center gap-1.5">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Avaliação de Qualidade (Judge)
                             {ex.quality_evaluation && (
-                              <Badge variant="purple" className="ml-auto font-mono text-[10px] font-bold">
+                              <Badge
+                                variant="outline"
+                                className="ml-auto border-sky-500/30 bg-sky-500/15 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-400"
+                              >
                                 {((ex.quality_evaluation.score ?? 0) * 100).toFixed(0)}%
                               </Badge>
                             )}
                           </span>
                           <div className="flex-1 min-h-[140px]">
                             {ex.quality_evaluation ? (
-                              <div className="h-full max-h-72 overflow-y-auto text-xs bg-purple-500/10 border border-purple-500/20 text-purple-950 dark:text-purple-300 p-3.5 rounded-sm whitespace-pre-wrap leading-relaxed">
+                              <div className="h-full max-h-72 overflow-y-auto text-xs bg-sky-500/10 border border-sky-500/20 text-sky-950 dark:text-sky-300 p-3.5 rounded-sm whitespace-pre-wrap leading-relaxed">
                                 {ex.quality_evaluation.rationale || "Sem justificativa registrada."}
                                 {ex.quality_evaluation.judge_model && (
-                                  <p className="mt-2 text-[10px] uppercase tracking-wider text-purple-950/60 dark:text-purple-300/60">
+                                  <p className="mt-2 text-[10px] uppercase tracking-wider text-sky-950/60 dark:text-sky-300/60">
                                     {ex.quality_evaluation.judge_model}
                                     {ex.quality_evaluation.evaluated_at
                                       ? ` · ${new Date(ex.quality_evaluation.evaluated_at).toLocaleString("pt-BR")}`

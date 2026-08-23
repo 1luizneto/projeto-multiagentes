@@ -17,6 +17,7 @@ import {
   ImageIcon,
   MessageSquare,
   Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -297,6 +298,17 @@ export default function BenchmarkDetailsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {/* T022 (RNF-04) — atalho pra tela de análise completa, só
+              quando o benchmark já terminou; a tela de execução/progresso
+              continua sendo esta aqui. */}
+          {isCompleted && (
+            <Link href={`/resultados/${id}`}>
+              <Button className="rounded-sm font-mono text-xs uppercase tracking-wider">
+                Ver resultados completos <ArrowRight className="ml-2 h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          )}
+
           {/* AlertDialog para Confirmação de Exclusão */}
           <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
             <AlertDialogTrigger asChild>

@@ -102,10 +102,10 @@ description: "Task list — RNF-04 Usabilidade da Interface Web (Resultados, Ava
 
 **Purpose**: Fechar as pontas que atravessam as 3 US — atalho de navegação, consistência visual, regressão.
 
-- [ ] T022 [P] Adicionar botão "Ver resultados completos →" em `Frontend/src/app/benchmarks/[id]/page.tsx`, visível quando `config.status === "COMPLETED"`, linkando para `/resultados/{id}` — plan.md Project Structure (arquivo não tocado por nenhuma US anterior)
-- [ ] T023 [P] Revisar visualmente as 3 telas novas/alteradas (`/resultados`, `/resultados/[id]`, `/comparar`) contra `/hardware` ou `/prompts`, confirmando uso consistente de componentes shadcn/ui, sem HTML cru fora do padrão — FR-014
-- [ ] T024 Rodar `npx tsc --noEmit` e `npx eslint .` em `Frontend/`, confirmar que esta feature não introduz erro novo (warnings pré-existentes de `react-hooks/set-state-in-effect` etc. não são desta feature)
-- [ ] T025 Validar a seção "Verificação final" de `specs/rnf04-usabilidade-interface-web/quickstart.md` (depende de T022, T023, T024)
+- [X] T022 [P] Adicionar botão "Ver resultados completos →" em `Frontend/src/app/benchmarks/[id]/page.tsx`, visível quando `config.status === "COMPLETED"`, linkando para `/resultados/{id}` — plan.md Project Structure (arquivo não tocado por nenhuma US anterior)
+- [X] T023 [P] Revisar visualmente as 3 telas novas/alteradas (`/resultados`, `/resultados/[id]`, `/comparar`) contra `/hardware` ou `/prompts`, confirmando uso consistente de componentes shadcn/ui, sem HTML cru fora do padrão — FR-014
+- [X] T024 Rodar `npx tsc --noEmit` e `npx eslint .` em `Frontend/`, confirmar que esta feature não introduz erro novo (warnings pré-existentes de `react-hooks/set-state-in-effect` etc. não são desta feature)
+- [X] T025 Validar a seção "Verificação final" de `specs/rnf04-usabilidade-interface-web/quickstart.md` (depende de T022, T023, T024). **Nota de validação**: os 3 itens confirmados por revisão de código + `next build` (sem `chromium-cli`/Playwright neste ambiente pra clique-a-clique real): (1) grep por `<button>`/`<input>`/`<select>` cru nas 3 telas não encontrou nada fora do padrão shadcn/ui; (2) botão "Ver resultados completos →" confirmado em `benchmarks/[id]/page.tsx` (T022), condicionado a `isCompleted`, link pra `/resultados/{id}`; (3) `site-nav.ts` confirmado — keywords "matriz"/"pareto"/"tradeoff" só existem na entrada `/comparar`, `/resultados` não tem mais nenhuma delas. Recomendação: um clique-a-clique manual rápido no navegador antes do merge final, já que parte da validação desta feature inteira ficou por revisão de código/contrato em vez de UI ao vivo.
 
 ---
 
