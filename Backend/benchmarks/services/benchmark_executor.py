@@ -344,31 +344,32 @@ class BenchmarkExecutor:
                 remaining = [t for t in remaining if t not in processed]
 
     def _ensure_models_available(self, models: list) -> None:
-        """Valida a presença de cada modelo no volume compartilhado (via
-        ollama-images-manager) e baixa o que faltar. Se o manager estiver
-        indisponível, falha com mensagem clara — sem isso, os containers
-        restritos falhariam célula a célula com 404."""
+        """SQLite é a fonte de verdade: modelos marcados como instalados
+        (is_downloaded=True) estão no volume compartilhado e não exigem tocar
+        no manager. Só para os que faltam, levanta o ollama-images-manager sob
+        demanda, baixa e registra — evitando subir o manager à toa."""
         if not models:
             return
-        manager_url = os.environ.get(
-            "OLLAMA_MANAGER_URL", "http://ollama-images-manager:11434"
-        )
-        manager = OllamaService(host=manager_url)
-        if not manager.test_connection():
-            raise RuntimeError(
-                "Gerenciador de modelos (ollama-images-manager) indisponível em"
-                f" {manager_url} — não é possível validar/baixar os modelos."
-            )
-        for model in models:
-            referencia = model.get_ollama_reference()
-            if manager.verify_model(referencia):
-                continue
-            logger.info(
-                "Modelo ausente no volume compartilhado; baixando via manager.",
-                extra={"model": referencia},
-            )
-            for _ in manager.pull_model(referencia):
-                pass
+        faltantes = [m for m in models if not m.is_downloaded]
+        if not faltantes:
+            return
+
+        from benchmarks.services.model_manager_service import OnDemandModelManager
+        from benchmarks.services.model_factory import ModelFactory
+
+        manager = OnDemandModelManager()
+        with manager.up() as svc:
+            for model in faltantes:
+                referencia = model.get_ollama_reference()
+                if not svc.verify_model(referencia):
+                    logger.info(
+                        "Modelo ausente; baixando via manager sob demanda.",
+                        extra={"model": referencia},
+                    )
+                    for _ in svc.pull_model(referencia):
+                        pass
+                ModelFactory(ollama_service=svc).create_ollama_model(referencia)
+                model.refresh_from_db()
 
     @staticmethod
     def _wait_for_service_ready(

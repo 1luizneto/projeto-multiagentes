@@ -1,42 +1,8 @@
 services:
-  # Gerenciador de modelos: dono do volume de modelos compartilhado. No up,
-  # sobe o `ollama serve`, valida se o modelo padrão existe e baixa se faltar.
-  # Os containers de benchmark (criados pelo backend) montam o MESMO volume,
-  # então reaproveitam o que for baixado aqui.
-  ollama-images-manager:
-    image: ollama/ollama
-    container_name: ollama-images-manager
-    restart: unless-stopped
-    networks:
-      - edge-net
-    environment:
-      - OLLAMA_DEFAULT_MODEL=${OLLAMA_DEFAULT_MODEL:-llama3.2:1b}
-    volumes:
-      - ollama_models:/root/.ollama
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        ollama serve &
-        pid=$$!
-        echo "Aguardando o daemon do Ollama ficar pronto..."
-        until ollama list >/dev/null 2>&1; do sleep 1; done
-        if ollama list | grep -qF "$$OLLAMA_DEFAULT_MODEL"; then
-          echo "Modelo $$OLLAMA_DEFAULT_MODEL já presente — pulando download."
-        else
-          echo "Baixando modelo inicial: $$OLLAMA_DEFAULT_MODEL"
-          ollama pull "$$OLLAMA_DEFAULT_MODEL"
-        fi
-        wait $$pid
-    healthcheck:
-      # Só fica "healthy" quando o modelo padrão está de fato presente —
-      # é o gatilho que libera o backend a subir (depends_on: healthy).
-      test: ["CMD-SHELL", "ollama list | grep -qF \"$$OLLAMA_DEFAULT_MODEL\" || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 10s
-
+  # O ollama-images-manager NÃO é mais um serviço persistente: o backend o
+  # levanta sob demanda (via docker.sock) apenas para instalar/remover/
+  # provisionar modelos, montando o volume `ollama_models` na rede `edge-net`,
+  # e o derruba ao terminar. Ver benchmarks/services/model_manager_service.py.
   backend:
     build:
       context: ./Backend
@@ -61,11 +27,9 @@ services:
     volumes:
       - backend_data:/data
       # Docker-outside-of-Docker: o backend cria os containers Ollama de
-      # benchmark (irmãos) via socket do Docker do host.
+      # benchmark (irmãos) e o ollama-images-manager sob demanda via socket
+      # do Docker do host.
       - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      ollama-images-manager:
-        condition: service_healthy
 
   frontend:
     build:

@@ -17,6 +17,7 @@ import {
   TerminalSquare,
   BarChart3,
   Scale,
+  Boxes,
 } from "lucide-react";
 import { useSmoothTheme } from "@/hooks/use-smooth-theme";
 import { motion, AnimatePresence } from "framer-motion";
@@ -50,6 +51,7 @@ export function AppSidebar() {
   const navItems = [
     { title: "Dashboard", icon: LayoutDashboard, url: "/" },
     { title: "Hardware Profiles", icon: Server, url: "/hardware" },
+    { title: "Modelos", icon: Boxes, url: "/modelos" },
     { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
     { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
     { title: "Resultados", icon: BarChart3, url: "/resultados" },
