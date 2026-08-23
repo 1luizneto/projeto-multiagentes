@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   TerminalSquare,
   BarChart3,
+  Scale,
 } from "lucide-react";
 import { useSmoothTheme } from "@/hooks/use-smooth-theme";
 import { motion, AnimatePresence } from "framer-motion";
@@ -52,6 +53,7 @@ export function AppSidebar() {
     { title: "Benchmarks", icon: Activity, url: "/benchmarks" },
     { title: "Prompts", icon: TerminalSquare, url: "/prompts" },
     { title: "Resultados", icon: BarChart3, url: "/resultados" },
+    { title: "Comparar", icon: Scale, url: "/comparar" },
   ];
 
   return (
