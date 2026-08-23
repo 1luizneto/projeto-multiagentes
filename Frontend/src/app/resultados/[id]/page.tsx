@@ -126,6 +126,8 @@ type Agg = {
   ttftS: number | null;
   ramMb: number | null;
   cpuPct: number | null;
+  clockMhz: number | null;
+  tempC: number | null;
   n: number;
 };
 
@@ -238,7 +240,7 @@ export default function ResultadosBenchmarkPage() {
   const [modelFilter, setModelFilter] = useState("ALL");
   const [profileFilter, setProfileFilter] = useState("ALL");
   const [promptFilter, setPromptFilter] = useState("ALL");
-  const [metric, setMetric] = useState<"tps" | "ttft" | "ram" | "cpu">("tps");
+  const [metric, setMetric] = useState<"tps" | "ttft" | "ram" | "cpu" | "clock" | "temp">("tps");
 
   // Inspect Modal State
   const [inspectedModel, setInspectedModel] = useState<string | null>(null);
@@ -413,6 +415,11 @@ export default function ResultadosBenchmarkPage() {
         .map((ms) => ms / 1000);
       const ramMb = rows.map((r) => r.resource_metrics?.peak_ram_mb).filter((n): n is number => n != null);
       const cpuPct = rows.map((r) => r.resource_metrics?.avg_cpu_percent).filter((n): n is number => n != null);
+      // T026 (Convergence) — clock/temperatura já vinham em resource_metrics
+      // por execução, mas não eram agregados por modelo×perfil (FR-003 pede
+      // os dois nesse nível, não só no card de execução individual).
+      const clockMhz = rows.map((r) => r.resource_metrics?.avg_cpu_freq_mhz).filter((n): n is number => n != null);
+      const tempC = rows.map((r) => r.resource_metrics?.avg_temperature_celsius).filter((n): n is number => n != null);
       const modelDisplay = modelDisplayMap.get(modelRaw) || modelRaw;
 
       return {
@@ -423,6 +430,8 @@ export default function ResultadosBenchmarkPage() {
         ttftS: mean(ttftS),
         ramMb: mean(ramMb),
         cpuPct: mean(cpuPct),
+        clockMhz: mean(clockMhz),
+        tempC: mean(tempC),
         n: rows.length,
       };
     });
@@ -478,9 +487,11 @@ export default function ResultadosBenchmarkPage() {
     downloadBlob(`resultados-${id}.json`, JSON.stringify(aggregates, null, 2), "application/json");
 
   const exportCsv = () => {
-    const header = "model,profile,tok_s,ttft_s,ram_mb,cpu_pct,n\n";
+    const header = "model,profile,tok_s,ttft_s,ram_mb,cpu_pct,clock_mhz,temp_c,n\n";
     const body = aggregates
-      .map((a) => [a.modelDisplay, a.profile, a.tps ?? "", a.ttftS ?? "", a.ramMb ?? "", a.cpuPct ?? "", a.n].join(","))
+      .map((a) =>
+        [a.modelDisplay, a.profile, a.tps ?? "", a.ttftS ?? "", a.ramMb ?? "", a.cpuPct ?? "", a.clockMhz ?? "", a.tempC ?? "", a.n].join(",")
+      )
       .join("\n");
     downloadBlob(`resultados-${id}.csv`, header + body, "text/csv");
   };
@@ -491,7 +502,9 @@ export default function ResultadosBenchmarkPage() {
     if (metric === "tps") return mean(rows.map((r) => r.tps).filter((n): n is number => n != null));
     if (metric === "ttft") return mean(rows.map((r) => r.ttftS).filter((n): n is number => n != null));
     if (metric === "ram") return mean(rows.map((r) => r.ramMb).filter((n): n is number => n != null));
-    return mean(rows.map((r) => r.cpuPct).filter((n): n is number => n != null));
+    if (metric === "cpu") return mean(rows.map((r) => r.cpuPct).filter((n): n is number => n != null));
+    if (metric === "clock") return mean(rows.map((r) => r.clockMhz).filter((n): n is number => n != null));
+    return mean(rows.map((r) => r.tempC).filter((n): n is number => n != null));
   };
 
   if (isLoading) {
@@ -619,8 +632,8 @@ export default function ResultadosBenchmarkPage() {
           </SelectContent>
         </Select>
 
-        <div className="ml-auto flex rounded-sm border border-border p-1">
-          {(["tps", "ttft", "ram", "cpu"] as const).map((m) => (
+        <div className="ml-auto flex flex-wrap rounded-sm border border-border p-1">
+          {(["tps", "ttft", "ram", "cpu", "clock", "temp"] as const).map((m) => (
             <Button
               key={m}
               size="sm"
@@ -628,7 +641,17 @@ export default function ResultadosBenchmarkPage() {
               className="h-7 rounded-sm font-mono text-[10px] uppercase"
               onClick={() => setMetric(m)}
             >
-              {m === "tps" ? "Tokens/s" : m === "ttft" ? "TTFT" : m === "ram" ? "RAM pico" : "CPU%"}
+              {m === "tps"
+                ? "Tokens/s"
+                : m === "ttft"
+                  ? "TTFT"
+                  : m === "ram"
+                    ? "RAM pico"
+                    : m === "cpu"
+                      ? "CPU%"
+                      : m === "clock"
+                        ? "Clock"
+                        : "Temp"}
             </Button>
           ))}
         </div>
@@ -708,7 +731,13 @@ export default function ResultadosBenchmarkPage() {
                       return (
                         <td key={profile} className="px-4 py-3">
                           <span className="inline-block min-w-12 rounded-sm border border-border bg-secondary/40 px-2 py-1 text-center font-mono text-muted-foreground">
-                            {v == null ? "—" : metric === "ttft" ? v.toFixed(2) : v.toFixed(1)}
+                            {v == null
+                              ? "—"
+                              : metric === "ttft"
+                                ? v.toFixed(2)
+                                : metric === "ram" || metric === "clock" || metric === "temp"
+                                  ? v.toFixed(0)
+                                  : v.toFixed(1)}
                           </span>
                         </td>
                       );
