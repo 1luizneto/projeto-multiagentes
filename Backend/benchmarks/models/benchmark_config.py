@@ -43,10 +43,11 @@ class BenchmarkConfig(models.Model):
         blank=True,
     )
     timeout_seconds = models.PositiveIntegerField(
-        default=120,
+        default=300,
         help_text=(
             "Tempo máximo (em segundos) que uma inferência pode levar antes"
-            " de ser abortada e marcada como TIMEOUT."
+            " de ser abortada e marcada como TIMEOUT. Default são para"
+            " inferência CPU-only (edge simulado), que é lenta."
         ),
     )
     current_run_number = models.PositiveIntegerField(

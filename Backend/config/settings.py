@@ -42,6 +42,13 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
+# URL do ollama-images-manager (gerenciador de modelos) usada para LISTAR e
+# BAIXAR modelos. Dentro do compose é o nome do serviço; localmente (nativo)
+# cai no daemon local. Substitui as antigas variáveis de contorno de host.
+OLLAMA_MANAGER_URL = os.environ.get(
+    'OLLAMA_MANAGER_URL', 'http://localhost:11434'
+)
+
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()
 ]

@@ -1,4 +1,5 @@
 import json
+from django.conf import settings
 from django.http import StreamingHttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -16,7 +17,9 @@ class SlmModelViewSet(viewsets.ReadOnlyModelViewSet):
     def list(self, request, *args, **kwargs):
         try:
             factory = ModelFactory()
-            installed = OllamaService().list_models()
+            installed = OllamaService(
+                host=settings.OLLAMA_MANAGER_URL
+            ).list_models()
             for m in installed:
                 name = m.get("name") or m.get("model")
                 if name:
@@ -35,7 +38,7 @@ class SlmModelViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        service = OllamaService()
+        service = OllamaService(host=settings.OLLAMA_MANAGER_URL)
 
         def event_stream():
             try:
