@@ -288,8 +288,8 @@ export default function ResultadosBenchmarkPage() {
     try {
       setIsLoading(true);
       const [exportData, matrixData] = await Promise.all([
-        fetchAPI(`/benchmarks/${id}/exportar-resultados/`) as Promise<ExportPayload>,
-        fetchAPI(`/benchmarks/${id}/matriz-comparativa/`).catch(() => null) as Promise<MatrixPayload | null>,
+        fetchAPI(`/benchmarks/benchmarks/${id}/exportar-resultados/`) as Promise<ExportPayload>,
+        fetchAPI(`/benchmarks/benchmarks/${id}/matriz-comparativa/`).catch(() => null) as Promise<MatrixPayload | null>,
       ]);
       setBenchmarkName(exportData?.benchmark?.name || "");
       setResults(Array.isArray(exportData?.results) ? exportData.results : []);
@@ -322,7 +322,7 @@ export default function ResultadosBenchmarkPage() {
     if (!id) return;
     setIsEvaluating(true);
     try {
-      const res = await fetchAPI(`/benchmarks/${id}/avaliar/`, {
+      const res = await fetchAPI(`/benchmarks/benchmarks/${id}/avaliar/`, {
         method: "POST",
         body: JSON.stringify({ forcar_reavaliacao: forcarReavaliacao }),
       });
