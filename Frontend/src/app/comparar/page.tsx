@@ -15,6 +15,12 @@ import {
   CheckCircle2,
   XCircle,
   Download,
+  History,
+  Trash2,
+  Clock,
+  ChevronDown,
+  ChevronUp,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -27,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { fetchAPI, APIError } from "@/lib/api";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 
 // data-model.md "Comparação entre Benchmarks" —
 // GET /benchmarks/benchmarks/comparar/?benchmark_a=&benchmark_b=
@@ -36,6 +43,30 @@ import { fetchAPI, APIError } from "@/lib/api";
 type BenchmarkItem = { id: string; name: string; status: string };
 
 type MetricPair<T = number> = { a: T | null; b: T | null; favorable?: "a" | "b" | null };
+
+type ComparisonHistoryItem = {
+  id: string;
+  idA: string;
+  nameA: string;
+  idB: string;
+  nameB: string;
+  timestamp: string;
+  identicalConfig?: boolean;
+};
+
+function formatDate(isoString: string): string {
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return isoString;
+  }
+}
 
 type ComparePayload = {
   benchmark_a: { id: string; name: string };
@@ -177,6 +208,9 @@ export default function CompararPage() {
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  const [history, setHistory] = usePersistentState<ComparisonHistoryItem[]>("comparison:history", []);
+  const [showHistory, setShowHistory] = useState<boolean>(true);
+
   const handleExportPdf = async () => {
     if (!comparison) return;
     setExporting(true);
@@ -190,6 +224,23 @@ export default function CompararPage() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const loadFromHistory = (item: ComparisonHistoryItem) => {
+    setIdA(item.idA);
+    setIdB(item.idB);
+    toast.success(`Comparação carregada: ${item.nameA} vs ${item.nameB}`);
+  };
+
+  const removeFromHistory = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setHistory((prev) => prev.filter((h) => h.id !== id));
+    toast.info("Comparação removida do histórico.");
+  };
+
+  const clearHistory = () => {
+    setHistory([]);
+    toast.info("Histórico de comparações limpo.");
   };
 
   useEffect(() => {
@@ -223,8 +274,26 @@ export default function CompararPage() {
     setIsComparing(true);
     setError(null);
     fetchAPI(`/benchmarks/benchmarks/comparar/?benchmark_a=${idA}&benchmark_b=${idB}`)
-      .then((data) => {
-        if (!cancelled) setComparison(data);
+      .then((data: ComparePayload) => {
+        if (!cancelled) {
+          setComparison(data);
+          // Adiciona ou atualiza no histórico de comparações salvas
+          const item: ComparisonHistoryItem = {
+            id: `${data.benchmark_a.id}_${data.benchmark_b.id}`,
+            idA: data.benchmark_a.id,
+            nameA: data.benchmark_a.name,
+            idB: data.benchmark_b.id,
+            nameB: data.benchmark_b.name,
+            timestamp: new Date().toISOString(),
+            identicalConfig: data.config_diff.identical,
+          };
+          setHistory((prev) => {
+            const filtered = prev.filter(
+              (h) => !( (h.idA === item.idA && h.idB === item.idB) || (h.idA === item.idB && h.idB === item.idA) )
+            );
+            return [item, ...filtered].slice(0, 20);
+          });
+        }
       })
       .catch((err) => {
         if (cancelled) return;
@@ -242,7 +311,7 @@ export default function CompararPage() {
     return () => {
       cancelled = true;
     };
-  }, [idA, idB]);
+  }, [idA, idB, setHistory]);
 
   const optionsForB = useMemo(() => benchmarks.filter((b) => b.id !== idA), [benchmarks, idA]);
   const optionsForA = useMemo(() => benchmarks.filter((b) => b.id !== idB), [benchmarks, idB]);
@@ -297,6 +366,102 @@ export default function CompararPage() {
           </Select>
         </div>
       </div>
+
+      {/* Histórico de Comparações */}
+      {history.length > 0 && (
+        <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+                Histórico de Comparações ({history.length})
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowHistory(!showHistory)}
+                className="h-7 px-2 font-mono text-[10px] uppercase text-muted-foreground hover:text-foreground"
+              >
+                {showHistory ? (
+                  <>
+                    Ocultar <ChevronUp className="ml-1 h-3 w-3" />
+                  </>
+                ) : (
+                  <>
+                    Expandir <ChevronDown className="ml-1 h-3 w-3" />
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearHistory}
+                className="h-7 px-2 font-mono text-[10px] text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+              >
+                <Trash2 className="mr-1 h-3 w-3" />
+                Limpar
+              </Button>
+            </div>
+          </div>
+
+          {showHistory && (
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-1">
+              {history.map((item) => {
+                const isActive = (idA === item.idA && idB === item.idB) || (idA === item.idB && idB === item.idA);
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => loadFromHistory(item)}
+                    className={`group relative flex flex-col justify-between rounded-sm border p-3 cursor-pointer transition-all hover:border-primary ${
+                      isActive
+                        ? "border-primary bg-primary/5 shadow-sm"
+                        : "border-border/80 bg-background/50 hover:bg-card"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground truncate min-w-0">
+                        <span className="truncate" title={item.nameA}>{item.nameA}</span>
+                        <span className="text-primary font-bold text-[10px] px-1 bg-muted rounded shrink-0">VS</span>
+                        <span className="truncate" title={item.nameB}>{item.nameB}</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => removeFromHistory(item.id, e)}
+                        className="h-6 w-6 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
+                        title="Remover do histórico"
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {formatDate(item.timestamp)}
+                      </span>
+                      {item.identicalConfig !== undefined && (
+                        <Badge
+                          variant="outline"
+                          className={`px-1.5 py-0 text-[9px] font-mono ${
+                            item.identicalConfig
+                              ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                              : "border-amber-500/30 text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          {item.identicalConfig ? "Idênticas" : "Diferentes"}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {isLoadingList ? (
         <div className="flex min-h-[20vh] items-center justify-center">
