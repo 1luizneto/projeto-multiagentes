@@ -26,6 +26,12 @@ class BenchmarkSerializer(serializers.ModelSerializer):
     generation_parameters = GenerationParametersSerializer()
     prompts = PromptSerializer(many=True)
 
+    number_of_executions = serializers.IntegerField(
+        min_value=1,
+        error_messages={
+            "min_value": "O número de execuções deve ser maior ou igual a 1."
+        }
+    )
     class Meta:
         model = BenchmarkConfig
         fields = [
@@ -60,6 +66,7 @@ class BenchmarkSerializer(serializers.ModelSerializer):
             )
         return value
 
+
     def validate_number_of_executions(self, value):
         # 007 (US1/US2, FR-001/FR-002): validado aqui (entrada da API via
         # create/update), não em BenchmarkConfig.clean() — não deve afetar
@@ -72,6 +79,16 @@ class BenchmarkSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "O número de execuções deve ser no mínimo 5."
             )
+        return value
+
+
+    def validate_generation_parameters(self, value):
+        if isinstance(value, dict) and "temperature" in value:
+            temp = value["temperature"]
+            if not (0 <= temp <= 2.0):
+                raise serializers.ValidationError(
+                    "A temperatura deve estar no intervalo [0, 2]."
+                )
         return value
 
     @transaction.atomic

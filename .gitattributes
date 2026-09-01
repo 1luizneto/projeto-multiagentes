@@ -1,0 +1,6 @@
+# Scripts executados dentro de containers Linux (Docker) precisam de LF puro.
+# Sem isso, o `core.autocrlf=true` do Git no Windows converte pra CRLF no
+# checkout e o container quebra com "exec /entrypoint.sh: no such file or
+# directory" (o shebang vira "#!/bin/sh\r", que o Linux não reconhece).
+*.sh text eol=lf
+Dockerfile text eol=lf
