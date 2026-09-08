@@ -47,15 +47,15 @@
 - Consumes: `DashboardMetrics` (para exibir logs de boot reais e valores nas tags)
 - Produces: `<RetroWorkstation metrics={metrics} />`
 
-- [ ] **Passo 1: Criar estilos de scanline e tela CRT no `globals.css`**
+- [x] **Passo 1: Criar estilos de scanline e tela CRT no `globals.css`**
   Definir classes leves CSS para o monitor CRT (leve curvatura, linhas horizontais tênues, phosphor amber glow).
-- [ ] **Passo 2: Implementar o gabinete industrial e o monitor CRT**
+- [x] **Passo 2: Implementar o gabinete industrial e o monitor CRT**
   Criar a moldura cinza/bege industrial dos anos 90 com aletas de ventilação, chanfros e relevos mecânicos críveis.
-- [ ] **Passo 3: Implementar o botão TURBO mecânico e display digital de 7 segmentos**
+- [x] **Passo 3: Implementar o botão TURBO mecânico e display digital de 7 segmentos**
   Adicionar estado interativo que alterna entre `33 MHz` (NORMAL) e `66 MHz` (TURBO), com LED indicador âmbar/verde tátil.
-- [ ] **Passo 4: Integrar telemetria ao vivo na tela do monitor e tags flutuantes**
+- [x] **Passo 4: Integrar telemetria ao vivo na tela do monitor e tags flutuantes**
   Exibir logs do sistema baseados nas métricas reais carregadas e tags flutuantes de identificação industrial (`Tokens/s`, `TTFT`, `RAM pico`).
-- [ ] **Passo 5: Conectar a física de paralaxe suave ao cursor do mouse com Framer Motion**
+- [x] **Passo 5: Conectar a física de paralaxe suave ao cursor do mouse com Framer Motion**
 
 ---
 
