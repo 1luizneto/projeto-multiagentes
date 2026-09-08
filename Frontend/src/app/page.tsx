@@ -1,55 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { ArrowRight, Cpu, Activity } from "lucide-react";
-import { InteractiveSoc } from "@/components/iso-model";
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { ArrowRight, Cpu, Activity, Layers, Boxes } from "lucide-react";
+import { RetroWorkstation } from "@/components/retro-workstation";
+import { dashboardService, DashboardMetrics } from "@/lib/services/dashboard-service";
 import { Button } from "@/components/ui/button";
 
-function FloatTag({
-  label,
-  value,
-  className,
-  x,
-  y,
-}: {
-  label: string;
-  value: string;
-  className: string;
-  x: ReturnType<typeof useSpring>;
-  y: ReturnType<typeof useSpring>;
-}) {
-  return (
-    <motion.div
-      style={{ x, y }}
-      className={`absolute rounded-sm border border-border bg-card/90 px-3 py-1.5 font-mono shadow-sm backdrop-blur-sm ${className}`}
-    >
-      <p className="text-[9px] uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
-      <p className="text-sm font-semibold tracking-tight">{value}</p>
-    </motion.div>
-  );
-}
-
 export default function Home() {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 120, damping: 18 });
-  const sy = useSpring(my, { stiffness: 120, damping: 18 });
-  const rotateY = useTransform(sx, [-0.5, 0.5], [-16, 16]);
-  const rotateX = useTransform(sy, [-0.5, 0.5], [12, -12]);
-  const parallaxFarX = useTransform(sx, [-0.5, 0.5], [14, -14]);
-  const parallaxFarY = useTransform(sy, [-0.5, 0.5], [10, -10]);
-  const parallaxNearX = useTransform(sx, [-0.5, 0.5], [-18, 18]);
-  const parallaxNearY = useTransform(sy, [-0.5, 0.5], [-12, 12]);
+  const [metrics, setMetrics] = useState<DashboardMetrics>(dashboardService.getDefaultMetrics());
 
-  const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = stageRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    mx.set((e.clientX - rect.left) / rect.width - 0.5);
-    my.set((e.clientY - rect.top) / rect.height - 0.5);
-  };
+  useEffect(() => {
+    let isMounted = true;
+    setMetrics((prev) => ({ ...prev, isLoading: true }));
+    dashboardService
+      .getMetrics()
+      .then((data) => {
+        if (isMounted) {
+          setMetrics(data);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setMetrics((prev) => ({ ...prev, isLoading: false }));
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const statCards = [
+    {
+      title: "Modelos Baixados",
+      value: metrics.downloadedModels,
+      subtext: `${metrics.totalModels} no catálogo local`,
+      icon: Boxes,
+    },
+    {
+      title: "Benchmarks",
+      value: metrics.completedBenchmarks,
+      subtext: `${metrics.totalBenchmarks} jobs configurados`,
+      icon: Activity,
+    },
+    {
+      title: "Perfis de Hardware",
+      value: metrics.hardwareProfilesCount,
+      subtext: "Matrizes edge ativas",
+      icon: Cpu,
+    },
+    {
+      title: "Tokens Processados",
+      value: metrics.formattedTokens,
+      subtext: "Volume inferido total",
+      icon: Layers,
+    },
+  ];
 
   return (
     <motion.div
@@ -57,18 +65,12 @@ export default function Home() {
       animate={{ opacity: 1 }}
       className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col px-6 py-10 md:px-12 md:py-16"
     >
-      <div
-        ref={stageRef}
-        onMouseMove={onMove}
-        onMouseLeave={() => {
-          mx.set(0);
-          my.set(0);
-        }}
-        className="grid flex-1 items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]"
-      >
+      <div className="grid flex-1 items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-primary">
-            Sprint · 6 perfis ativos
+            {metrics.isLoading
+              ? "Sprint · Carregando telemetria..."
+              : `Sprint · ${metrics.hardwareProfilesCount} perfis ativos`}
           </p>
           <h1 className="max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">
             BEM VINDO AO EDGE COMPUTING LLM
@@ -93,48 +95,33 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="relative min-h-[320px]">
-          <motion.div style={{ rotateX, rotateY }} className="h-full">
-            <InteractiveSoc rotateX={0} rotateY={0} />
-          </motion.div>
-          <FloatTag
-            label="Tokens/s"
-            value="—"
-            className="left-[8%] top-[18%]"
-            x={parallaxFarX}
-            y={parallaxFarY}
-          />
-          <FloatTag
-            label="TTFT"
-            value="—"
-            className="right-[6%] top-[28%]"
-            x={parallaxNearX}
-            y={parallaxNearY}
-          />
-          <FloatTag
-            label="RAM pico"
-            value="—"
-            className="bottom-[16%] left-[18%]"
-            x={parallaxFarX}
-            y={parallaxNearY}
-          />
+        <div className="relative flex items-center justify-center">
+          <RetroWorkstation metrics={metrics} />
         </div>
       </div>
 
       <div className="mt-10 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-4">
-        {[
-          { k: "Módulos", v: "04", icon: Cpu },
-          { k: "Hardware", v: "Perfis", icon: Cpu },
-          { k: "Benchmarks", v: "Jobs", icon: Activity },
-          { k: "Compare", v: "Matriz", icon: Activity },
-        ].map((item) => (
-          <div key={item.k} className="bg-background px-5 py-4">
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-              {item.k}
-            </p>
-            <p className="mt-1 font-mono text-2xl font-light tracking-tight">{item.v}</p>
-          </div>
-        ))}
+        {statCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.title} className="bg-background px-5 py-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                  {item.title}
+                </p>
+                <Icon className="h-4 w-4 text-muted-foreground/60" />
+              </div>
+              <div className="mt-2">
+                <p className="font-mono text-2xl font-light tracking-tight">
+                  {metrics.isLoading ? "—" : item.value}
+                </p>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  {item.subtext}
+                </p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </motion.div>
   );
