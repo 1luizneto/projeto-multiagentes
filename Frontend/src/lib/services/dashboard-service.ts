@@ -37,6 +37,7 @@ interface RawExecution {
   generated_tokens?: number | null;
   response_time?: number | null;
   metrics?: Record<string, unknown> | null;
+  peak_ram_mb?: number | null;
 }
 
 function extractArray<T>(data: unknown): T[] {
@@ -65,10 +66,7 @@ export function formatTokens(tokens: number): string {
   return `${(tokens / 1_000_000).toFixed(1)}M`;
 }
 
-function extractRamGb(metrics: unknown): number | null {
-  if (!metrics || typeof metrics !== "object") return null;
-  const m = metrics as Record<string, unknown>;
-
+function extractRamGb(exec: RawExecution): number | null {
   const checkNum = (val: unknown): number | null => {
     if (typeof val === "number" && Number.isFinite(val) && val > 0) return val;
     if (typeof val === "string") {
@@ -78,6 +76,13 @@ function extractRamGb(metrics: unknown): number | null {
     return null;
   };
 
+  const peakMb = checkNum(exec.peak_ram_mb);
+  if (peakMb !== null) return peakMb / 1024;
+
+  const metrics = exec.metrics;
+  if (!metrics || typeof metrics !== "object") return null;
+  const m = metrics as Record<string, unknown>;
+
   const peak = checkNum(m.ram_peak_gb);
   if (peak !== null) return peak;
 
@@ -86,6 +91,9 @@ function extractRamGb(metrics: unknown): number | null {
 
   const memMb = checkNum(m.memory_mb);
   if (memMb !== null) return memMb / 1024;
+
+  const mPeakMb = checkNum(m.peak_ram_mb);
+  if (mPeakMb !== null) return mPeakMb / 1024;
 
   return null;
 }
@@ -212,7 +220,7 @@ export class DashboardService {
     // Peak RAM em GB
     let maxRam: number | null = null;
     for (const exec of executions) {
-      const ram = extractRamGb(exec.metrics);
+      const ram = extractRamGb(exec);
       if (ram !== null) {
         if (maxRam === null || ram > maxRam) {
           maxRam = ram;

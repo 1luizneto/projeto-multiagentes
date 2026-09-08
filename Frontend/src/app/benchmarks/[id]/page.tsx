@@ -51,6 +51,7 @@ type ExecutionRow = {
   attempt_number?: number;
   created_at?: string;
   metrics?: Record<string, unknown>;
+  peak_ram_mb?: number | null;
 };
 
 type PromptConfig = {
@@ -228,7 +229,16 @@ export default function BenchmarkDetailsPage() {
       if (ex.status === "FAILED" && /oom/i.test(ex.error || "")) row.oom = true;
       if (ex.response_time && ex.generated_tokens) row.tps.push(ex.generated_tokens / ex.response_time);
       if (ex.response_time) row.ttft.push(ex.response_time);
-      const ram = Number(ex.metrics?.ram_peak_gb ?? ex.metrics?.ram_gb ?? NaN);
+      const ramMb =
+        typeof ex.peak_ram_mb === "number" && Number.isFinite(ex.peak_ram_mb)
+          ? ex.peak_ram_mb
+          : typeof ex.metrics?.peak_ram_mb === "number"
+          ? ex.metrics.peak_ram_mb
+          : null;
+      const ram =
+        ramMb != null
+          ? ramMb / 1024
+          : Number(ex.metrics?.ram_peak_gb ?? ex.metrics?.ram_gb ?? NaN);
       if (!Number.isNaN(ram)) row.ram.push(ram);
     }
     return [...map.values()]

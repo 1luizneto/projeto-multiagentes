@@ -70,3 +70,35 @@ class TestExecutionSerializerColdStart:
         execution_with_profile.is_cold_start = False
         execution_with_profile.save()
         assert ExecutionSerializer(execution_with_profile).data["is_cold_start"] is False
+
+
+@pytest.mark.django_db
+class TestExecutionSerializerPeakRam:
+    def test_execution_serializer_sem_sample_retorna_none(self, execution_with_profile):
+        data = ExecutionSerializer(execution_with_profile).data
+        assert "peak_ram_mb" in data
+        assert data["peak_ram_mb"] is None
+
+    def test_execution_serializer_com_sample_retorna_peak_ram(self, execution_with_profile):
+        from ollama_metrics.models import ResourceUsageSample
+
+        ResourceUsageSample.objects.create(
+            execution_id=str(execution_with_profile.id),
+            model_name="llama3",
+            peak_ram_mb=1440.5,
+        )
+        data = ExecutionSerializer(execution_with_profile).data
+        assert data["peak_ram_mb"] == 1440.5
+
+    def test_execution_list_serializer_prefetch_peak_ram(self, execution_with_profile):
+        from ollama_metrics.models import ResourceUsageSample
+
+        ResourceUsageSample.objects.create(
+            execution_id=str(execution_with_profile.id),
+            model_name="llama3",
+            peak_ram_mb=1438.0,
+        )
+        data = ExecutionSerializer([execution_with_profile], many=True).data
+        assert len(data) == 1
+        assert data[0]["peak_ram_mb"] == 1438.0
+
