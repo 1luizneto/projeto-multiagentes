@@ -124,8 +124,8 @@ export default function HardwareListPage() {
           ))}
         </div>
       ) : profiles.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed border-border bg-secondary/10 rounded-sm">
-          <p className="text-muted-foreground font-mono">&gt; 0 devices_found.log</p>
+        <div className="border-2 border-dashed border-border py-20 text-center rounded-sm bg-secondary/10">
+          <p className="text-muted-foreground font-mono text-xs">Nenhum perfil de hardware registrado.</p>
         </div>
       ) : viewMode === "grid" ? (
         /* VISUALIZAÇÃO GRID */

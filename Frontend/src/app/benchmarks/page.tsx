@@ -174,7 +174,7 @@ export default function BenchmarksListPage() {
         </div>
       ) : benchmarks.length === 0 ? (
         <div className="rounded-sm border-2 border-dashed border-border bg-secondary/10 py-20 text-center">
-          <p className="font-mono text-muted-foreground">&gt; 0 jobs_found.log</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhum benchmark registrado.</p>
         </div>
       ) : viewMode === "grid" ? (
         <motion.div
