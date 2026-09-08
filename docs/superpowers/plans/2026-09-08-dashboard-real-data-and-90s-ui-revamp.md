@@ -88,9 +88,9 @@
 - Modify: `Frontend/src/app/hardware/page.tsx`
 - Modify: `Frontend/src/app/prompts/page.tsx`
 
-- [ ] **Passo 1: Verificar e alinhar badges e cabeçalhos em `/benchmarks`**
-- [ ] **Passo 2: Verificar e alinhar especificações técnicas em `/hardware`**
-- [ ] **Passo 3: Verificar e alinhar visual de diretório de arquivos em `/prompts`**
+- [x] **Passo 1: Verificar e alinhar badges e cabeçalhos em `/benchmarks`**
+- [x] **Passo 2: Verificar e alinhar especificações técnicas em `/hardware`**
+- [x] **Passo 3: Verificar e alinhar visual de diretório de arquivos em `/prompts`**
 
 ---
 

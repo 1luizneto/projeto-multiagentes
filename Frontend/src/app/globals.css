@@ -308,6 +308,38 @@ html.theme-transition *:not(svg):not(path):not(canvas) {
     50% { opacity: 0; }
 }
 
+/* --- IsoModel 90s Computing Animations --- */
+@keyframes iso-bus-blink {
+    0%, 100% { opacity: 0.9; }
+    25% { opacity: 0.2; }
+    50% { opacity: 1; }
+    70% { opacity: 0.3; }
+    85% { opacity: 0.85; }
+}
+
+.iso-bus-led {
+    animation: iso-bus-blink 2s ease-in-out infinite;
+}
+
+@keyframes iso-tensor-flow-anim {
+    0% { stroke-dashoffset: 24; }
+    100% { stroke-dashoffset: 0; }
+}
+
+.iso-tensor-flow {
+    stroke-dasharray: 4 6;
+    animation: iso-tensor-flow-anim 1.8s linear infinite;
+}
+
+@keyframes iso-node-glow-anim {
+    0%, 100% { filter: drop-shadow(0 0 2px #38bdf8); }
+    50% { filter: drop-shadow(0 0 5px #0ea5e9); }
+}
+
+.iso-node-active {
+    animation: iso-node-glow-anim 2.5s ease-in-out infinite;
+}
+
 /* --- 90s Industrial & CRT Retro Utilities --- */
 
 /* Linhas de varredura CRT */
