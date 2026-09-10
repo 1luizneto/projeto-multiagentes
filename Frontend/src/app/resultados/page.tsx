@@ -64,7 +64,7 @@ export default function ResultadosListaPage() {
           RESULTADOS
         </h1>
         <p className="mt-1 max-w-xl font-mono text-sm uppercase tracking-wider text-muted-foreground">
-          Benchmarks finalizados — selecione um pra ver métricas reais e a matriz comparativa
+          Benchmarks concluídos — telemetria detalhada e matriz comparativa de inferência edge
         </p>
       </header>
 

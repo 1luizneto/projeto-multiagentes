@@ -194,7 +194,7 @@ export default function PromptsManagementPage() {
         </div>
       ) : filteredPrompts.length === 0 ? (
         <div className="rounded-sm border-2 border-dashed border-border bg-secondary/10 py-20 text-center">
-          <p className="font-mono text-muted-foreground">&gt; 0 prompts_found.log</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhum prompt registrado.</p>
         </div>
       ) : (
         <AnimatePresence mode="wait">

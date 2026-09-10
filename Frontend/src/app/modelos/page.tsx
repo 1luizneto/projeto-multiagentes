@@ -231,10 +231,10 @@ export default function ModelsManagementPage() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-sm border-2 border-dashed border-border bg-secondary/10 py-20 text-center">
-          <p className="font-mono text-muted-foreground">
+          <p className="font-mono text-xs text-muted-foreground">
             {query.trim()
-              ? "> 0 resultados.log"
-              : "> 0 modelos_instalados.log · busque acima para instalar"}
+              ? "Nenhum modelo encontrado no catálogo."
+              : "Nenhum modelo instalado localmente. Busque acima para instalar."}
           </p>
         </div>
       ) : (
