@@ -1,5 +1,38 @@
 import { fetchAPI } from "@/lib/api";
 
+// Status possíveis de uma execução (benchmarks.models.ExecutionStatus).
+export type ExecutionStatus =
+  | "PENDING"
+  | "RUNNING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED"
+  | "TIMEOUT"
+  | "SKIPPED";
+
+// Widget 1: item da lista "Últimas execuções".
+export interface RecentExecution {
+  id: string;
+  modelName: string;
+  status: ExecutionStatus | string;
+  responseTime: number | null; // segundos
+  hardwareProfileName: string | null;
+  createdAt: string | null;
+}
+
+// Widget 2: contagem de execuções por status.
+export interface StatusBreakdown {
+  status: ExecutionStatus | string;
+  count: number;
+}
+
+// Widget 3: ranking de modelos por throughput médio (TPS).
+export interface ModelTpsRank {
+  modelName: string;
+  averageTps: number; // tokens por segundo médio
+  executions: number; // nº de execuções válidas consideradas
+}
+
 export interface DashboardMetrics {
   downloadedModels: number;
   totalModels: number;
@@ -11,6 +44,10 @@ export interface DashboardMetrics {
   averageTps: number | null; // Tokens por segundo médio (ou null se sem dados)
   averageTtft: number | null; // TTFT médio em segundos (ou null)
   peakRamGb: number | null; // RAM de pico em GB (ou null)
+  totalExecutions: number; // total de execuções registradas
+  statusBreakdown: StatusBreakdown[]; // Widget 2 — contagem por status
+  recentExecutions: RecentExecution[]; // Widget 1 — últimas execuções
+  modelTpsRanking: ModelTpsRank[]; // Widget 3 — ranking de TPS por modelo
   isLoading: boolean;
   error: string | null;
 }
@@ -34,10 +71,13 @@ interface RawHardwareProfile {
 interface RawExecution {
   id?: string;
   status?: string;
+  model_name?: string | null;
+  hardware_profile_name?: string | null;
   generated_tokens?: number | null;
   response_time?: number | null;
   metrics?: Record<string, unknown> | null;
   peak_ram_mb?: number | null;
+  created_at?: string | null;
 }
 
 function extractArray<T>(data: unknown): T[] {
@@ -111,6 +151,10 @@ export class DashboardService {
       averageTps: null,
       averageTtft: null,
       peakRamGb: null,
+      totalExecutions: 0,
+      statusBreakdown: [],
+      recentExecutions: [],
+      modelTpsRanking: [],
       isLoading: false,
       error: null,
     };
@@ -230,6 +274,53 @@ export class DashboardService {
 
     const peakRamGb = maxRam !== null ? Number(maxRam.toFixed(1)) : null;
 
+    // Widget 2 — contagem de execuções por status, ordenada por count desc.
+    const statusMap = new Map<string, number>();
+    for (const exec of executions) {
+      const status = (exec.status || "PENDING").toUpperCase();
+      statusMap.set(status, (statusMap.get(status) ?? 0) + 1);
+    }
+    const statusBreakdown: StatusBreakdown[] = Array.from(statusMap.entries())
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => b.count - a.count);
+
+    // Widget 1 — últimas 4 execuções por created_at (desc).
+    const recentExecutions: RecentExecution[] = [...executions]
+      .sort((a, b) =>
+        String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))
+      )
+      .slice(0, 4)
+      .map((exec) => ({
+        id: String(exec.id ?? ""),
+        modelName: exec.model_name || "—",
+        status: (exec.status || "PENDING").toUpperCase(),
+        responseTime:
+          typeof exec.response_time === "number" && exec.response_time > 0
+            ? exec.response_time
+            : null,
+        hardwareProfileName: exec.hardware_profile_name ?? null,
+        createdAt: exec.created_at ?? null,
+      }));
+
+    // Widget 3 — ranking de modelos por TPS médio (top 4).
+    const tpsByModel = new Map<string, { sum: number; count: number }>();
+    for (const exec of validTpsExecs) {
+      const name = exec.model_name || "—";
+      const tps = exec.generated_tokens! / exec.response_time!;
+      const entry = tpsByModel.get(name) ?? { sum: 0, count: 0 };
+      entry.sum += tps;
+      entry.count += 1;
+      tpsByModel.set(name, entry);
+    }
+    const modelTpsRanking: ModelTpsRank[] = Array.from(tpsByModel.entries())
+      .map(([modelName, { sum, count }]) => ({
+        modelName,
+        averageTps: Number((sum / count).toFixed(1)),
+        executions: count,
+      }))
+      .sort((a, b) => b.averageTps - a.averageTps)
+      .slice(0, 4);
+
     return {
       downloadedModels,
       totalModels,
@@ -241,6 +332,10 @@ export class DashboardService {
       averageTps,
       averageTtft,
       peakRamGb,
+      totalExecutions: executions.length,
+      statusBreakdown,
+      recentExecutions,
+      modelTpsRanking,
       isLoading: false,
       error,
     };

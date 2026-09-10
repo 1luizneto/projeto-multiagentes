@@ -61,6 +61,16 @@
     --input: oklch(0.85 0.02 75);
     --ring: oklch(0.35 0.05 50);
 
+    /* Cores de status — tons quentes/terrosos dessaturados, alinhados à
+       paleta sépia (verde vira oliva/sálvia, não esmeralda vivo). */
+    --status-completed: oklch(0.52 0.08 135); /* Oliva/sálvia */
+    --status-running: oklch(0.6 0.09 70); /* Âmbar dourado */
+    --status-failed: oklch(0.5 0.12 30); /* Terracota/tijolo */
+    --status-pending: oklch(0.65 0.07 85); /* Ocre/mostarda */
+    --status-cancelled: oklch(0.55 0.02 75); /* Cinza quente */
+    --status-timeout: oklch(0.55 0.1 45); /* Laranja queimado */
+    --status-skipped: oklch(0.62 0.015 75); /* Cinza claro quente */
+
     /* Borda mais reta/séria */
     --radius: 0.2rem;
 
@@ -94,6 +104,16 @@
     --border: oklch(0.35 0.02 75);
     --input: oklch(0.35 0.02 75);
     --ring: oklch(0.7 0.06 60);
+
+    /* Cores de status (tema escuro) — mais claras para contraste com o
+       fundo café, mantendo o caráter quente/terroso. */
+    --status-completed: oklch(0.68 0.09 135); /* Oliva/sálvia */
+    --status-running: oklch(0.72 0.08 70); /* Âmbar dourado */
+    --status-failed: oklch(0.62 0.13 30); /* Terracota/tijolo */
+    --status-pending: oklch(0.72 0.08 85); /* Ocre/mostarda */
+    --status-cancelled: oklch(0.6 0.02 75); /* Cinza quente */
+    --status-timeout: oklch(0.68 0.11 45); /* Laranja queimado */
+    --status-skipped: oklch(0.6 0.015 75); /* Cinza claro quente */
 
     --sidebar: oklch(0.22 0.01 75);
     --sidebar-foreground: oklch(0.92 0.01 75);
