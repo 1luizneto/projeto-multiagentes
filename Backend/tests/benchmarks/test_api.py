@@ -350,6 +350,25 @@ class TestExecutionAPI:
         # A execução do fixture está PENDING -> is_cold_start default é None.
         assert response.data[0]["is_cold_start"] is None
 
+    def test_list_executions_inclui_peak_ram_mb(self, api_client, base_setup):
+        from ollama_metrics.models import ResourceUsageSample
+
+        ResourceUsageSample.objects.create(
+            execution_id=str(base_setup["execution"].id),
+            model_name="llama3",
+            peak_ram_mb=1440.0,
+        )
+
+        url = reverse("execucao-list")
+        response = api_client.get(url, {"benchmark": str(base_setup["benchmark"].id)})
+
+        assert response.status_code == status.HTTP_200_OK
+        exec_item = next(
+            i for i in response.data if str(i["id"]) == str(base_setup["execution"].id)
+        )
+        assert exec_item["peak_ram_mb"] == 1440.0
+
+
 
 @pytest.mark.django_db
 class TestConfigurationAPI:

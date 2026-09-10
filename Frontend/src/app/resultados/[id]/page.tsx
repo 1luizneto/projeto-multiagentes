@@ -661,8 +661,8 @@ export default function ResultadosBenchmarkPage() {
       <div className="grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-5">
         {[
           ["Execuções", String(kpis.runs)],
-          ["Melhor tok/s", kpis.tps ? kpis.tps.toFixed(1) : "—"],
-          ["Menor TTFT", kpis.ttft ? `${kpis.ttft.toFixed(2)} s` : "—"],
+          ["Pico tok/s", kpis.tps ? kpis.tps.toFixed(1) : "—"],
+          ["TTFT Mínimo", kpis.ttft ? `${kpis.ttft.toFixed(2)} s` : "—"],
           ["Células", String(aggregates.length)],
           ["Qualidade avaliada", `${kpis.evaluated}/${kpis.runs}`],
         ].map(([k, v]) => (
@@ -689,7 +689,7 @@ export default function ResultadosBenchmarkPage() {
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
               TTFT por perfil
             </span>
-            <span className="font-mono text-[10px] uppercase text-muted-foreground">menor é melhor</span>
+            <span className="font-mono text-[10px] uppercase text-muted-foreground">latência (s)</span>
           </div>
           <LineChart data={ttftSeries} />
         </div>

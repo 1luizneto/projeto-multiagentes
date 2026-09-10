@@ -318,7 +318,7 @@ export default function NewPromptPage() {
                 onCheckedChange={(checked) => setFormData({ ...formData, can_be_skipped: checked })}
               />
               <Label htmlFor="can_be_skipped" className="font-mono text-xs uppercase cursor-pointer text-muted-foreground">
-                Permitir pular se o modelo não tiver suporte a visão (can_be_skipped)
+                Ignorar prompt em modelos sem suporte a visão (VLM)
               </Label>
             </div>
           </div>

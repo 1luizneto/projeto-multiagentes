@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { ArrowRight, Cpu, Activity } from "lucide-react";
+import { ArrowRight, Cpu, Activity, Boxes, Layers } from "lucide-react";
 import { InteractiveSoc } from "@/components/iso-model";
 import { Button } from "@/components/ui/button";
+import { dashboardService, DashboardMetrics } from "@/lib/services/dashboard-service";
 
 function FloatTag({
   label,
@@ -32,6 +33,7 @@ function FloatTag({
 }
 
 export default function Home() {
+  const [metrics, setMetrics] = useState<DashboardMetrics>(dashboardService.getDefaultMetrics());
   const stageRef = useRef<HTMLDivElement>(null);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
@@ -44,12 +46,59 @@ export default function Home() {
   const parallaxNearX = useTransform(sx, [-0.5, 0.5], [-18, 18]);
   const parallaxNearY = useTransform(sy, [-0.5, 0.5], [-12, 12]);
 
+  useEffect(() => {
+    let isMounted = true;
+    dashboardService
+      .getMetrics()
+      .then((data) => {
+        if (isMounted) {
+          setMetrics(data);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setMetrics((prev) => ({ ...prev, isLoading: false }));
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
     mx.set((e.clientX - rect.left) / rect.width - 0.5);
     my.set((e.clientY - rect.top) / rect.height - 0.5);
   };
+
+  const statCards = [
+    {
+      k: "Modelos Baixados",
+      v: metrics.isLoading ? "—" : String(metrics.downloadedModels),
+      icon: Boxes,
+    },
+    {
+      k: "Benchmarks Executados",
+      v: metrics.isLoading ? "—" : String(metrics.completedBenchmarks),
+      icon: Activity,
+    },
+    {
+      k: "Perfis Definidos",
+      v: metrics.isLoading ? "—" : String(metrics.hardwareProfilesCount),
+      icon: Cpu,
+    },
+    {
+      k: "Tokens Processados",
+      v: metrics.isLoading ? "—" : metrics.formattedTokens,
+      icon: Layers,
+    },
+  ];
+
+  const tpsFormatted = metrics.averageTps ? metrics.averageTps.toFixed(1) : "—";
+  const ttftFormatted = metrics.averageTtft ? `${metrics.averageTtft.toFixed(2)}s` : "—";
+  const ramFormatted = metrics.peakRamGb ? `${metrics.peakRamGb.toFixed(1)}GB` : "—";
 
   return (
     <motion.div
@@ -68,13 +117,15 @@ export default function Home() {
       >
         <div className="space-y-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-primary">
-            Sprint · 6 perfis ativos
+            {metrics.isLoading
+              ? "Carregando telemetria..."
+              : `Status · ${metrics.hardwareProfilesCount} perfis ativos`}
           </p>
           <h1 className="max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">
-            BEM VINDO AO EDGE COMPUTING LLM
+            EDGE COMPUTING LLM
           </h1>
           <p className="max-w-md font-mono text-[11px] font-light uppercase leading-6 tracking-[0.14em] text-muted-foreground">
-            Simule ambientes de computação em borda e compare TTFT, throughput e memória em SLMs e VLMs.
+            Simulação de computação em borda para comparação de TTFT, throughput e memória em SLMs e VLMs.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link href="/benchmarks/novo">
@@ -99,21 +150,21 @@ export default function Home() {
           </motion.div>
           <FloatTag
             label="Tokens/s"
-            value="—"
+            value={tpsFormatted}
             className="left-[8%] top-[18%]"
             x={parallaxFarX}
             y={parallaxFarY}
           />
           <FloatTag
             label="TTFT"
-            value="—"
+            value={ttftFormatted}
             className="right-[6%] top-[28%]"
             x={parallaxNearX}
             y={parallaxNearY}
           />
           <FloatTag
             label="RAM pico"
-            value="—"
+            value={ramFormatted}
             className="bottom-[16%] left-[18%]"
             x={parallaxFarX}
             y={parallaxNearY}
@@ -122,12 +173,7 @@ export default function Home() {
       </div>
 
       <div className="mt-10 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-4">
-        {[
-          { k: "Módulos", v: "04", icon: Cpu },
-          { k: "Hardware", v: "Perfis", icon: Cpu },
-          { k: "Benchmarks", v: "Jobs", icon: Activity },
-          { k: "Compare", v: "Matriz", icon: Activity },
-        ].map((item) => (
+        {statCards.map((item) => (
           <div key={item.k} className="bg-background px-5 py-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
               {item.k}

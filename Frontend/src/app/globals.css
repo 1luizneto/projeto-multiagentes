@@ -307,3 +307,4 @@ html.theme-transition *:not(svg):not(path):not(canvas) {
 @keyframes iso-blink {
     50% { opacity: 0; }
 }
+
