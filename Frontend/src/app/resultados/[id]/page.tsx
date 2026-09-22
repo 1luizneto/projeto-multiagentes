@@ -116,7 +116,8 @@ type MatrixPayload = {
 };
 
 type SlmModelItem = { id: string; name: string; tag: string };
-type PromptItem = { id: string; label: string; text: string; expected_response?: string | null };
+type PromptItem = { id: string; label: string; text: string; type?: "TEXT" | "MULTIMODAL"; image_base64?: string | null; image_format?: string | null; expected_response?: string | null};
+
 
 type Agg = {
   modelRaw: string;
@@ -984,6 +985,22 @@ export default function ResultadosBenchmarkPage() {
                               {promptInfo?.text || ex.prompt_label || "Conteúdo não disponível"}
                             </div>
                           </div>
+
+                          {promptInfo?.type === "MULTIMODAL" && promptInfo?.image_base64 && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                              🖼️ Imagem do Prompt
+                            </span>
+
+                            <div className="bg-muted/30 p-3.5 rounded-sm border border-border flex justify-center">
+                              <img
+                                src={`data:image/${promptInfo.image_format?.toLowerCase() || "png"};base64,${promptInfo.image_base64}`}
+                                alt="Imagem utilizada no prompt multimodal"
+                                className="max-w-full max-h-64 rounded-sm object-contain"
+                              />
+                            </div>
+                          </div>
+                          )}
 
                           <div className="space-y-1">
                             <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-500 font-bold flex items-center gap-1.5">
