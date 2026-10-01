@@ -8,7 +8,7 @@ from typing import Any, Callable, Optional
 
 import psutil
 
-from .models import OllamaMetric, ResourceUsageSample
+from .models import OllamaMetric, OrchestratorOverheadSample, ResourceUsageSample
 
 try:
     import docker
@@ -580,3 +580,186 @@ def registrar_amostragem_recursos(
         throttling_reason=resultado.throttling_reason,         # NOVO
         raw_samples=resultado.samples if save_raw_samples else None,
     )
+
+
+# =====================================================================
+# RNF-01 -- Overhead do processo orquestrador
+# =====================================================================
+
+@dataclass
+class ResultadoOverheadOrquestrador:
+    peak_ram_mb: Optional[float]
+    avg_cpu_percent: Optional[float]
+    sample_count: int
+
+
+class OrchestratorOverheadSampler:
+    """
+    Amostra CPU%/RSS do proprio processo orquestrador numa thread separada,
+    durante uma inferencia. Ao contrario de ResourceSampler (US-15), nao ha
+    ambiguidade de alvo: e sempre o processo atual. Se o processo nao puder
+    ser lido, nao quebra a celula -- so devolve um resultado vazio.
+    """
+
+    def __init__(self, interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS):
+        self.interval = interval_seconds
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._samples: list[AmostraRecurso] = []
+        self._process: Optional[psutil.Process] = None
+
+    def start(self) -> None:
+        self._samples = []
+        self._stop_event.clear()
+        try:
+            self._process = psutil.Process(os.getpid())
+            # mesma chamada "prime" do ResourceSampler: a 1a leitura de
+            # cpu_percent sempre volta 0.0.
+            self._process.cpu_percent(None)
+        except psutil.Error as e:
+            logger.warning("Nao foi possivel amostrar o overhead do orquestrador: %s", e)
+            self._process = None
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> ResultadoOverheadOrquestrador:
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=self.interval * 5)
+
+        ram_values = [s.ram_mb for s in self._samples if s.ram_mb is not None]
+        cpu_values = [s.cpu_percent for s in self._samples if s.cpu_percent is not None]
+        return ResultadoOverheadOrquestrador(
+            peak_ram_mb=max(ram_values) if ram_values else None,
+            avg_cpu_percent=(sum(cpu_values) / len(cpu_values)) if cpu_values else None,
+            sample_count=len(self._samples),
+        )
+
+    def _loop(self) -> None:
+        while not self._stop_event.is_set():
+            amostra = self._coletar_uma()
+            if amostra is not None:
+                self._samples.append(amostra)
+            self._stop_event.wait(self.interval)
+
+    def _coletar_uma(self) -> Optional[AmostraRecurso]:
+        if self._process is None:
+            return None
+        try:
+            return AmostraRecurso(
+                timestamp=time.time(),
+                cpu_percent=self._process.cpu_percent(None),
+                ram_mb=self._process.memory_info().rss / (1024 * 1024),
+            )
+        except psutil.Error as e:
+            logger.warning("Erro lendo metricas do processo orquestrador: %s", e)
+            return None
+
+
+def medir_overhead_orquestrador_durante(
+    func: Callable[..., Any],
+    *args,
+    interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+    **kwargs,
+) -> tuple[Any, ResultadoOverheadOrquestrador]:
+    """
+    Espelha medir_recursos_durante, mas mede o processo orquestrador.
+    Compoe com ele sem chamar a inferencia duas vezes:
+
+        (res, amostragem), overhead = medir_overhead_orquestrador_durante(
+            medir_recursos_durante, svc.generate_response, ...
+        )
+    """
+    sampler = OrchestratorOverheadSampler(interval_seconds=interval_seconds)
+    sampler.start()
+    try:
+        resultado_func = func(*args, **kwargs)
+    finally:
+        resultado_amostragem = sampler.stop()
+    return resultado_func, resultado_amostragem
+
+
+def registrar_amostragem_overhead_orquestrador(
+    resultado: ResultadoOverheadOrquestrador,
+    execution_id: Optional[str] = None,
+    repetition_number: Optional[int] = None,
+    interval_seconds: float = DEFAULT_SAMPLE_INTERVAL_SECONDS,
+) -> OrchestratorOverheadSample:
+    return OrchestratorOverheadSample.objects.create(
+        execution_id=execution_id,
+        repetition_number=repetition_number,
+        peak_ram_mb=resultado.peak_ram_mb,
+        avg_cpu_percent=resultado.avg_cpu_percent,
+        sample_count=resultado.sample_count,
+        sampling_interval_ms=int(interval_seconds * 1000),
+    )
+
+
+def calcular_overhead_orquestrador_percentual(
+    sample: Optional[OrchestratorOverheadSample],
+    hardware_profile,
+    threshold_percent: Optional[float] = None,
+) -> dict[str, Any]:
+    """
+    FR-003/FR-004: overhead como % do orcamento de CPU/RAM do perfil da
+    celula, e se ultrapassa o limiar aceitavel. Calculado em leitura, nao
+    persistido. Os tres campos voltam None quando nao ha amostra ou quando
+    o perfil da celula foi excluido depois (Execution.hardware_profile e
+    on_delete=SET_NULL, US-03) -- nunca divisao por perfil ausente.
+    """
+    vazio = {"cpu_budget_percent": None, "ram_budget_percent": None, "threshold_exceeded": None}
+    if sample is None or hardware_profile is None:
+        return vazio
+
+    if threshold_percent is None:
+        from django.conf import settings
+
+        threshold_percent = getattr(settings, "ORCHESTRATOR_OVERHEAD_THRESHOLD_PERCENT", 5.0)
+
+    cpu_budget_percent = None
+    if sample.avg_cpu_percent is not None and hardware_profile.vcpus:
+        cpu_budget_percent = sample.avg_cpu_percent / (hardware_profile.vcpus * 100) * 100
+
+    ram_budget_percent = None
+    if sample.peak_ram_mb is not None and hardware_profile.ram_mb:
+        ram_budget_percent = sample.peak_ram_mb / hardware_profile.ram_mb * 100
+
+    percentuais = [p for p in (cpu_budget_percent, ram_budget_percent) if p is not None]
+    if not percentuais:
+        return vazio
+
+    return {
+        "cpu_budget_percent": cpu_budget_percent,
+        "ram_budget_percent": ram_budget_percent,
+        "threshold_exceeded": max(percentuais) > threshold_percent,
+    }
+
+
+
+def agregar_overhead_orquestrador(
+    samples: list[OrchestratorOverheadSample],
+    hardware_profile,
+) -> Optional[dict[str, Any]]:
+    """
+    Monta o bloco `orchestrator_overhead` exposto em resultados/exportacao
+    (contracts/overhead-e-versoes.md) a partir de uma ou mais amostras --
+    uma por execucao no export, N execucoes de uma celula em resultados.
+    CPU% e a media das medias; RAM e o maior pico. Retorna None (bloco
+    inteiro, nunca campos zerados) quando nenhuma amostra tem dado util.
+    """
+    cpu_values = [s.avg_cpu_percent for s in samples if s.avg_cpu_percent is not None]
+    ram_values = [s.peak_ram_mb for s in samples if s.peak_ram_mb is not None]
+    if not cpu_values and not ram_values:
+        return None
+
+    agregado = OrchestratorOverheadSample(
+        avg_cpu_percent=(sum(cpu_values) / len(cpu_values)) if cpu_values else None,
+        peak_ram_mb=max(ram_values) if ram_values else None,
+        sample_count=sum(s.sample_count for s in samples),
+    )
+    return {
+        "avg_cpu_percent": agregado.avg_cpu_percent,
+        "peak_ram_mb": agregado.peak_ram_mb,
+        **calcular_overhead_orquestrador_percentual(agregado, hardware_profile),
+        "sample_count": agregado.sample_count,
+    }
