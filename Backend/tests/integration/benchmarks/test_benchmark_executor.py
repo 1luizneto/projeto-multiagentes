@@ -1257,3 +1257,121 @@ class TestOverheadDoOrquestrador:
         assert overhead["cpu_budget_percent"] is None
         assert overhead["ram_budget_percent"] is None
         assert overhead["threshold_exceeded"] is None
+
+
+
+# ===== RNF-02 — Versões de ambiente por rodada (T020) =====
+
+@pytest.mark.django_db
+class TestSnapshotDeAmbientePorRodada:
+    """Execução mockada; snapshot e exposição REAIS (quickstart.md, Cenário 2)."""
+
+    def test_cada_rodada_registra_seu_proprio_snapshot_e_expoe_o_atual(
+        self,
+        create_benchmark,
+        mocker,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        from benchmarks.models import RunEnvironmentSnapshot
+        from benchmarks.services.results_export_service import ResultsExportService
+
+        mocker.patch(
+            "benchmarks.services.benchmark_executor.obter_versao_docker",
+            return_value="27.3.1",
+        )
+        mock_ollama_service.get_version.return_value = "0.6.1"
+        benchmark = create_benchmark(n=1)
+        executor = BenchmarkExecutor()
+
+        executor.execute_all(benchmark)  # rodada 1
+        mock_ollama_service.get_version.return_value = "0.6.2"
+        executor.execute_all(benchmark)  # rodada 2 (reexecução, 011c)
+
+        benchmark.refresh_from_db()
+        assert benchmark.current_run_number == 2
+        snapshots = {
+            s.run_number: s for s in RunEnvironmentSnapshot.objects.filter(benchmark=benchmark)
+        }
+        assert set(snapshots) == {1, 2}
+        assert snapshots[1].ollama_version == "0.6.1"
+        assert snapshots[2].ollama_version == "0.6.2"
+        assert snapshots[2].generation_parameters_snapshot == (
+            benchmark.generation_parameters.to_dict()
+        )
+
+        model = benchmark.slm_models.first()
+        esperado = {
+            "run_number": 2,
+            "docker_version": "27.3.1",
+            "docker_version_determined": True,
+            "ollama_version": "0.6.2",
+            "ollama_version_determined": True,
+            "models": [
+                {"name": model.get_ollama_reference(), "exact_version": model.get_exact_version()}
+            ],
+        }
+        assert executor.generate_results(benchmark)["environment"] == esperado
+        assert ResultsExportService().build_export_dict(benchmark)["environment"] == esperado
+
+    def test_versoes_ilegiveis_ficam_indeterminadas_sem_derrubar_a_execucao(
+        self,
+        create_benchmark,
+        mocker,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        """FR-008: falha de captura vira None + flag False; benchmark conclui."""
+        mocker.patch(
+            "benchmarks.services.benchmark_executor.obter_versao_docker", return_value=None
+        )
+        mock_ollama_service.get_version.return_value = None
+        benchmark = create_benchmark(n=1)
+        executor = BenchmarkExecutor()
+
+        executor.execute_all(benchmark)
+
+        benchmark.refresh_from_db()
+        assert benchmark.status == BenchmarkStatus.COMPLETED
+        env = executor.generate_results(benchmark)["environment"]
+        assert env["docker_version"] is None
+        assert env["docker_version_determined"] is False
+        assert env["ollama_version"] is None
+        assert env["ollama_version_determined"] is False
+
+    def test_rodada_retomada_reaproveita_o_snapshot_existente(
+        self,
+        create_benchmark,
+        mocker,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        from benchmarks.models import RunEnvironmentSnapshot
+
+        mocker.patch(
+            "benchmarks.services.benchmark_executor.obter_versao_docker",
+            return_value="27.3.1",
+        )
+        mock_ollama_service.get_version.return_value = "0.6.1"
+        benchmark = create_benchmark(n=2)
+        executor = BenchmarkExecutor()
+        executor.prepare_executions(benchmark)
+        RunEnvironmentSnapshot.objects.create(
+            benchmark=benchmark,
+            run_number=benchmark.current_run_number,
+            docker_version="26.0.0",
+            ollama_version="0.5.0",
+            generation_parameters_snapshot={"seed": 1},
+        )
+
+        executor.execute_all(benchmark)  # retoma a rodada já preparada
+
+        snapshots = RunEnvironmentSnapshot.objects.filter(benchmark=benchmark)
+        assert snapshots.count() == 1
+        assert snapshots.get().ollama_version == "0.5.0"

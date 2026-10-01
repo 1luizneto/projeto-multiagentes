@@ -77,17 +77,17 @@ description: "Task list template for feature implementation"
 
 ### Tests for User Story 2
 
-- [ ] T013 [US2] Escrever testes do model `RunEnvironmentSnapshot` (imutabilidade após a 1ª escrita — incluindo `generation_parameters_snapshot` —, `unique_together` benchmark+run_number, flags `*_determined`) em `Backend/tests/benchmarks/test_run_environment_snapshot.py`
+- [X] T013 [US2] Escrever testes do model `RunEnvironmentSnapshot` (imutabilidade após a 1ª escrita — incluindo `generation_parameters_snapshot` —, `unique_together` benchmark+run_number, flags `*_determined`) em `Backend/tests/benchmarks/test_run_environment_snapshot.py`
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Criar model `RunEnvironmentSnapshot` em `Backend/benchmarks/models/run_environment_snapshot.py` (campos conforme data-model.md, incluindo `generation_parameters_snapshot` JSONField — base para o gate de configuração-base de FR-009/FR-013 na US3, achado C1 do `/speckit-analyze`; `save()` sobrescrito para recusar update, mesmo padrão de `BenchmarkConfiguration`) e registrar em `Backend/benchmarks/models/__init__.py` (deve satisfazer T013)
-- [ ] T015 [US2] Gerar a migration do model novo: `python manage.py makemigrations benchmarks` (depende de T014)
-- [ ] T016 [US2] Implementar a captura de versão de Docker (`docker.from_env().version()["Version"]`) e de Ollama (`GET /api/version` no container restrito do perfil) com tratamento de falha → `*_determined=False` (FR-008), em `Backend/benchmarks/services/benchmark_executor.py` (depende de T015)
-- [ ] T017 [US2] Criar (ou reaproveitar, se já existir para a rodada) um `RunEnvironmentSnapshot` por `run_number` no início de `BenchmarkExecutor.execute_all()`/`_run_profile_cells()`, capturando junto `generation_parameters_snapshot = benchmark.generation_parameters.to_dict()` (método já existente) no mesmo instante, em `Backend/benchmarks/services/benchmark_executor.py` (depende de T016)
-- [ ] T018 [P] [US2] Estender `BenchmarkExecutor.generate_results()` para incluir o bloco `environment` (versões de Docker/Ollama da rodada atual + `exact_version` de cada modelo do benchmark) em `Backend/benchmarks/services/benchmark_executor.py` (depende de T017)
-- [ ] T019 [P] [US2] Estender `ResultsExportService.build_export_dict()` para incluir o bloco `environment` na raiz do documento exportado em `Backend/benchmarks/services/results_export_service.py` (depende de T017)
-- [ ] T020 [US2] Escrever teste de integração: executar um benchmark, reexecutá-lo (incrementa `run_number` via 011c), e confirmar dois `RunEnvironmentSnapshot` distintos corretamente surfaced em `resultados`/`exportar-resultados`, em `Backend/tests/integration/benchmarks/test_benchmark_executor.py` (depende de T018, T019)
+- [X] T014 [US2] Criar model `RunEnvironmentSnapshot` em `Backend/benchmarks/models/run_environment_snapshot.py` (campos conforme data-model.md, incluindo `generation_parameters_snapshot` JSONField — base para o gate de configuração-base de FR-009/FR-013 na US3, achado C1 do `/speckit-analyze`; `save()` sobrescrito para recusar update, mesmo padrão de `BenchmarkConfiguration`) e registrar em `Backend/benchmarks/models/__init__.py` (deve satisfazer T013)
+- [X] T015 [US2] Gerar a migration do model novo: `python manage.py makemigrations benchmarks` (depende de T014)
+- [X] T016 [US2] Implementar a captura de versão de Docker (`docker.from_env().version()["Version"]`) e de Ollama (`GET /api/version` no container restrito do perfil) com tratamento de falha → `*_determined=False` (FR-008), em `Backend/benchmarks/services/benchmark_executor.py` (depende de T015)
+- [X] T017 [US2] Criar (ou reaproveitar, se já existir para a rodada) um `RunEnvironmentSnapshot` por `run_number` no início de `BenchmarkExecutor.execute_all()`/`_run_profile_cells()`, capturando junto `generation_parameters_snapshot = benchmark.generation_parameters.to_dict()` (método já existente) no mesmo instante, em `Backend/benchmarks/services/benchmark_executor.py` (depende de T016)
+- [X] T018 [P] [US2] Estender `BenchmarkExecutor.generate_results()` para incluir o bloco `environment` (versões de Docker/Ollama da rodada atual + `exact_version` de cada modelo do benchmark) em `Backend/benchmarks/services/benchmark_executor.py` (depende de T017)
+- [X] T019 [P] [US2] Estender `ResultsExportService.build_export_dict()` para incluir o bloco `environment` na raiz do documento exportado em `Backend/benchmarks/services/results_export_service.py` (depende de T017)
+- [X] T020 [US2] Escrever teste de integração: executar um benchmark, reexecutá-lo (incrementa `run_number` via 011c), e confirmar dois `RunEnvironmentSnapshot` distintos corretamente surfaced em `resultados`/`exportar-resultados`, em `Backend/tests/integration/benchmarks/test_benchmark_executor.py` (depende de T018, T019)
 
 **Checkpoint**: RNF-02 (parte 1) funcional e testável de forma independente (quickstart.md, Cenário 2). Pode ter sido desenvolvida em paralelo à User Story 1 (apps e arquivos-chave diferentes).
 

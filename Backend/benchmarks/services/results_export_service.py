@@ -12,7 +12,7 @@ specs/019-exportar-resultados-json/).
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from benchmarks.models import BenchmarkConfig, ResponseEvaluation
+from benchmarks.models import BenchmarkConfig, ResponseEvaluation, RunEnvironmentSnapshot
 from benchmarks.services.configuration_exporter import ConfigurationExporter
 from hardware_profiles.models import HardwareProfile
 from ollama_metrics.models import (
@@ -38,6 +38,8 @@ class ResultsExportService:
             "config": config,
             "config_source": config_source,
             "config_checksum": config_checksum,
+            # RNF-02 (FR-007): versões de Docker/Ollama/modelos da rodada atual.
+            "environment": RunEnvironmentSnapshot.environment_block(benchmark),
             "hardware_profiles": self._hardware_profiles_section(benchmark),
             "results": self._build_results_section(benchmark),
             "exported_at": datetime.now(timezone.utc).isoformat(),

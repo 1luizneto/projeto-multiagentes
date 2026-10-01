@@ -9,6 +9,7 @@ from execucao_benchmark.services import (
     ExecutorDeContainer,
     HardwareSimples,
     docker_esta_rodando,
+    obter_versao_docker,
 )
 from ollama_metrics.models import OrchestratorOverheadSample
 from ollama_metrics.services import (
@@ -26,6 +27,7 @@ from benchmarks.models import (
     Execution,
     ExecutionStatus,
     ModelType,
+    RunEnvironmentSnapshot,
 )
 from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
@@ -162,6 +164,16 @@ class BenchmarkExecutor:
         )
 
         options = benchmark.generation_parameters.get_ollama_payload()
+        # RNF-02 (T017): o que vale para a rodada é capturado aqui, no mesmo
+        # instante em que `options` é montado; o snapshot é gravado quando o
+        # primeiro container da rodada fica pronto (é quando dá para ler a
+        # versão do Ollama).
+        snapshot_context = {
+            "benchmark": benchmark,
+            "run_number": benchmark.current_run_number,
+            "docker_version": obter_versao_docker(),
+            "generation_parameters": benchmark.generation_parameters.to_dict(),
+        }
 
         for profile in profiles:
             benchmark.refresh_from_db()
@@ -178,7 +190,9 @@ class BenchmarkExecutor:
                 continue
 
             try:
-                self._run_profile_cells(profile, profile_tasks, options)
+                self._run_profile_cells(
+                    profile, profile_tasks, options, snapshot_context=snapshot_context
+                )
             except Exception as e:
                 # Falha de infraestrutura (container não sobe, timeout de
                 # prontidão, etc.) para este perfil — não deve travar o
@@ -195,6 +209,11 @@ class BenchmarkExecutor:
                     error=f"Falha de infraestrutura no perfil '{profile.name}': {e}",
                 )
 
+        # Nenhum container chegou a ficar pronto (ex.: falha de infra em todos
+        # os perfis): ainda assim a rodada fica registrada, com o Ollama
+        # explicitamente indeterminado (FR-008).
+        self._registrar_snapshot_ambiente(snapshot_context, ollama_service=None)
+
         benchmark.refresh_from_db()
         if benchmark.status == BenchmarkStatus.RUNNING:
             benchmark.status = BenchmarkStatus.COMPLETED
@@ -207,7 +226,11 @@ class BenchmarkExecutor:
         return self.get_progress(benchmark)
 
     def _run_profile_cells(
-        self, profile, tasks: list[dict[str, Any]], options: dict[str, Any]
+        self,
+        profile,
+        tasks: list[dict[str, Any]],
+        options: dict[str, Any],
+        snapshot_context: dict[str, Any] | None = None,
     ) -> None:
         perfil_simples = HardwareSimples(cpu=profile.vcpus, memoria_mb=profile.ram_mb)
         executor_container = ExecutorDeContainer()
@@ -263,6 +286,8 @@ class BenchmarkExecutor:
                     timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
+                if snapshot_context is not None:
+                    self._registrar_snapshot_ambiente(snapshot_context, svc)
 
                 processed = []
                 for task in remaining:
@@ -348,6 +373,53 @@ class BenchmarkExecutor:
                         break
 
                 remaining = [t for t in remaining if t not in processed]
+
+    @staticmethod
+    def _registrar_snapshot_ambiente(
+        snapshot_context: dict[str, Any], ollama_service: OllamaService | None
+    ) -> None:
+        """RNF-02 (FR-005/FR-006/FR-008): grava, uma única vez por rodada,
+        o snapshot de ambiente. Reaproveita o existente (rodada retomada, ou
+        perfis seguintes da mesma rodada). Nunca derruba o benchmark."""
+        benchmark = snapshot_context["benchmark"]
+        run_number = snapshot_context["run_number"]
+        try:
+            if RunEnvironmentSnapshot.objects.filter(
+                benchmark=benchmark, run_number=run_number
+            ).exists():
+                return
+            docker_version = snapshot_context["docker_version"]
+            ollama_version = ollama_service.get_version() if ollama_service else None
+            if not isinstance(ollama_version, str) or not ollama_version:
+                ollama_version = None
+            RunEnvironmentSnapshot.objects.create(
+                benchmark=benchmark,
+                run_number=run_number,
+                docker_version=docker_version,
+                docker_version_determined=docker_version is not None,
+                ollama_version=ollama_version,
+                ollama_version_determined=ollama_version is not None,
+                generation_parameters_snapshot=snapshot_context["generation_parameters"],
+            )
+            if docker_version is None or ollama_version is None:
+                logger.warning(
+                    "Versão de ambiente indeterminada nesta rodada.",
+                    extra={
+                        "benchmark_id": str(benchmark.id),
+                        "run_number": run_number,
+                        "docker_version_determined": docker_version is not None,
+                        "ollama_version_determined": ollama_version is not None,
+                    },
+                )
+        except Exception as e:
+            logger.warning(
+                "Falha ao registrar o snapshot de ambiente da rodada.",
+                extra={
+                    "benchmark_id": str(benchmark.id),
+                    "run_number": run_number,
+                    "error": str(e),
+                },
+            )
 
     def _ensure_models_available(self, models: list) -> None:
         """SQLite é a fonte de verdade: modelos marcados como instalados
@@ -533,6 +605,8 @@ class BenchmarkExecutor:
             "benchmark_name": benchmark.name,
             "status": benchmark.status,
             "progress": self.get_progress(benchmark),
+            # RNF-02 (FR-007): versões de Docker/Ollama/modelos da rodada atual.
+            "environment": RunEnvironmentSnapshot.environment_block(benchmark),
             "analytics": {
                 "sample_size": overall_stats["sample_size"],
                 "successful_executions": overall_stats["successful_executions"],
