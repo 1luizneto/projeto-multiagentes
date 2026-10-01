@@ -120,9 +120,11 @@ description: "Task list template for feature implementation"
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T026 [P] Atualizar `docs/arquitetura.md` (ou `docs/backend.md`) descrevendo o overhead do orquestrador e a verificação de reprodutibilidade
+- [X] T026 [P] Atualizar `docs/arquitetura.md` (ou `docs/backend.md`) descrevendo o overhead do orquestrador e a verificação de reprodutibilidade
 - [ ] T027 Executar manualmente os 3 cenários de `specs/rnf01-02-desempenho-reprodutibilidade/quickstart.md` contra um benchmark real
-- [ ] T028 Rodar a suíte completa `pytest` em `Backend/` e confirmar 100% verde antes do merge (constituição, Princípio II)
+  - **Parcial (2026-10-01):** Cenário 1 e Cenário 2 executados com stack real (Docker 29.7.2, Ollama 0.32.14) — overhead e versões aparecem corretamente em `resultados`/`exportar-resultados`. Cenário 3 (reprodutibilidade com stack real) **não executado**; coberto só pelos testes automatizados (inclusive FR-013 ponta a ponta com Docker/Ollama mockados).
+  - **Achado — SC-002 não atendida:** overhead do orquestrador medido em ~23% de um núcleo (11,5% do orçamento de CPU de um perfil 2 vCPU), acima do limiar de 5%; `threshold_exceeded: true` sinalizado corretamente. Hipótese não confirmada: o sampler de `docker stats` da US-15 (polling a cada 200ms no mesmo processo) é o principal custo. Fica como trabalho futuro.
+- [X] T028 Rodar a suíte completa `pytest` em `Backend/` e confirmar 100% verde antes do merge (constituição, Princípio II)
 
 ---
 
