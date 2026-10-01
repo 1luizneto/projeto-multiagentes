@@ -41,18 +41,18 @@ Compara duas rodadas (`run_number`) do mesmo benchmark. Primeiro valida se as du
   "environment_diff": {
     "identical": false,
     "differences": [
-      {"aspect": "ollama_version", "a": "0.6.1", "b": "0.6.2"}
+      {"aspect": "ollama_version", "run_a": "0.6.1", "run_b": "0.6.2"}
     ]
   }
 }
 ```
 
 - `latency_equivalence.verdict` é `"equivalent"` quando `significant` é `false` (mesmo critério de significância de US-20b — ver research.md Decisão 7 e a ressalva estatística documentada nas Assumptions do spec), `"divergent"` quando `significant` é `true`, e `latency_equivalence.available=false` (demais campos `null`) quando alguma das duas rodadas não tem amostra warm suficiente (mesmo gate de US-20b/US-21).
-- `environment_diff` segue o mesmo formato de `config_diff` de US-21 (`identical` + lista de `differences`), comparando **apenas** `docker_version`/`ollama_version` das duas rodadas e a lista de `exact_version` dos modelos (FR-011 — divergência de ambiente, não bloqueia a resposta). Distinto do gate de configuração-base abaixo (FR-013 — bloqueia antes de chegar aqui).
+- `environment_diff` segue o mesmo formato de `config_diff` de US-21 (`identical` + lista de `differences`), comparando **apenas** `docker_version`/`ollama_version` das duas rodadas (FR-011 — divergência de ambiente, não bloqueia a resposta). Distinto do gate de configuração-base abaixo (FR-013 — bloqueia antes de chegar aqui). Modelos não entram aqui: o gate já garante que as duas rodadas usaram exatamente os mesmos (`exact_version`).
 
 **Response 400 Bad Request — dois casos distintos, não confundir um com o outro:**
 
-**(a) Rodada inexistente ou não concluída** (validação de API, sem FR numerado dedicado):
+**(a) Rodada indisponível** (validação de API, sem FR numerado dedicado): rodada inexistente, ainda em andamento, sem nenhuma execução concluída, sem snapshot de ambiente (executada antes do RNF-02), `run_a == run_b`, ou parâmetro que não é inteiro positivo:
 
 ```json
 { "error": "A rodada 3 não existe para este benchmark, ou ainda não foi concluída." }

@@ -18,9 +18,12 @@ from benchmarks.services import (
     BenchmarkComparisonService,
     BenchmarkExecutor,
     ComparativeMatrixService,
+    ConfigBaseMismatchError,
     ConfigurationValidator,
     QualityJudgeService,
+    ReproducibilityService,
     ResultsExportService,
+    RunNotAvailableError,
 )
 
 logger = logging.getLogger(__name__)
@@ -233,6 +236,66 @@ class BenchmarkViewSet(viewsets.ModelViewSet):
     def comparative_matrix(self, request, pk=None):
         benchmark = self.get_object()
         data = ComparativeMatrixService().build_matrix(benchmark)
+        return Response(data)
+
+    @extend_schema(
+        tags=["Benchmarks"],
+        summary="Verificação de reprodutibilidade entre duas rodadas (RNF-02)",
+        description=(
+            "Compara duas rodadas (`run_number`) do mesmo benchmark. Primeiro valida se as "
+            "duas usaram a mesma configuração-base (modelos, perfis, prompts e parâmetros de "
+            "geração/seed) — se não, recusa com 400 e `config_base_diff` (FR-013). Se sim, "
+            "reporta a equivalência estatística de latência (Mann-Whitney U, mesmo critério "
+            "de US-20b) e sinaliza, sem bloquear, divergências de versão Docker/Ollama. "
+            "Sem `run_a`/`run_b`, compara as duas rodadas mais recentes. Ver "
+            "`specs/rnf01-02-desempenho-reprodutibilidade/contracts/reprodutibilidade.md`."
+        ),
+        parameters=[
+            OpenApiParameter("run_a", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("run_b", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False),
+        ],
+        responses={
+            200: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Veredito de reprodutibilidade."),
+            400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Rodada inválida/indisponível, ou configuração-base divergente (FR-013).",
+            ),
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="reprodutibilidade")
+    def reproducibility(self, request, pk=None):
+        benchmark = self.get_object()  # 404 quando não existe
+
+        runs = {}
+        for param in ("run_a", "run_b"):
+            raw = request.query_params.get(param)
+            if raw is None:
+                runs[param] = None
+                continue
+            try:
+                runs[param] = int(raw)
+                if runs[param] < 1:
+                    raise ValueError
+            except ValueError:
+                logger.warning(
+                    "Verificação de reprodutibilidade rejeitada: parâmetro inválido",
+                    extra={"benchmark_id": str(benchmark.id), "param": param, "value": raw},
+                )
+                return Response(
+                    {"error": f"Parâmetro '{param}' deve ser um número de rodada inteiro positivo."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        try:
+            data = ReproducibilityService().check(benchmark, runs["run_a"], runs["run_b"])
+        except ConfigBaseMismatchError as e:
+            # FR-013: recusa com o motivo detalhado.
+            return Response(
+                {"error": str(e), "config_base_diff": {"differences": e.differences}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except RunNotAvailableError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(data)
 
     @extend_schema(
