@@ -1168,3 +1168,92 @@ class TestColdWarmStart:
         assert resposta_passada is not None
         # Verifica que eval_duration não está presente (como esperado)
         assert "eval_duration" not in resposta_passada, "eval_duration não deveria estar na resposta"
+
+
+# ===== RNF-01 — Overhead do orquestrador (T012) =====
+
+@pytest.mark.django_db
+class TestOverheadDoOrquestrador:
+    """Execução com Docker/Ollama mockados, mas com o sampler de overhead
+    do orquestrador e a persistência REAIS — confirma que o overhead chega
+    até resultados e exportação (quickstart.md, Cenário 1)."""
+
+    def test_execucao_persiste_uma_amostra_de_overhead_por_celula(
+        self,
+        create_benchmark,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        from ollama_metrics.models import OrchestratorOverheadSample
+
+        benchmark = create_benchmark(n=2)
+        BenchmarkExecutor().execute_all(benchmark)
+
+        exec_ids = {str(e.id) for e in benchmark.executions.all()}
+        samples = OrchestratorOverheadSample.objects.filter(execution_id__in=exec_ids)
+        assert samples.count() == len(exec_ids)
+        assert {s.execution_id for s in samples} == exec_ids
+
+    def test_overhead_aparece_em_resultados_e_exportacao(
+        self,
+        create_benchmark,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        from benchmarks.services.results_export_service import ResultsExportService
+
+        benchmark = create_benchmark(n=2)
+        executor = BenchmarkExecutor()
+        executor.execute_all(benchmark)
+
+        chaves = {
+            "avg_cpu_percent",
+            "peak_ram_mb",
+            "cpu_budget_percent",
+            "ram_budget_percent",
+            "threshold_exceeded",
+            "sample_count",
+        }
+
+        cells = executor.generate_results(benchmark)["cells"]
+        assert cells
+        for cell in cells:
+            overhead = cell["orchestrator_overhead"]
+            # O sampler mede o próprio processo do teste: sempre há RSS.
+            assert overhead is not None
+            assert set(overhead) == chaves
+            assert overhead["peak_ram_mb"] > 0
+            assert overhead["ram_budget_percent"] is not None
+
+        results = ResultsExportService().build_export_dict(benchmark)["results"]
+        assert results
+        for result in results:
+            assert set(result["orchestrator_overhead"]) == chaves
+
+    def test_perfil_excluido_mantem_valores_brutos_e_zera_so_o_orcamento(
+        self,
+        create_benchmark,
+        mock_docker_available,
+        mock_executor_de_container,
+        mock_ollama_service,
+        mock_metrics_services,
+    ):
+        """Achado U1 do /speckit-analyze: Execution.hardware_profile é
+        on_delete=SET_NULL (US-03) — os campos de orçamento viram None, os
+        valores medidos continuam."""
+        from benchmarks.services.results_export_service import ResultsExportService
+
+        benchmark = create_benchmark(n=1)
+        BenchmarkExecutor().execute_all(benchmark)
+        benchmark.hardware_profiles.first().delete()
+
+        result = ResultsExportService().build_export_dict(benchmark)["results"][0]
+        overhead = result["orchestrator_overhead"]
+        assert overhead["peak_ram_mb"] > 0
+        assert overhead["cpu_budget_percent"] is None
+        assert overhead["ram_budget_percent"] is None
+        assert overhead["threshold_exceeded"] is None

@@ -455,3 +455,213 @@ class ObterTamanhoEmDiscoDoModeloTests(TestCase):
         self.assertEqual(segundo, 555)
         ollama_service_mock.list_models.assert_called_once()
  
+
+# =====================================================================
+# RNF-01 -- Overhead do orquestrador (T003)
+# =====================================================================
+
+from .services import (
+    OrchestratorOverheadSampler,
+    ResultadoOverheadOrquestrador,
+    medir_overhead_orquestrador_durante,
+    registrar_amostragem_overhead_orquestrador,
+    calcular_overhead_orquestrador_percentual,
+)
+from .models import OrchestratorOverheadSample
+
+
+def psutil_error_para_teste():
+    import psutil
+
+    return psutil.Error("processo inacessivel (simulado)")
+
+
+class OrchestratorOverheadSamplerTests(TestCase):
+    """
+    Ao contrario de ResourceSampler (US-15), aqui nao ha ambiguidade de
+    alvo: e sempre o processo atual (psutil.Process(os.getpid())), que
+    sempre existe durante o teste -- por isso nao precisamos tolerar
+    "nenhuma fonte disponivel" como em ResourceSamplerTests.
+    """
+
+    def test_mede_o_processo_atual_sem_quebrar(self):
+        sampler = OrchestratorOverheadSampler(interval_seconds=0.03)
+        sampler.start()
+        time.sleep(0.12)
+        resultado = sampler.stop()
+
+        self.assertGreater(resultado.sample_count, 0)
+        self.assertIsNotNone(resultado.avg_cpu_percent)
+        self.assertIsNotNone(resultado.peak_ram_mb)
+        self.assertGreater(resultado.peak_ram_mb, 0)
+
+    @patch("ollama_metrics.services.psutil.Process")
+    def test_tolera_falha_ao_obter_o_processo_sem_quebrar(self, mock_process_cls):
+        mock_process_cls.side_effect = psutil_error_para_teste()
+
+        sampler = OrchestratorOverheadSampler(interval_seconds=0.03)
+        sampler.start()
+        time.sleep(0.05)
+        resultado = sampler.stop()
+
+        self.assertEqual(resultado.sample_count, 0)
+        self.assertIsNone(resultado.avg_cpu_percent)
+        self.assertIsNone(resultado.peak_ram_mb)
+
+    def test_medir_overhead_orquestrador_durante_executa_a_funcao_e_retorna_amostragem(self):
+        def tarefa_falsa():
+            time.sleep(0.08)
+            return {"ok": True}
+
+        resultado_func, amostragem = medir_overhead_orquestrador_durante(
+            tarefa_falsa, interval_seconds=0.02
+        )
+
+        self.assertEqual(resultado_func, {"ok": True})
+        self.assertIsInstance(amostragem, ResultadoOverheadOrquestrador)
+
+    def test_medir_overhead_orquestrador_durante_repropaga_excecao_da_funcao(self):
+        def tarefa_com_erro():
+            raise ValueError("falha simulada na inferencia")
+
+        with self.assertRaises(ValueError):
+            medir_overhead_orquestrador_durante(tarefa_com_erro, interval_seconds=0.02)
+
+    def test_compoe_com_medir_recursos_durante_chamando_a_funcao_uma_unica_vez(self):
+        """
+        T008 compoe os dois samplers (container + orquestrador) ao redor da
+        MESMA chamada de inferencia -- a funcao sob medicao deve ser
+        chamada exatamente uma vez, nunca duas.
+        """
+        from .services import medir_recursos_durante
+
+        chamadas = []
+
+        def tarefa_falsa():
+            chamadas.append(1)
+            time.sleep(0.05)
+            return {"ok": True}
+
+        (resultado_func, amostragem_recursos), overhead = medir_overhead_orquestrador_durante(
+            medir_recursos_durante, tarefa_falsa, interval_seconds=0.02
+        )
+
+        self.assertEqual(len(chamadas), 1)
+        self.assertEqual(resultado_func, {"ok": True})
+        self.assertIsInstance(overhead, ResultadoOverheadOrquestrador)
+
+
+class RegistrarAmostragemOverheadOrquestradorTests(TestCase):
+    def test_registra_amostra_associada_a_execution_id_e_repeticao(self):
+        resultado = ResultadoOverheadOrquestrador(
+            peak_ram_mb=42.3, avg_cpu_percent=1.8, sample_count=6
+        )
+
+        sample = registrar_amostragem_overhead_orquestrador(
+            resultado, execution_id="exec-overhead-1", repetition_number=2
+        )
+
+        self.assertEqual(sample.execution_id, "exec-overhead-1")
+        self.assertEqual(sample.repetition_number, 2)
+        self.assertEqual(sample.peak_ram_mb, 42.3)
+        self.assertEqual(sample.avg_cpu_percent, 1.8)
+
+    def test_persiste_none_quando_amostragem_falhou_sem_quebrar(self):
+        resultado = ResultadoOverheadOrquestrador(
+            peak_ram_mb=None, avg_cpu_percent=None, sample_count=0
+        )
+
+        sample = registrar_amostragem_overhead_orquestrador(
+            resultado, execution_id="exec-overhead-2", repetition_number=1
+        )
+
+        self.assertIsNone(sample.peak_ram_mb)
+        self.assertIsNone(sample.avg_cpu_percent)
+        self.assertEqual(sample.sample_count, 0)
+
+    def test_cada_repeticao_gera_um_registro_proprio(self):
+        resultado = ResultadoOverheadOrquestrador(
+            peak_ram_mb=10.0, avg_cpu_percent=0.5, sample_count=3
+        )
+
+        registrar_amostragem_overhead_orquestrador(resultado, execution_id="exec-overhead-3", repetition_number=1)
+        registrar_amostragem_overhead_orquestrador(resultado, execution_id="exec-overhead-3", repetition_number=2)
+
+        self.assertEqual(
+            OrchestratorOverheadSample.objects.filter(execution_id="exec-overhead-3").count(), 2
+        )
+
+
+class CalcularOverheadOrquestradorPercentualTests(TestCase):
+    """FR-003/FR-004 e achado U1 do /speckit-analyze (hardware_profile=None)."""
+
+    def test_calcula_percentuais_contra_orcamento_do_perfil(self):
+        sample = OrchestratorOverheadSample(avg_cpu_percent=20.0, peak_ram_mb=100.0)
+        perfil = MagicMock(vcpus=2, ram_mb=2000)
+
+        resultado = calcular_overhead_orquestrador_percentual(sample, perfil, threshold_percent=5)
+
+        self.assertAlmostEqual(resultado["cpu_budget_percent"], 10.0, places=2)
+        self.assertAlmostEqual(resultado["ram_budget_percent"], 5.0, places=2)
+        self.assertTrue(resultado["threshold_exceeded"])
+
+    def test_nao_sinaliza_quando_dentro_do_limiar(self):
+        sample = OrchestratorOverheadSample(avg_cpu_percent=2.0, peak_ram_mb=10.0)
+        perfil = MagicMock(vcpus=2, ram_mb=2000)
+
+        resultado = calcular_overhead_orquestrador_percentual(sample, perfil, threshold_percent=5)
+
+        self.assertFalse(resultado["threshold_exceeded"])
+
+    def test_retorna_none_quando_perfil_e_none(self):
+        sample = OrchestratorOverheadSample(avg_cpu_percent=20.0, peak_ram_mb=100.0)
+
+        resultado = calcular_overhead_orquestrador_percentual(sample, None, threshold_percent=5)
+
+        self.assertIsNone(resultado["cpu_budget_percent"])
+        self.assertIsNone(resultado["ram_budget_percent"])
+        self.assertIsNone(resultado["threshold_exceeded"])
+
+    def test_retorna_none_quando_amostra_e_none(self):
+        perfil = MagicMock(vcpus=2, ram_mb=2000)
+
+        resultado = calcular_overhead_orquestrador_percentual(None, perfil, threshold_percent=5)
+
+        self.assertIsNone(resultado["cpu_budget_percent"])
+        self.assertIsNone(resultado["ram_budget_percent"])
+        self.assertIsNone(resultado["threshold_exceeded"])
+
+
+
+from .services import agregar_overhead_orquestrador
+
+
+class AgregarOverheadOrquestradorTests(TestCase):
+    def test_agrega_media_de_cpu_e_pico_de_ram(self):
+        samples = [
+            OrchestratorOverheadSample(avg_cpu_percent=2.0, peak_ram_mb=40.0, sample_count=5),
+            OrchestratorOverheadSample(avg_cpu_percent=4.0, peak_ram_mb=60.0, sample_count=7),
+        ]
+        perfil = MagicMock(vcpus=2, ram_mb=2000)
+
+        bloco = agregar_overhead_orquestrador(samples, perfil)
+
+        self.assertAlmostEqual(bloco["avg_cpu_percent"], 3.0, places=2)
+        self.assertEqual(bloco["peak_ram_mb"], 60.0)
+        self.assertEqual(bloco["sample_count"], 12)
+        self.assertAlmostEqual(bloco["ram_budget_percent"], 3.0, places=2)
+        self.assertFalse(bloco["threshold_exceeded"])
+
+    def test_retorna_none_sem_amostras_uteis(self):
+        self.assertIsNone(agregar_overhead_orquestrador([], MagicMock(vcpus=2, ram_mb=2000)))
+        vazia = OrchestratorOverheadSample(avg_cpu_percent=None, peak_ram_mb=None, sample_count=0)
+        self.assertIsNone(agregar_overhead_orquestrador([vazia], MagicMock(vcpus=2, ram_mb=2000)))
+
+    def test_mantem_valores_brutos_quando_perfil_foi_excluido(self):
+        samples = [OrchestratorOverheadSample(avg_cpu_percent=2.0, peak_ram_mb=40.0, sample_count=5)]
+
+        bloco = agregar_overhead_orquestrador(samples, None)
+
+        self.assertEqual(bloco["peak_ram_mb"], 40.0)
+        self.assertIsNone(bloco["cpu_budget_percent"])
+        self.assertIsNone(bloco["threshold_exceeded"])

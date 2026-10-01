@@ -15,7 +15,12 @@ from typing import Any, Optional
 from benchmarks.models import BenchmarkConfig, ResponseEvaluation
 from benchmarks.services.configuration_exporter import ConfigurationExporter
 from hardware_profiles.models import HardwareProfile
-from ollama_metrics.models import OllamaMetric, ResourceUsageSample
+from ollama_metrics.models import (
+    OllamaMetric,
+    OrchestratorOverheadSample,
+    ResourceUsageSample,
+)
+from ollama_metrics.services import agregar_overhead_orquestrador
 
 
 class ResultsExportService:
@@ -142,6 +147,12 @@ class ResultsExportService:
         for sample in ResourceUsageSample.objects.filter(execution_id__in=execution_ids):
             resource_by_id.setdefault(sample.execution_id, sample)
 
+        # RNF-01 (FR-002): overhead do orquestrador por execução, mesma
+        # técnica __in + setdefault (mais recente) de resource_by_id.
+        overhead_by_id: dict[str, OrchestratorOverheadSample] = {}
+        for sample in OrchestratorOverheadSample.objects.filter(execution_id__in=execution_ids):
+            overhead_by_id.setdefault(sample.execution_id, sample)
+
         # US-22 (T024): avaliação corrente por execução, uma única chamada
         # pra todas as execuções do benchmark — mesma técnica de query
         # __in de latency_by_id/resource_by_id acima, sem N+1.
@@ -165,5 +176,9 @@ class ResultsExportService:
                 "quality_evaluation": self._quality_evaluation(quality_by_id.get(exec_id)),
                 "latency_metrics": self._latency_metrics(latency_by_id.get(exec_id)),
                 "resource_metrics": self._resource_metrics(resource_by_id.get(exec_id)),
+                "orchestrator_overhead": agregar_overhead_orquestrador(
+                    [overhead_by_id[exec_id]] if exec_id in overhead_by_id else [],
+                    execution.hardware_profile,
+                ),
             })
         return results

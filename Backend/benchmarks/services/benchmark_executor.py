@@ -10,9 +10,14 @@ from execucao_benchmark.services import (
     HardwareSimples,
     docker_esta_rodando,
 )
+from ollama_metrics.models import OrchestratorOverheadSample
 from ollama_metrics.services import (
+    agregar_overhead_orquestrador,
+    calcular_overhead_orquestrador_percentual,
+    medir_overhead_orquestrador_durante,
     medir_recursos_durante,
     obter_tamanho_em_disco_do_modelo,
+    registrar_amostragem_overhead_orquestrador,
     registrar_amostragem_recursos,
 )
 from benchmarks.models import (
@@ -299,6 +304,7 @@ class BenchmarkExecutor:
                         # sem isso, _resolve_target() sempre cai em
                         # "unavailable" (ver specs/015-metricas-consumo-recursos).
                         container_ref=container.id,
+                        hardware_profile=profile,
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
@@ -468,6 +474,14 @@ class BenchmarkExecutor:
         overall_stats = self.analytics.calculate_statistics(executions)
         cell_groups = self.analytics.group_executions_by_cell(executions)
 
+        # RNF-01 (FR-002/FR-003): overhead do orquestrador, uma única query
+        # __in pra todas as execuções da rodada (sem N+1).
+        overhead_by_exec: dict[str, list] = {}
+        for sample in OrchestratorOverheadSample.objects.filter(
+            execution_id__in=[str(e.id) for e in executions]
+        ):
+            overhead_by_exec.setdefault(sample.execution_id, []).append(sample)
+
         cells = []
         for (model_id, hardware_profile_id, prompt_id), cell_executions in cell_groups.items():
             cell_stats = self.analytics.calculate_statistics(cell_executions)
@@ -503,6 +517,16 @@ class BenchmarkExecutor:
                 "cold_start_count": cell_stats["cold_start_count"],
                 "warm_sample_size": cell_stats["warm_sample_size"],
                 "has_sufficient_warm_samples": cell_stats["has_sufficient_warm_samples"],
+                # RNF-01: comparado ao orçamento do perfil desta célula;
+                # None quando não houve amostra útil.
+                "orchestrator_overhead": agregar_overhead_orquestrador(
+                    [
+                        sample
+                        for execution in cell_executions
+                        for sample in overhead_by_exec.get(str(execution.id), [])
+                    ],
+                    first.hardware_profile,
+                ),
             })
 
         return {
@@ -549,6 +573,26 @@ class BenchmarkExecutor:
             "timeout_seconds": exec_obj.benchmark.timeout_seconds,
         }
 
+    @staticmethod
+    def _log_overhead_acima_do_limiar(overhead_sample, hardware_profile) -> None:
+        """RNF-01 (FR-004, RNF-05): avisa uma vez, no momento da célula,
+        quando o overhead do orquestrador passa do limiar aceitável —
+        não a cada consulta de resultados."""
+        percentual = calcular_overhead_orquestrador_percentual(
+            overhead_sample, hardware_profile
+        )
+        if percentual["threshold_exceeded"]:
+            logger.warning(
+                "Overhead do orquestrador acima do limiar aceitável; métricas"
+                " desta célula podem estar contaminadas.",
+                extra={
+                    "execution_id": overhead_sample.execution_id,
+                    "repetition_number": overhead_sample.repetition_number,
+                    "cpu_budget_percent": percentual["cpu_budget_percent"],
+                    "ram_budget_percent": percentual["ram_budget_percent"],
+                },
+            )
+
     def _process_task(
         self,
         task: dict[str, Any],
@@ -557,6 +601,7 @@ class BenchmarkExecutor:
         oom_check: Any = None,
         is_cold_start: bool | None = None,
         container_ref: str | None = None,
+        hardware_profile: Any = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
         svc = ollama_service or self.ollama
@@ -591,8 +636,13 @@ class BenchmarkExecutor:
                 # US-13b (FR-004): keep_alive=-1 -> residência indefinida,
                 # controlada só pelo executor (unload_model explícito ao
                 # trocar de modelo), nunca pelo timeout implícito do Ollama.
+                # RNF-01 (FR-001): o overhead do processo orquestrador é
+                # amostrado em paralelo à amostragem do container, ao redor
+                # da MESMA chamada de inferência — a composição chama
+                # medir_recursos_durante (e portanto a inferência) uma vez só.
                 if task["is_multimodal"]:
-                    res, amostragem = medir_recursos_durante(
+                    (res, amostragem), overhead = medir_overhead_orquestrador_durante(
+                        medir_recursos_durante,
                         svc.multimodal_chat,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
@@ -603,7 +653,8 @@ class BenchmarkExecutor:
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
-                    res, amostragem = medir_recursos_durante(
+                    (res, amostragem), overhead = medir_overhead_orquestrador_durante(
+                        medir_recursos_durante,
                         svc.generate_response,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
@@ -619,6 +670,12 @@ class BenchmarkExecutor:
                     model_name=task["model_name"],
                     repetition_number=task["attempt_number"],
                 )
+                overhead_sample = registrar_amostragem_overhead_orquestrador(
+                    overhead,
+                    execution_id=exec_id,
+                    repetition_number=task["attempt_number"],
+                )
+                self._log_overhead_acima_do_limiar(overhead_sample, hardware_profile)
                 registrar_repeticao(
                     res,
                     model_name=task["model_name"],

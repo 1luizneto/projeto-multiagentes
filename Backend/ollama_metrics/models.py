@@ -163,3 +163,50 @@ class ResourceUsageSample(models.Model):
         ram = f"{self.peak_ram_mb:.1f}MB" if self.peak_ram_mb is not None else "N/A"
         cpu = f"{self.avg_cpu_percent:.1f}%" if self.avg_cpu_percent is not None else "N/A"
         return f"{self.model_name} (rep {self.repetition_number}) - pico {ram} / CPU méd {cpu}"
+
+class OrchestratorOverheadSample(models.Model):
+    """
+    RNF-01: overhead do proprio processo orquestrador (o processo que roda
+    o BenchmarkExecutor) durante uma celula, medido em paralelo e separado
+    do consumo do container do modelo (ResourceUsageSample, US-15).
+
+    Mesma convencao de ResourceUsageSample: o id da Execution
+    (benchmarks.Execution) e guardado como texto, nao como FK, para nao
+    acoplar este app a estrutura interna do app benchmarks.
+    """
+
+    execution_id = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="ID da Execution (benchmarks.Execution) da celula desta amostra.",
+    )
+
+    repetition_number = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Numero da repeticao (attempt_number) dentro da celula.",
+    )
+
+    peak_ram_mb = models.FloatField(
+        null=True, blank=True, help_text="Pico de RSS do processo orquestrador durante a celula, em MB."
+    )
+    avg_cpu_percent = models.FloatField(
+        null=True, blank=True, help_text="CPU% medio do processo orquestrador durante a celula."
+    )
+
+    sample_count = models.PositiveIntegerField(default=0)
+    sampling_interval_ms = models.PositiveIntegerField(
+        default=200, help_text="Intervalo entre amostras, em milissegundos."
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        cpu = f"{self.avg_cpu_percent:.2f}%" if self.avg_cpu_percent is not None else "N/A"
+        ram = f"{self.peak_ram_mb:.1f}MB" if self.peak_ram_mb is not None else "N/A"
+        return f"Overhead orquestrador (rep {self.repetition_number}) - CPU {cpu} / RAM {ram}"
