@@ -41,6 +41,9 @@ Backend/
   header extra `ngrok-skip-browser-warning` permitido.
 - **OpenAPI**: `drf-spectacular` com título *"Edge SLM Benchmark Framework API"*.
 - **Parâmetro de domínio**: `MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5` (US-10).
+- **Limiar de overhead do orquestrador**: `ORCHESTRATOR_OVERHEAD_THRESHOLD_PERCENT`
+  (default `5`, sobrescrevível por env var) — % do orçamento de CPU/RAM do perfil acima
+  do qual uma célula é sinalizada como possivelmente contaminada (RNF-01).
 - **Logging**: handler JSON no console para os loggers dos apps.
 
 ---
@@ -58,6 +61,7 @@ Backend/
 | `MultimodalPrompt` | Herda de `TextPrompt`; adiciona `image_base64`, `image_format`, `image_size` (≤10 MB, ≤4096²), `can_be_skipped`. Valida imagem com Pillow. |
 | `Execution` | **Célula**: FK para benchmark (CASCADE), `model` (PROTECT), `hardware_profile` (SET_NULL), `prompt`. `attempt_number`, `generated_response`, `response_time`, `generated_tokens`, `metrics` (JSON), `status` (7 estados), `error`. |
 | `BenchmarkConfiguration` | **Snapshot imutável** (value object): `full_config` (JSON), `checksum` SHA-256, `file_format` (JSON/YAML), `version`. Recusa alteração após persistir; export/import JSON/YAML. |
+| `RunEnvironmentSnapshot` | **Snapshot imutável por rodada** (RNF-02): FK `benchmark` + `run_number` (únicos juntos), `docker_version`, `ollama_version` (+ flags `*_determined`, `False` quando a leitura falhou) e `generation_parameters_snapshot` (cópia de `GenerationParameters.to_dict()` no início da rodada — `GenerationParameters` é mutável e sem histórico). Recusa alteração após persistir. |
 
 ### App `hardware_profiles`
 
@@ -77,6 +81,7 @@ Backend/
 |--------|-----------|
 | `OllamaMetric` | Métrica **por repetição**: FK opcional `execution_log`, `execution_id` (string, correlação com `benchmarks.Execution`), `model_name`, `repetition_number`, durações brutas (ns), `tokens_per_second`, `ttft_ms`, `model_disk_size_bytes`, `generated_response_text`, `raw_response`, `has_missing_fields`. |
 | `ResourceUsageSample` | Consumo **por inferência**: `execution_id`, `peak_ram_mb`, `avg_cpu_percent`, `sampling_method` (docker_stats/psutil_host/unavailable), clock (`avg/min_cpu_freq_mhz`), temperatura (`avg/max_temperature_celsius`), `throttling_suspected` + `throttling_reason`, `raw_samples`. |
+| `OrchestratorOverheadSample` | Overhead **do próprio processo orquestrador** por inferência (RNF-01), medido em paralelo e separado do container do modelo: `execution_id` (string, mesma convenção acima), `repetition_number`, `peak_ram_mb`, `avg_cpu_percent`, `sample_count`. O % do orçamento do perfil é calculado na leitura, não persistido. |
 
 ---
 
@@ -90,10 +95,20 @@ Backend/
     métricas, trata OOM/timeout/retry, atualiza status.
   - `execute_next()`, `cancel_benchmark()`, `pause_benchmark()`, `resume_benchmark()`.
   - `get_progress()` — percentual e contagem por status.
-  - `generate_results()` — estatísticas agregadas via `AnalyticsService`.
+  - `generate_results()` — estatísticas agregadas via `AnalyticsService`, mais o bloco
+    `orchestrator_overhead` por célula e o bloco `environment` da rodada atual (RNF-01/02).
+  - Em cada rodada, grava um `RunEnvironmentSnapshot` quando o primeiro container fica
+    pronto (reaproveita o existente em rodada retomada); nenhuma falha de captura
+    derruba o benchmark.
+- **`ReproducibilityService`** — `check(benchmark, run_a, run_b)` compara duas rodadas do
+  mesmo benchmark (RNF-02): primeiro um **gate de configuração-base** (modelos, perfis,
+  prompts e parâmetros de geração efetivamente usados em cada rodada — recusa com
+  `ConfigBaseMismatchError` se divergirem), depois o veredito de equivalência de latência
+  (Mann-Whitney U de US-20b) e a divergência de versão Docker/Ollama, só informativa.
 - **`OllamaService`** — wrapper do SDK Ollama: `generate_response`, `multimodal_chat`,
-  `list_models`, `get_model_info`, `pull_model` (stream), `test_connection`. Normaliza a
-  resposta Pydantic para dict serializável.
+  `list_models`, `get_model_info`, `pull_model` (stream), `test_connection`, `get_version`
+  (`GET /api/version`, `None` se ilegível). Normaliza a resposta Pydantic para dict
+  serializável.
 - **`AnalyticsService`** — estatística: média, desvio-padrão, IC 95%, p95 de latência,
   tokens/s, taxa de sucesso e qualidade da resposta (exact match, contains, Jaccard).
 - **`ConfigurationExporter` / `ConfigurationImporter`** — snapshot JSON/YAML.
@@ -110,6 +125,7 @@ Backend/
   - `rodar_container()` — variante one-shot para jobs que terminam sozinhos.
 - **`HardwareSimples`** (dataclass) — CPU e memória do perfil.
 - **`docker_esta_rodando()`** — health check do Docker Engine.
+- **`obter_versao_docker()`** — versão do Docker Engine, ou `None` se ilegível (RNF-02).
 
 ### `ollama_metrics/services.py`
 
@@ -118,6 +134,12 @@ Backend/
 - `registrar_amostragem_recursos()` / `medir_recursos_durante()` — amostragem em thread
   paralela à inferência (RAM pico, CPU% médio, clock, temperatura, throttling).
 - `obter_tamanho_em_disco_do_modelo()` — tamanho do modelo em disco (com cache em memória).
+- `medir_overhead_orquestrador_durante()` / `registrar_amostragem_overhead_orquestrador()` —
+  amostra CPU%/RSS do processo orquestrador (RNF-01). Compõe com `medir_recursos_durante`
+  ao redor da mesma inferência, sem chamá-la duas vezes.
+- `calcular_overhead_orquestrador_percentual()` / `agregar_overhead_orquestrador()` — % do
+  orçamento do perfil e se passou do limiar; campos de orçamento viram `None` quando o perfil
+  da célula foi excluído.
 
 ### `hardware_profiles/services.py`
 
@@ -152,7 +174,8 @@ Router DRF com os basenames `benchmarks`, `modelos`, `execucoes`, `configuracoes
 | `GET`/`PUT`/`PATCH`/`DELETE` | `benchmarks/{id}/` | CRUD da configuração. |
 | `POST` | `benchmarks/{id}/executar/` | **Inicia a execução** (sequencial). 400 sem perfil, 409 já rodando, 503 Docker indisponível. |
 | `GET` | `benchmarks/{id}/progresso/` | Progresso (percentual e contagem por status). |
-| `GET` | `benchmarks/{id}/resultados/` | Estatísticas agregadas. |
+| `GET` | `benchmarks/{id}/resultados/` | Estatísticas agregadas, com `orchestrator_overhead` por célula e `environment` (versões da rodada atual). |
+| `GET` | `benchmarks/{id}/reprodutibilidade/?run_a=&run_b=` | Verificação de reprodutibilidade entre duas rodadas (padrão: as duas mais recentes). 400 para rodada indisponível ou configuração-base divergente (com `config_base_diff`). |
 | `GET` | `modelos/` (+ CRUD) | Modelos SLM. |
 | `GET` | `execucoes/?benchmark={id}` | Células individuais (com perfil sob o qual rodaram). |
 | `POST` | `execucoes/{id}/cancelar/` | Cancela uma célula PENDING/RUNNING. |

@@ -12,6 +12,11 @@ from .results_export_service import ResultsExportService
 from .gemini_judge_client import GeminiJudgeClient
 from .quality_judge_service import QualityJudgeService
 from .comparative_matrix_service import ComparativeMatrixService
+from .reproducibility_service import (
+    ConfigBaseMismatchError,
+    ReproducibilityService,
+    RunNotAvailableError,
+)
 
 __all__ = [
     "OllamaService",
@@ -29,4 +34,7 @@ __all__ = [
     "GeminiJudgeClient",
     "QualityJudgeService",
     "ComparativeMatrixService",
+    "ReproducibilityService",
+    "ConfigBaseMismatchError",
+    "RunNotAvailableError",
 ]

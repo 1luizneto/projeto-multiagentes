@@ -33,6 +33,18 @@ def docker_esta_rodando():
     except DockerException:
         return False
 
+
+def obter_versao_docker():
+    """RNF-02 (FR-005/FR-008): versão do Docker Engine do host, ou None
+    quando não puder ser lida — quem chama marca o campo como
+    indeterminado, nunca preenche um valor inventado."""
+    try:
+        versao = docker.from_env().version().get("Version")
+        return versao if isinstance(versao, str) and versao else None
+    except Exception as e:
+        logger.warning("Não foi possível obter a versão do Docker: %s", e)
+        return None
+
 class ExecutorDeContainer:
 
     def __init__(self):

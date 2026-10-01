@@ -285,6 +285,8 @@ Pontos importantes de conexão:
 | **Docker-outside-of-Docker** (montar `docker.sock`) | Permite ao backend criar containers com limites reais de cgroup no host, simulando dispositivos de borda. |
 | **Métricas desacopladas por `execution_id` (string)** | Evita acoplar `ollama_metrics` à estrutura interna de `benchmarks`; permite cruzar latência × recursos pela mesma chave. |
 | **Snapshot de configuração imutável com checksum** | Reprodutibilidade: garante que o resultado sempre possa ser associado à configuração exata que o gerou. |
+| **Snapshot de ambiente por rodada, incluindo os parâmetros de geração** (RNF-02) | Um benchmark pode ser editado entre rodadas e `GenerationParameters` não tem histórico; sem copiar o que valia em cada rodada, duas rodadas pareceriam ter a mesma configuração mesmo depois de editadas. É o que permite à verificação de reprodutibilidade recusar comparações inválidas. |
+| **Overhead do orquestrador medido à parte do container do modelo** (RNF-01) | Torna verificável que as métricas do modelo não estão contaminadas pelo custo da própria ferramenta; o processo orquestrador é amostrado na mesma janela da inferência. |
 | **Validação de perfil contra o host real (`psutil`)** | Impede criar um perfil que a máquina não consegue honrar; reserva ~10% da RAM (mín. 512 MB) para o SO. |
 | **SQLite em volume persistente** | Simplicidade de deploy (single-node); o `DJANGO_DB_PATH` aponta para um volume Docker. |
 | **Spec-driven development (`specs/`)** | Requisitos versionados como User Stories; o código referencia `US-xx`/`FR-xxx` diretamente nos comentários. |

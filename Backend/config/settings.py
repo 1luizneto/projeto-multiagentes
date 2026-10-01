@@ -89,6 +89,15 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Parâmetro configurável (não hardcoded no validador) para facilitar ajuste futuro.
 MAX_HARDWARE_PROFILES_PER_BENCHMARK = 5
 
+# RNF-01 (FR-004/SC-002): limiar de overhead do orquestrador (% do orçamento
+# de CPU/RAM do perfil da célula) considerado aceitável antes de sinalizar
+# possível contaminação das métricas daquela célula. Configurável via env var
+# para permitir ajuste com base em medições reais do primeiro uso
+# (spec.md, Assumptions), sem alterar código.
+ORCHESTRATOR_OVERHEAD_THRESHOLD_PERCENT = float(
+    os.environ.get('ORCHESTRATOR_OVERHEAD_THRESHOLD_PERCENT', '5')
+)
+
 # US-22: LLM-as-judge (Gemini) — exceção formal do Princípio I da
 # constituição (v1.1.0). Sem GEMINI_API_KEY (None), o endpoint de
 # avaliação recusa com mensagem clara (FR-005) em vez de falhar

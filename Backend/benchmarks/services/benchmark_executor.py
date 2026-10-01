@@ -9,10 +9,16 @@ from execucao_benchmark.services import (
     ExecutorDeContainer,
     HardwareSimples,
     docker_esta_rodando,
+    obter_versao_docker,
 )
+from ollama_metrics.models import OrchestratorOverheadSample
 from ollama_metrics.services import (
+    agregar_overhead_orquestrador,
+    calcular_overhead_orquestrador_percentual,
+    medir_overhead_orquestrador_durante,
     medir_recursos_durante,
     obter_tamanho_em_disco_do_modelo,
+    registrar_amostragem_overhead_orquestrador,
     registrar_amostragem_recursos,
 )
 from benchmarks.models import (
@@ -21,6 +27,7 @@ from benchmarks.models import (
     Execution,
     ExecutionStatus,
     ModelType,
+    RunEnvironmentSnapshot,
 )
 from benchmarks.services.analytics_service import AnalyticsService
 from benchmarks.services.ollama_service import OllamaService
@@ -157,6 +164,16 @@ class BenchmarkExecutor:
         )
 
         options = benchmark.generation_parameters.get_ollama_payload()
+        # RNF-02 (T017): o que vale para a rodada é capturado aqui, no mesmo
+        # instante em que `options` é montado; o snapshot é gravado quando o
+        # primeiro container da rodada fica pronto (é quando dá para ler a
+        # versão do Ollama).
+        snapshot_context = {
+            "benchmark": benchmark,
+            "run_number": benchmark.current_run_number,
+            "docker_version": obter_versao_docker(),
+            "generation_parameters": benchmark.generation_parameters.to_dict(),
+        }
 
         for profile in profiles:
             benchmark.refresh_from_db()
@@ -173,7 +190,9 @@ class BenchmarkExecutor:
                 continue
 
             try:
-                self._run_profile_cells(profile, profile_tasks, options)
+                self._run_profile_cells(
+                    profile, profile_tasks, options, snapshot_context=snapshot_context
+                )
             except Exception as e:
                 # Falha de infraestrutura (container não sobe, timeout de
                 # prontidão, etc.) para este perfil — não deve travar o
@@ -190,6 +209,11 @@ class BenchmarkExecutor:
                     error=f"Falha de infraestrutura no perfil '{profile.name}': {e}",
                 )
 
+        # Nenhum container chegou a ficar pronto (ex.: falha de infra em todos
+        # os perfis): ainda assim a rodada fica registrada, com o Ollama
+        # explicitamente indeterminado (FR-008).
+        self._registrar_snapshot_ambiente(snapshot_context, ollama_service=None)
+
         benchmark.refresh_from_db()
         if benchmark.status == BenchmarkStatus.RUNNING:
             benchmark.status = BenchmarkStatus.COMPLETED
@@ -202,7 +226,11 @@ class BenchmarkExecutor:
         return self.get_progress(benchmark)
 
     def _run_profile_cells(
-        self, profile, tasks: list[dict[str, Any]], options: dict[str, Any]
+        self,
+        profile,
+        tasks: list[dict[str, Any]],
+        options: dict[str, Any],
+        snapshot_context: dict[str, Any] | None = None,
     ) -> None:
         perfil_simples = HardwareSimples(cpu=profile.vcpus, memoria_mb=profile.ram_mb)
         executor_container = ExecutorDeContainer()
@@ -258,6 +286,8 @@ class BenchmarkExecutor:
                     timeout=timeout_seconds,
                 )
                 self._wait_for_service_ready(svc)
+                if snapshot_context is not None:
+                    self._registrar_snapshot_ambiente(snapshot_context, svc)
 
                 processed = []
                 for task in remaining:
@@ -299,6 +329,7 @@ class BenchmarkExecutor:
                         # sem isso, _resolve_target() sempre cai em
                         # "unavailable" (ver specs/015-metricas-consumo-recursos).
                         container_ref=container.id,
+                        hardware_profile=profile,
                     )
                     Execution.objects.filter(pk=exec_id).update(**result_data)
                     processed.append(task)
@@ -342,6 +373,53 @@ class BenchmarkExecutor:
                         break
 
                 remaining = [t for t in remaining if t not in processed]
+
+    @staticmethod
+    def _registrar_snapshot_ambiente(
+        snapshot_context: dict[str, Any], ollama_service: OllamaService | None
+    ) -> None:
+        """RNF-02 (FR-005/FR-006/FR-008): grava, uma única vez por rodada,
+        o snapshot de ambiente. Reaproveita o existente (rodada retomada, ou
+        perfis seguintes da mesma rodada). Nunca derruba o benchmark."""
+        benchmark = snapshot_context["benchmark"]
+        run_number = snapshot_context["run_number"]
+        try:
+            if RunEnvironmentSnapshot.objects.filter(
+                benchmark=benchmark, run_number=run_number
+            ).exists():
+                return
+            docker_version = snapshot_context["docker_version"]
+            ollama_version = ollama_service.get_version() if ollama_service else None
+            if not isinstance(ollama_version, str) or not ollama_version:
+                ollama_version = None
+            RunEnvironmentSnapshot.objects.create(
+                benchmark=benchmark,
+                run_number=run_number,
+                docker_version=docker_version,
+                docker_version_determined=docker_version is not None,
+                ollama_version=ollama_version,
+                ollama_version_determined=ollama_version is not None,
+                generation_parameters_snapshot=snapshot_context["generation_parameters"],
+            )
+            if docker_version is None or ollama_version is None:
+                logger.warning(
+                    "Versão de ambiente indeterminada nesta rodada.",
+                    extra={
+                        "benchmark_id": str(benchmark.id),
+                        "run_number": run_number,
+                        "docker_version_determined": docker_version is not None,
+                        "ollama_version_determined": ollama_version is not None,
+                    },
+                )
+        except Exception as e:
+            logger.warning(
+                "Falha ao registrar o snapshot de ambiente da rodada.",
+                extra={
+                    "benchmark_id": str(benchmark.id),
+                    "run_number": run_number,
+                    "error": str(e),
+                },
+            )
 
     def _ensure_models_available(self, models: list) -> None:
         """SQLite é a fonte de verdade: modelos marcados como instalados
@@ -468,6 +546,14 @@ class BenchmarkExecutor:
         overall_stats = self.analytics.calculate_statistics(executions)
         cell_groups = self.analytics.group_executions_by_cell(executions)
 
+        # RNF-01 (FR-002/FR-003): overhead do orquestrador, uma única query
+        # __in pra todas as execuções da rodada (sem N+1).
+        overhead_by_exec: dict[str, list] = {}
+        for sample in OrchestratorOverheadSample.objects.filter(
+            execution_id__in=[str(e.id) for e in executions]
+        ):
+            overhead_by_exec.setdefault(sample.execution_id, []).append(sample)
+
         cells = []
         for (model_id, hardware_profile_id, prompt_id), cell_executions in cell_groups.items():
             cell_stats = self.analytics.calculate_statistics(cell_executions)
@@ -503,12 +589,24 @@ class BenchmarkExecutor:
                 "cold_start_count": cell_stats["cold_start_count"],
                 "warm_sample_size": cell_stats["warm_sample_size"],
                 "has_sufficient_warm_samples": cell_stats["has_sufficient_warm_samples"],
+                # RNF-01: comparado ao orçamento do perfil desta célula;
+                # None quando não houve amostra útil.
+                "orchestrator_overhead": agregar_overhead_orquestrador(
+                    [
+                        sample
+                        for execution in cell_executions
+                        for sample in overhead_by_exec.get(str(execution.id), [])
+                    ],
+                    first.hardware_profile,
+                ),
             })
 
         return {
             "benchmark_name": benchmark.name,
             "status": benchmark.status,
             "progress": self.get_progress(benchmark),
+            # RNF-02 (FR-007): versões de Docker/Ollama/modelos da rodada atual.
+            "environment": RunEnvironmentSnapshot.environment_block(benchmark),
             "analytics": {
                 "sample_size": overall_stats["sample_size"],
                 "successful_executions": overall_stats["successful_executions"],
@@ -549,6 +647,26 @@ class BenchmarkExecutor:
             "timeout_seconds": exec_obj.benchmark.timeout_seconds,
         }
 
+    @staticmethod
+    def _log_overhead_acima_do_limiar(overhead_sample, hardware_profile) -> None:
+        """RNF-01 (FR-004, RNF-05): avisa uma vez, no momento da célula,
+        quando o overhead do orquestrador passa do limiar aceitável —
+        não a cada consulta de resultados."""
+        percentual = calcular_overhead_orquestrador_percentual(
+            overhead_sample, hardware_profile
+        )
+        if percentual["threshold_exceeded"]:
+            logger.warning(
+                "Overhead do orquestrador acima do limiar aceitável; métricas"
+                " desta célula podem estar contaminadas.",
+                extra={
+                    "execution_id": overhead_sample.execution_id,
+                    "repetition_number": overhead_sample.repetition_number,
+                    "cpu_budget_percent": percentual["cpu_budget_percent"],
+                    "ram_budget_percent": percentual["ram_budget_percent"],
+                },
+            )
+
     def _process_task(
         self,
         task: dict[str, Any],
@@ -557,6 +675,7 @@ class BenchmarkExecutor:
         oom_check: Any = None,
         is_cold_start: bool | None = None,
         container_ref: str | None = None,
+        hardware_profile: Any = None,
     ) -> tuple[str, dict[str, Any]]:
         exec_id = task["exec_id"]
         svc = ollama_service or self.ollama
@@ -591,8 +710,13 @@ class BenchmarkExecutor:
                 # US-13b (FR-004): keep_alive=-1 -> residência indefinida,
                 # controlada só pelo executor (unload_model explícito ao
                 # trocar de modelo), nunca pelo timeout implícito do Ollama.
+                # RNF-01 (FR-001): o overhead do processo orquestrador é
+                # amostrado em paralelo à amostragem do container, ao redor
+                # da MESMA chamada de inferência — a composição chama
+                # medir_recursos_durante (e portanto a inferência) uma vez só.
                 if task["is_multimodal"]:
-                    res, amostragem = medir_recursos_durante(
+                    (res, amostragem), overhead = medir_overhead_orquestrador_durante(
+                        medir_recursos_durante,
                         svc.multimodal_chat,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
@@ -603,7 +727,8 @@ class BenchmarkExecutor:
                     )
                     raw_text = res.get("message", {}).get("content", "")
                 else:
-                    res, amostragem = medir_recursos_durante(
+                    (res, amostragem), overhead = medir_overhead_orquestrador_durante(
+                        medir_recursos_durante,
                         svc.generate_response,
                         model_name=task["model_name"],
                         prompt=task["prompt_text"],
@@ -619,6 +744,12 @@ class BenchmarkExecutor:
                     model_name=task["model_name"],
                     repetition_number=task["attempt_number"],
                 )
+                overhead_sample = registrar_amostragem_overhead_orquestrador(
+                    overhead,
+                    execution_id=exec_id,
+                    repetition_number=task["attempt_number"],
+                )
+                self._log_overhead_acima_do_limiar(overhead_sample, hardware_profile)
                 registrar_repeticao(
                     res,
                     model_name=task["model_name"],

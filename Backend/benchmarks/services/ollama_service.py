@@ -1,5 +1,7 @@
 import logging
+import os
 from typing import Any, Generator
+import httpx
 import ollama
 from ollama import Client, ResponseError
 
@@ -21,7 +23,23 @@ def _as_plain_dict(response: Any) -> dict[str, Any]:
 
 class OllamaService:
     def __init__(self, host: str | None = None, timeout: float | None = None):
+        self.host = host
         self.client = Client(host=host, timeout=timeout) if host else ollama
+
+    def get_version(self) -> str | None:
+        """RNF-02 (FR-005/FR-008): versão do servidor Ollama via
+        GET /api/version, ou None quando não puder ser lida."""
+        base = self.host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+        if not base.startswith("http"):
+            base = f"http://{base}"
+        try:
+            response = httpx.get(f"{base.rstrip('/')}/api/version", timeout=5)
+            response.raise_for_status()
+            versao = response.json().get("version")
+            return versao if isinstance(versao, str) and versao else None
+        except Exception as e:
+            logger.warning(f"Não foi possível obter a versão do Ollama: {e}")
+            return None
 
     def test_connection(self) -> bool:
         try:
