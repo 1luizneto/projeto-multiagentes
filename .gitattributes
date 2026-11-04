@@ -4,3 +4,7 @@
 # directory" (o shebang vira "#!/bin/sh\r", que o Linux não reconhece).
 *.sh text eol=lf
 Dockerfile text eol=lf
+
+# Amostra do dataset: bytes exatos (o SHA-256 é verificado nos testes e no
+# manifesto), sem conversão de fim de linha no checkout.
+Backend/benchmarks/classification/data/*.csv -text
