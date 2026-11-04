@@ -37,6 +37,10 @@ data/
 results/
 *.csv
 *.json.results
+# Exceções versionadas (Sprint 03): amostra fixa do dataset e relatórios de evidência
+!Backend/benchmarks/classification/data/
+!Backend/benchmarks/classification/data/*.csv
+!reports/**/*.csv
 
 # Ambiente
 .env
