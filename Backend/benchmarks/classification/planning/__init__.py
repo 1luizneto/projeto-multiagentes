@@ -1,10 +1,11 @@
-"""Planejamento adaptativo de testes (base para o agente da próxima etapa).
+"""Planejamento adaptativo de testes.
 
 Compara estratégias que decidem quais modelos continuar testando — o script
-exaustivo, regras simples (halving e racing) e, depois, um agente LLM —
+exaustivo, regras simples (halving e racing) e o agente Gemini —
 reproduzindo uma rodada exaustiva já gravada. Ver docs/planejamento-adaptativo.md.
 """
 
+from .agent import AgentPolicy, GeminiPlannerClient, LLMResponse, parse_decision, render_state
 from .environment import Observation, ReplayEnvironment, observation_from_row
 from .policies import (
     POLICIES,
@@ -19,6 +20,11 @@ from .policies import (
 from .runner import PlanningResult, ground_truth, run_policy, simulate, summarize
 
 __all__ = [
+    "AgentPolicy",
+    "GeminiPlannerClient",
+    "LLMResponse",
+    "parse_decision",
+    "render_state",
     "POLICIES",
     "Decision",
     "ExhaustivePolicy",

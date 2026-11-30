@@ -64,6 +64,8 @@ class PlanningResult:
             "rodadas": self.rounds,
             "custo_tokens_agente": self.policy_cost.get("tokens", 0),
             "custo_segundos_agente": round(self.policy_cost.get("seconds", 0.0), 2),
+            "chamadas_agente": self.policy_cost.get("chamadas", 0),
+            "fallbacks_agente": self.policy_cost.get("fallbacks", 0),
         }
 
 
@@ -160,6 +162,8 @@ def summarize(results: list[PlanningResult]) -> list[dict]:
                 "custo_segundos_agente_medio": round(
                     statistics.mean(r.policy_cost.get("seconds", 0.0) for r in rs), 2
                 ),
+                "chamadas_agente_total": sum(r.policy_cost.get("chamadas", 0) for r in rs),
+                "fallbacks_agente_total": sum(r.policy_cost.get("fallbacks", 0) for r in rs),
             }
         )
     return rows

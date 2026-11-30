@@ -1,6 +1,7 @@
 # Planejamento adaptativo de testes
 
-Base para o agente da próxima etapa, seguindo o retorno da Sprint 0: *"se
+Agente planejador (Gemini) comparado com o script exaustivo e com regras
+simples, seguindo o retorno da Sprint 0: *"se
 incluírem planejamento adaptativo, comparem seu resultado com o script e com
 regras simples. Avaliem se ele reduz testes ou melhora a seleção,
 contabilizando seu custo e sua interferência nas medições."*
@@ -42,7 +43,38 @@ estratégias sobre uma rodada exaustiva.
 | `exaustivo` | Testa tudo. É o baseline do script. |
 | `halving` | Começa com `--batch` itens. A cada rodada, mantém a melhor metade e dobra o número de itens. Para quando sobra um modelo. |
 | `racing` | Testa em lotes fixos. Depois de `--min-items` itens, descarta o modelo cujo limite superior de Wilson (95%) da acurácia fica abaixo do limite inferior do melhor. Para quando sobra um modelo ou quando os itens acabam. |
-| agente LLM | **Próximo passo.** Mesma interface. Informa em `Decision.cost` os tokens e os segundos que gastou para decidir. |
+| `agente` | Gemini decide a cada rodada, lendo as estatísticas observadas de cada modelo e justificando em texto. Ver abaixo. |
+
+## O agente (Gemini)
+
+A cada rodada, o agente recebe um prompt com o estado atual e responde em
+JSON: quais modelos mantém, o tamanho do próximo lote, se deve parar e uma
+justificativa. O estado traz, por modelo ativo:
+- acertos e testes feitos;
+- acurácia com o intervalo de Wilson;
+- latência mediana;
+- número de falhas.
+
+O prompt não traz rótulos nem resultados que ainda não foram pedidos.
+
+**Controles de segurança da decisão:**
+
+| Controle | O que faz |
+|---|---|
+| Validação | A resposta precisa ser JSON no formato pedido. Nomes de modelos desconhecidos ou já descartados são ignorados. |
+| Nunca descarta todos | Sem modelo válido em `manter`, a resposta é rejeitada. |
+| Limite do lote | O lote fica entre `min_batch` (10) e o número de itens restantes. |
+| Fallback | Se a chamada falha (rede, limite de requisições) ou a resposta é inválida, a rodada usa a decisão do racing. Isso fica registrado no motivo e contado em `fallbacks`. |
+| Sem chamada inútil | A rodada 0 (sem dados) e o caso de um único modelo restante não chamam o LLM. |
+
+**Custo contabilizado:** tokens (`usageMetadata.totalTokenCount`),
+segundos de chamada, número de chamadas e de fallbacks, tanto por execução
+quanto no resumo. Usa `temperature=0` e o modelo de `GEMINI_MODEL`.
+
+**Interferência:** no replay, o agente não roda junto com as medições,
+então não há interferência. Numa execução ao vivo, ele roda na nuvem: o
+único efeito no host é a chamada HTTP do orquestrador, que já é medida pelo
+overhead do RNF-01.
 
 ## O que é medido (por estratégia, média sobre as sementes)
 
@@ -64,6 +96,15 @@ Depois de uma rodada exaustiva (`run_classification_benchmark`):
 docker compose exec backend python manage.py simulate_planning /reports/classif-sprint03/run-1/execucoes.csv --seeds 30
 ```
 
+Com o agente, que precisa de `GEMINI_API_KEY` no `.env` e de internet:
+
+```bash
+docker compose exec backend python manage.py simulate_planning /reports/classif-sprint03/run-1/execucoes.csv --seeds 30 --agent --agent-seeds 5
+```
+
+Cada semente do agente faz poucas chamadas (uma por rodada a partir da
+segunda), então 5 sementes ficam em algumas dezenas de chamadas.
+
 Saídas, na mesma pasta do `execucoes.csv`:
 
 | Arquivo | Conteúdo |
@@ -71,6 +112,7 @@ Saídas, na mesma pasta do `execucoes.csv`:
 | `simulacao_resumo.csv` | uma linha por estratégia |
 | `simulacao.csv` | uma linha por estratégia × semente |
 | `simulacao_decisoes.json` | cada decisão tomada, com a justificativa |
+| `agente_log.jsonl` | com `--agent`: cada prompt enviado, a resposta bruta do Gemini, a decisão aplicada e o custo |
 
 ## Resultado com dados sintéticos (só para validar a mecânica)
 
@@ -94,11 +136,12 @@ comportamento correto. Os números reais virão da rodada do B2W.
 | Ambiente de replay e observações | `Backend/benchmarks/classification/planning/environment.py` |
 | Políticas e estatísticas (Wilson, ranking) | `Backend/benchmarks/classification/planning/policies.py` |
 | Runner, métricas e resumo | `Backend/benchmarks/classification/planning/runner.py` |
+| Agente Gemini, validação e fallback | `Backend/benchmarks/classification/planning/agent.py` |
 | Comando | `Backend/benchmarks/management/commands/simulate_planning.py` |
-| Testes (18) | `Backend/tests/benchmarks/test_planning.py` |
+| Testes (18 + 19 do agente, com LLM falso) | `Backend/tests/benchmarks/test_planning.py`, `test_planning_agent.py` |
 
 ## Próximos passos
 
-1. Rodar o B2W exaustivo (300 itens × 3 modelos) e aplicar `simulate_planning` sobre ele.
-2. Implementar o agente LLM como uma política. Ele recebe o estado (acurácia, intervalos, latência por modelo e itens restantes) e devolve a decisão com justificativa. Uma regra de segurança deve impedir que ele descarte todos os modelos.
-3. Medir a interferência numa execução ao vivo: o agente rodando no mesmo host que os containers do benchmark, comparando CPU e RAM com e sem ele (com base no `OrchestratorOverheadSample` do RNF-01).
+1. Rodar o B2W exaustivo (300 itens × 3 modelos) e aplicar `simulate_planning --agent` sobre ele.
+2. Comparar as quatro estratégias: escolha correta, economia de testes e custo do agente. A pergunta é se o agente vale o custo em relação ao racing, que é gratuito.
+3. Uma execução ao vivo com o agente decidindo durante o benchmark, para medir o overhead real.
