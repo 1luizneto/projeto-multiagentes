@@ -8,6 +8,7 @@ prompt por item da amostra.
 """
 
 import logging
+import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -60,6 +61,37 @@ def missing_models(refs: Iterable[str]) -> list[str]:
     return faltando
 
 
+PULL_ATTEMPTS = 5
+PULL_BACKOFF_SECONDS = 5.0
+
+
+def pull_with_retry(
+    svc,
+    ref: str,
+    attempts: int = PULL_ATTEMPTS,
+    backoff_seconds: float = PULL_BACKOFF_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Baixa um modelo tentando de novo quando a conexão cai no meio.
+
+    O Ollama guarda as partes já baixadas e retoma de onde parou, então uma
+    nova tentativa não recomeça do zero. Em redes instáveis (Wi-Fi público,
+    VPN) o pull costuma falhar com `EOF` ou "peer closed connection"; sem
+    retry, isso derrubava o setup do benchmark inteiro.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            for _ in svc.pull_model(ref):
+                pass
+            return
+        except Exception as e:  # noqa: BLE001 — qualquer erro de rede é retentável
+            if attempt == attempts:
+                raise
+            wait = backoff_seconds * attempt
+            logger.warning("Pull de %s falhou (%s); tentativa %d de %d em %.0f s", ref, e, attempt + 1, attempts, wait)
+            sleep(wait)
+
+
 def provision_models(refs: Iterable[str]) -> None:
     """Baixa e registra os modelos que faltam (sobe o manager sob demanda)."""
     from benchmarks.services import ModelFactory, OnDemandModelManager
@@ -71,8 +103,7 @@ def provision_models(refs: Iterable[str]) -> None:
         for ref in refs:
             if not svc.verify_model(ref):
                 logger.info("Baixando modelo %s", ref)
-                for _ in svc.pull_model(ref):
-                    pass
+                pull_with_retry(svc, ref)
             ModelFactory(ollama_service=svc).create_ollama_model(ref)
 
 

@@ -434,3 +434,39 @@ class TestCommands:
         llama = next(m for m in manifest["modelos"] if m["referencia"] == "llama3.2:1b")
         assert llama["quantization_level"] == "Q8_0"
         assert llama["digest"] == "sha256:aaa"
+
+
+# --- download de modelos com retry -----------------------------------------
+
+
+class _FlakyPull:
+    """Falha nas `failures` primeiras chamadas de pull_model, depois conclui."""
+
+    def __init__(self, failures):
+        self.failures = failures
+        self.calls = 0
+
+    def pull_model(self, ref):
+        self.calls += 1
+        if self.calls <= self.failures:
+            yield {"status": "pulling"}
+            raise RuntimeError("EOF (status code: -1)")
+        yield {"status": "success"}
+
+
+def test_pull_with_retry_recovers_from_dropped_connection():
+    from benchmarks.classification.experiment import pull_with_retry
+
+    svc, waits = _FlakyPull(failures=2), []
+    pull_with_retry(svc, "qwen2.5:1.5b", attempts=5, backoff_seconds=1, sleep=waits.append)
+    assert svc.calls == 3
+    assert waits == [1, 2]
+
+
+def test_pull_with_retry_gives_up_after_attempts():
+    from benchmarks.classification.experiment import pull_with_retry
+
+    svc = _FlakyPull(failures=10)
+    with pytest.raises(RuntimeError, match="EOF"):
+        pull_with_retry(svc, "gemma2:2b", attempts=3, backoff_seconds=0, sleep=lambda s: None)
+    assert svc.calls == 3
