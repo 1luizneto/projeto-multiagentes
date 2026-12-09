@@ -1,5 +1,7 @@
 # Relatório final — Seleção de SLMs para dispositivos de borda com planejamento adaptativo
 
+**Autores:** Luiz Oliveira de Souza Neto e Gabriel Domingos de Medeiros
+
 ## 1. Problema
 
 Escolher um modelo de linguagem pequeno (SLM) para rodar num dispositivo de
