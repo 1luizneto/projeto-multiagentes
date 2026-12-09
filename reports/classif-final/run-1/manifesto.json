@@ -1,0 +1,109 @@
+{
+  "gerado_em": "2026-12-09T03:12:47+00:00",
+  "benchmark": {
+    "id": "4486eb6a-0a73-46bf-95fe-4ce390aa2aac",
+    "nome": "classif-final",
+    "status": "COMPLETED",
+    "run_number": 1,
+    "repeticoes_por_item": 1,
+    "timeout_s": 120
+  },
+  "dataset": {
+    "arquivo": "b2w_sentimento_300.csv",
+    "sha256": "bd59f537367bd4c9d9b32f3ff8c5b995ccb31a81ed183bff842c23771622c2b5",
+    "itens_no_benchmark": 300,
+    "rotulos": [
+      "positivo",
+      "neutro",
+      "negativo"
+    ],
+    "fonte": "B2W-Reviews01 (B2W Digital), CC BY-NC-SA 4.0"
+  },
+  "prompt": {
+    "template": "Classifique o sentimento da avaliação de produto abaixo.\nResponda com apenas uma palavra: positivo, neutro ou negativo.\n\nAvaliação: {texto}\n\nSentimento:",
+    "exemplo_renderizado": "Classifique o sentimento da avaliação de produto abaixo.\nResponda com apenas uma palavra: positivo, neutro ou negativo.\n\nAvaliação: nao posso avaliar um produto q ainda nao recebi.nao tive a oportunidade de assisti-lo nos cinemas,por isso aguardo anciosamente pelo produto.e espero se me seja entregue no prazo ou q ate mesmo me supreenda e entregue antes.\n\nSentimento:"
+  },
+  "parametros_geracao": {
+    "temperature": 0.0,
+    "num_ctx": 2048,
+    "repeat_penalty": 1.1,
+    "top_k": 40,
+    "top_p": 0.9,
+    "seed": 42,
+    "num_predict": 10
+  },
+  "perfis_hardware": [
+    {
+      "nome": "2cpu-4gb",
+      "vcpus": 2,
+      "ram_mb": 4096
+    }
+  ],
+  "modelos": [
+    {
+      "referencia": "qwen2.5:1.5b-instruct-q4_K_M",
+      "digest": "sha256:65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+      "format": "gguf",
+      "family": "qwen2",
+      "parameter_size": "1.5B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "referencia": "llama3.2:1b-instruct-q4_K_M",
+      "digest": "sha256:22bc6b92eb0160c4629782fca05a9032c59d306ab2058b7dacc8a4644fbafa02",
+      "format": "gguf",
+      "family": "llama",
+      "parameter_size": "1.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "referencia": "gemma2:2b-instruct-q4_K_M",
+      "digest": "sha256:cb2d06dce81356b9799c814de8dab1f2dd265084d16ea22f88e1bff70206fabd",
+      "format": "gguf",
+      "family": "gemma2",
+      "parameter_size": "2.6B",
+      "quantization_level": "Q4_K_M"
+    }
+  ],
+  "ambiente": {
+    "run_number": 1,
+    "docker_version": "29.10.1",
+    "docker_version_determined": true,
+    "ollama_version": "0.40.19",
+    "ollama_version_determined": true,
+    "models": [
+      {
+        "name": "qwen2.5:1.5b-instruct-q4_K_M",
+        "exact_version": "qwen2.5@sha256:65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b"
+      },
+      {
+        "name": "llama3.2:1b-instruct-q4_K_M",
+        "exact_version": "llama3.2@sha256:22bc6b92eb0160c4629782fca05a9032c59d306ab2058b7dacc8a4644fbafa02"
+      },
+      {
+        "name": "gemma2:2b-instruct-q4_K_M",
+        "exact_version": "gemma2@sha256:cb2d06dce81356b9799c814de8dab1f2dd265084d16ea22f88e1bff70206fabd"
+      }
+    ]
+  },
+  "regras": {
+    "normalizacao": "rótulo = único radical encontrado na resposta (posit/neutr/negat, sem acentos, PT ou EN); nenhum ou mais de um rótulo = inválido",
+    "acuracia": "sobre execuções concluídas; resposta inválida conta como erro",
+    "acuracia_sobre_total": "sobre todos os itens; falha/timeout também contam como erro",
+    "warm_vs_cold": "cold = primeira inferência bem-sucedida do modelo no container do perfil (inclui carregamento); warm = modelo já residente"
+  },
+  "execucao": {
+    "duracao_total_s": 8640.8,
+    "progresso": {
+      "benchmark_id": "4486eb6a-0a73-46bf-95fe-4ce390aa2aac",
+      "status": "COMPLETED",
+      "percentage": 100.0,
+      "total_executions": 900,
+      "completed": 899,
+      "skipped": 0,
+      "failed": 1,
+      "cancelled": 0,
+      "pending": 0
+    }
+  }
+}
