@@ -14,11 +14,11 @@ SRC = DOCS / "relatorio-final.md"
 OUT = DOCS / "relatorio-final.html"
 
 CSS = """
-@page { size: A4; margin: 16mm 16mm 16mm 16mm; }
-body { font-family: Helvetica, Arial, sans-serif; font-size: 9.6pt;
+@page { size: A4; margin: 14mm 15mm 14mm 15mm; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 9.3pt;
        line-height: 1.38; color: #1a1a1a; }
 h1 { font-size: 16pt; margin: 0 0 4pt; line-height: 1.2; }
-h2 { font-size: 12.5pt; margin: 13pt 0 4pt; color: #1f4e9c;
+h2 { font-size: 12.5pt; margin: 11pt 0 4pt; color: #1f4e9c;
      border-bottom: 1px solid #d0d7e2; padding-bottom: 2pt; }
 h3 { font-size: 10.5pt; margin: 9pt 0 3pt; }
 p { margin: 4pt 0; }
@@ -35,7 +35,7 @@ pre { background: #f2f4f7; padding: 6pt 8pt; border-radius: 3px;
       font-size: 7.8pt; line-height: 1.35; white-space: pre-wrap;
       page-break-inside: avoid; }
 pre code { background: none; padding: 0; font-size: inherit; }
-hr { border: 0; border-top: 1px solid #d0d7e2; margin: 12pt 0 6pt; }
+hr { display: none; }
 a { color: #1f4e9c; text-decoration: none; }
 h2, h3 { page-break-after: avoid; }
 """
