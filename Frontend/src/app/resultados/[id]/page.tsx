@@ -106,6 +106,8 @@ type MatrixCell = {
   status: "dados_disponiveis" | "sem_dados";
   latency_seconds_median: number | null;
   quality_score_mean: number | null;
+  // "acuracia" (classificação com gabarito) ou "juiz" (nota do LLM juiz).
+  quality_source?: "acuracia" | "juiz" | null;
   resource_peak_ram_mb: number | null;
   pareto_optimal: boolean | null;
 };
@@ -796,7 +798,9 @@ export default function ResultadosBenchmarkPage() {
                 <th className="px-4 py-3">Modelo</th>
                 <th className="px-4 py-3">Perfil</th>
                 <th className="px-4 py-3">Latência (mediana)</th>
-                <th className="px-4 py-3">Qualidade</th>
+                <th className="px-4 py-3">
+                  {matrix?.cells?.some((c) => c.quality_source === "acuracia") ? "Qualidade (acurácia)" : "Qualidade"}
+                </th>
                 <th className="px-4 py-3">RAM pico</th>
                 <th className="px-4 py-3">Pareto</th>
               </tr>
@@ -822,7 +826,7 @@ export default function ResultadosBenchmarkPage() {
                     {cell.status === "sem_dados" ? (
                       <span className="text-muted-foreground/70">sem dados</span>
                     ) : (
-                      <MetricValue value={cell.quality_score_mean != null ? cell.quality_score_mean * 100 : null} unit="%" digits={0} />
+                      <MetricValue value={cell.quality_score_mean != null ? cell.quality_score_mean * 100 : null} unit="%" digits={cell.quality_source === "acuracia" ? 1 : 0} />
                     )}
                   </td>
                   <td className="px-4 py-3">
