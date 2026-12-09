@@ -22,7 +22,15 @@ from .labels import LABELS
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODELS = ("llama3.2:1b", "qwen2.5:1.5b", "gemma2:2b")
+# Mesma quantização (Q4_K_M) para os três modelos: as tags padrão do Ollama
+# misturam Q8_0 (llama3.2:1b), Q4_K_M (qwen2.5:1.5b) e Q4_0 (gemma2:2b), o
+# que confundiria a comparação de qualidade, RAM e latência.
+DEFAULT_QUANTIZATION = "q4_K_M"
+DEFAULT_MODELS = (
+    "llama3.2:1b-instruct-q4_K_M",
+    "qwen2.5:1.5b-instruct-q4_K_M",
+    "gemma2:2b-instruct-q4_K_M",
+)
 DEFAULT_PROFILE = "2cpu-4gb"
 DEFAULT_TIMEOUT_SECONDS = 120
 

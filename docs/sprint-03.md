@@ -50,7 +50,7 @@ voltar a fazer sentido numa tarefa de texto livre.
 
 | Item | Valor |
 |---|---|
-| Modelos | `llama3.2:1b`, `qwen2.5:1.5b`, `gemma2:2b` (tags padrão do Ollama; digest e quantização vão para o manifesto) |
+| Modelos | `llama3.2:1b-instruct-q4_K_M`, `qwen2.5:1.5b-instruct-q4_K_M`, `gemma2:2b-instruct-q4_K_M`: mesma quantização (Q4_K_M) para os três. As tags padrão do Ollama misturam Q8_0, Q4_K_M e Q4_0. O digest e a quantização vão para o manifesto. |
 | Perfil | `2cpu-4gb` (2 vCPUs, 4 GB) |
 | Prompt | template fixo em `classification/dataset.py` (`PROMPT_TEMPLATE`) |
 | Geração | `temperature=0`, `seed=42`, `num_ctx=2048`, `num_predict=10`, `top_k=40`, `top_p=0.9`, `repeat_penalty=1.1` |

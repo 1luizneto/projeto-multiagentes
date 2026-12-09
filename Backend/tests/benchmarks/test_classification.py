@@ -470,3 +470,12 @@ def test_pull_with_retry_gives_up_after_attempts():
     with pytest.raises(RuntimeError, match="EOF"):
         pull_with_retry(svc, "gemma2:2b", attempts=3, backoff_seconds=0, sleep=lambda s: None)
     assert svc.calls == 3
+
+
+def test_default_models_share_the_same_quantization():
+    from benchmarks.classification.experiment import DEFAULT_MODELS, DEFAULT_QUANTIZATION, split_model_ref
+
+    assert len(DEFAULT_MODELS) == 3
+    for ref in DEFAULT_MODELS:
+        _, tag = split_model_ref(ref)
+        assert tag.endswith(f"-{DEFAULT_QUANTIZATION}"), ref

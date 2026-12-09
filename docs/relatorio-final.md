@@ -69,7 +69,7 @@ itens (sementes).
 ## 3. Avaliação e resultados
 
 **Configuração fixa:**
-- modelos `llama3.2:1b`, `qwen2.5:1.5b` e `gemma2:2b`;
+- modelos `llama3.2:1b`, `qwen2.5:1.5b` e `gemma2:2b`, todos na versão instruct com a mesma quantização (Q4_K_M);
 - perfil `2cpu-4gb`;
 - `temperature=0`, `seed=42`, `num_ctx=2048`, `num_predict=10`;
 - timeout de 120 s;
