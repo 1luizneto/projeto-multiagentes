@@ -230,7 +230,9 @@ class GeminiJudgeClient:
         novo (research.md)."""
         response = None
         for attempt in range(_MAX_RETRIES_429 + 1):
-            response = client.post(url, params={"key": api_key}, json=payload)
+            # A chave vai no header, não na URL: mensagens de erro do httpx
+            # incluem a URL, e elas acabam em logs e relatórios.
+            response = client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
             if response.status_code != 429:
                 response.raise_for_status()
                 return response.json()

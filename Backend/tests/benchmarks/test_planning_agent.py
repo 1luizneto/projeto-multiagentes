@@ -204,3 +204,29 @@ def test_command_agent_requires_key(tmp_path, settings):
     _write(path, _rows(ACCURACIES, LATENCIES))
     with pytest.raises(CommandError, match="GEMINI_API_KEY"):
         call_command("simulate_planning", str(path), "--seeds", "1", "--agent")
+
+
+def test_gemini_key_goes_in_header_and_never_in_error_messages():
+    """A chave não pode aparecer na URL: um erro HTTP (ex.: 503) traz a URL na
+    mensagem, e essa mensagem é gravada no agente_log.jsonl."""
+    import httpx
+
+    from benchmarks.services.gemini_judge_client import GeminiJudgeClient
+
+    secret = "chave-secreta-de-teste"
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["header"] = request.headers.get("x-goog-api-key")
+        return httpx.Response(503, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPStatusError) as excinfo:
+            GeminiJudgeClient._post_with_429_retry(
+                client, "https://example.test/models/m:generateContent", secret, {}
+            )
+
+    assert seen["header"] == secret
+    assert secret not in seen["url"]
+    assert secret not in str(excinfo.value)

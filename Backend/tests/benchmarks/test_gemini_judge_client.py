@@ -63,7 +63,8 @@ class TestGeminiJudgeClient:
         call = mock_client.post.call_args
         url = call.args[0] if call.args else call.kwargs.get("url")
         assert url.endswith("/models/gemini-2.5-flash:generateContent")
-        assert call.kwargs["params"]["key"] == "test-key"
+        assert call.kwargs["headers"]["x-goog-api-key"] == "test-key"
+        assert "params" not in call.kwargs
         body = call.kwargs["json"]
         assert body["generationConfig"]["responseMimeType"] == "application/json"
         assert "Paris" in body["contents"][0]["parts"][0]["text"]
