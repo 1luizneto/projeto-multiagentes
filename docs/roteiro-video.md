@@ -1,8 +1,8 @@
 # Roteiro do vídeo final (até 10 min)
 
 Gravação de tela com narração. Os tempos são um guia, somando cerca de 9 min
-para deixar folga. Os números entre **[ ]** saem da rodada completa
-(`reports/classif-final/run-1/` e `simulacao_resumo.csv`).
+para deixar folga. Os números saem da rodada completa
+(`reports/classif-final/run-1/` e `reports/classif-final/planejamento/`).
 
 ## 0:00–1:30 — Contexto
 
@@ -31,6 +31,11 @@ para deixar folga. Os números entre **[ ]** saem da rodada completa
 4. Abrir `execucoes.csv` e seguir **o mesmo item** nos três modelos: a
    resposta bruta, o rótulo previsto, se acertou e a latência. Escolher um
    item em que um modelo acerta e outro erra, de preferência um neutro.
+   Sugestão: **b2w-0011**, "o celular até o momento tem atendido as minhas
+   necessidades" (nota 3, neutro). O gemma2 responde neutro (19,7 s), o
+   qwen2.5 responde positivo (9,7 s) e o llama3.2 responde negativo (4,0 s).
+   Num só item aparecem a dificuldade do neutro e a troca entre qualidade e
+   latência.
 5. Mostrar o `resumo.csv` impresso no terminal.
 
 **Fala:** a entrada é a avaliação e a saída é o rótulo normalizado. A
@@ -44,9 +49,16 @@ contam como erro.
 - O que foi testado: 300 itens × 3 modelos, todos em Q4_K_M, configuração
   fixa.
 - O que esperávamos: o modelo maior (gemma2 2B) mais preciso e mais lento.
-- O que observamos: **[acurácia, F1, latência warm, RAM de cada modelo]**.
-- Matriz de confusão: onde os modelos erram. A expectativa é a classe
-  neutra. **[confirmar]**
+- O que observamos (899 de 900 concluídas, sem respostas inválidas):
+  - gemma2: acurácia 0,679, F1 0,623, 16,1 s warm, **4096 MB, no teto do
+    perfil, com 1 OOM**;
+  - qwen2.5: 0,650, 0,559, 8,0 s, 1767 MB;
+  - llama3.2: 0,370, 0,237, 5,4 s, 1739 MB. Responde "negativo" em 285 das
+    300.
+- Gemma2 e qwen2.5 estão a 2,9 pontos, com intervalos de confiança
+  sobrepostos. O qwen2.5 tem metade da latência e menos da metade da RAM.
+- Matriz de confusão: confirmado, o erro principal é a classe neutra. O
+  gemma2 acerta 19 de 100 neutros, o qwen2.5 só 8 e o llama3.2 nenhum.
 
 ## 6:30–8:30 — Comparação decisiva: o agente contra o script e as regras
 
@@ -57,17 +69,29 @@ prompt e a justificativa de uma decisão.
 - Regras simples: halving e racing.
 - Agente: Gemini, com controles e fallback.
 - Comparar escolha correta, economia de testes e custo do agente:
-  **[números]**.
-- Mostrar uma decisão do agente com a justificativa dele.
+  - exaustivo: 900 testes, 8631 s;
+  - halving: 140 testes (−84%), mas escolhe o modelo errado em 27% das
+    ordens;
+  - racing: 653 testes (−27%, −15% de tempo) e **sempre** escolhe o mesmo
+    modelo do exaustivo;
+  - agente: se a rodada com `--agent` tiver sido feita, mostrar os números e
+    uma decisão do `agente_log.jsonl` com a justificativa. Se não, explicar a
+    interface e os controles e mostrar os testes com LLM falso.
+- Por que o racing economizou pouco: os dois melhores modelos estão
+  próximos demais para separar com 95% de confiança.
 
 ## 8:30–9:30 — Conclusão e limitação
 
-- O que os testes revelaram: **[modelo recomendado e se o agente compensa o
-  custo em relação ao racing]**.
+- O que os testes revelaram: pela acurácia vence o gemma2, mas ele estoura
+  a memória do perfil. Para o dispositivo, o qwen2.5 é a escolha prática
+  (−2,9 pontos, 2× mais rápido e sem OOM). Entre os planejadores, o racing é
+  o único que economiza sem trocar o vencedor. O agente só compensa se
+  economizar mais que o racing sem errar, pagando o custo das chamadas.
 - Uma limitação relevante: hardware simulado num Mac, só em CPU e sem
   temperatura, ou o agente avaliado só em replay. Escolher a que mais pesou
   nos resultados.
-- O que melhoraríamos primeiro: **[da seção 5 do relatório]**.
+- O que melhoraríamos primeiro: um critério multiobjetivo (acurácia,
+  latência e RAM) e uma parada por equivalência prática no racing.
 
 ## Antes de subir
 
