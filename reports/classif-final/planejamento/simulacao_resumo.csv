@@ -1,0 +1,4 @@
+estrategia,execucoes,taxa_escolha_correta,perda_acuracia_media,perda_acuracia_max,testes_medio,economia_testes_pct_media,tempo_inferencia_s_medio,custo_tokens_agente_medio,custo_segundos_agente_medio,chamadas_agente_total,fallbacks_agente_total
+exaustivo,30,1.0,0.0,0.0,900,0.0,8630.7,0,0.0,0,0
+halving,30,0.733,0.0071,0.0267,140,84.4,1502.4,0,0.0,0,0
+racing,30,1.0,0.0,0.0,653.3,27.4,7313.1,0,0.0,0,0

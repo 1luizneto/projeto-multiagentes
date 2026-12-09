@@ -1,0 +1,6982 @@
+[
+  {
+    "estrategia": "exaustivo",
+    "semente": 0,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 1,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 2,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 3,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 4,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 5,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 6,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 7,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 8,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 9,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 10,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 11,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 12,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 13,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 14,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 15,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 16,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 17,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 18,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 19,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 20,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 21,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 22,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 23,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 24,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 25,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 26,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 27,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 28,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "exaustivo",
+    "semente": 29,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 300,
+        "parar": false,
+        "motivo": "testa tudo"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "todos os itens testados"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 0,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 1,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 2,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 3,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 4,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 5,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 6,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 7,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 8,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 9,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 10,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 11,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 12,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 13,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 14,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 15,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 16,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 17,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 18,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 19,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 20,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 21,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 22,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 23,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 24,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 25,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 26,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M",
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou qwen2.5:1.5b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 27,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 28,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "halving",
+    "semente": 29,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M; próxima rodada com 40 itens"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "sobrou gemma2:2b-instruct-q4_K_M"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 0,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 1,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 2,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 3,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 4,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 5,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 6,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 7,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 8,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 9,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 10,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 11,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 12,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 13,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 14,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 15,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 16,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 17,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 18,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 19,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 20,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 21,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 22,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 23,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 24,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 25,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 26,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 27,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 28,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  },
+  {
+    "estrategia": "racing",
+    "semente": 29,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "coletando amostra mínima"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "descarta llama3.2:1b-instruct-q4_K_M"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 9,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 10,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 11,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 12,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 13,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 14,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      },
+      {
+        "rodada": 15,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": false,
+        "motivo": "nenhum modelo separado ainda"
+      }
+    ]
+  }
+]
