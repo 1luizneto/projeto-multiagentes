@@ -389,3 +389,72 @@ class TestBuildMatrixIgnoraRodadaAnterior:
 
         assert len(result["cells"]) == 1
         assert result["cells"][0]["latency_seconds_median"] == 1.0
+
+
+@pytest.mark.django_db
+class TestQualidadeEmClassificacao:
+    """Benchmark de classificação (gabaritos são rótulos): a qualidade da
+    matriz é a acurácia determinística, sem precisar do LLM juiz."""
+
+    def _montar(self, respostas_por_modelo):
+        benchmark = _criar_benchmark("Bench Classif")
+        perfil = _criar_perfil("2cpu-4gb")
+        benchmark.hardware_profiles.add(perfil)
+        gabaritos = ["positivo", "neutro", "negativo", "positivo"]
+        prompts = [
+            TextPrompt.objects.create(
+                benchmark_config=benchmark, label=f"b2w-{i}", text="Avaliação",
+                expected_response=g,
+            )
+            for i, g in enumerate(gabaritos)
+        ]
+        modelos = {}
+        for nome, respostas in respostas_por_modelo.items():
+            model = _criar_modelo(nome)
+            benchmark.slm_models.add(model)
+            for i, (prompt, resposta) in enumerate(zip(prompts, respostas)):
+                ex = _criar_execucao(
+                    benchmark, model, perfil, prompt, response_time=1.0 + i,
+                    generated_response=resposta,
+                )
+                _amostrar_recurso(ex)
+            modelos[nome] = model
+        return benchmark, perfil, modelos
+
+    def test_qualidade_e_a_acuracia_com_invalida_contando_como_erro(self):
+        benchmark, perfil, modelos = self._montar({
+            "bom": ["Positivo.", "neutro", "Negativo", "positivo"],
+            "ruim": ["negativo", "negativo", "negativo", "não sei"],
+        })
+
+        result = ComparativeMatrixService().build_matrix(benchmark)
+
+        bom, ruim = _cell(result, modelos["bom"], perfil), _cell(result, modelos["ruim"], perfil)
+        assert bom["quality_score_mean"] == 1.0
+        assert ruim["quality_score_mean"] == 0.25
+        assert bom["quality_source"] == ruim["quality_source"] == "acuracia"
+        assert result["pareto_axes"] == ["latencia", "qualidade", "recurso"]
+
+    def test_acuracia_prevalece_sobre_nota_do_juiz(self):
+        benchmark, perfil, modelos = self._montar({"m": ["positivo", "neutro", "negativo", "negativo"]})
+        for ex in Execution.objects.filter(benchmark=benchmark):
+            _avaliar(ex, score=0.1)
+
+        cell = _cell(ComparativeMatrixService().build_matrix(benchmark), modelos["m"], perfil)
+
+        assert cell["quality_score_mean"] == 0.75
+        assert cell["quality_source"] == "acuracia"
+
+    def test_benchmark_sem_rotulos_continua_usando_o_juiz(self):
+        benchmark = _criar_benchmark()
+        model, perfil = _criar_modelo("model-a"), _criar_perfil("perfil-x")
+        prompt = TextPrompt.objects.create(
+            benchmark_config=benchmark, label="q1", text="Pergunta", expected_response="Gabarito"
+        )
+        ex = _criar_execucao(benchmark, model, perfil, prompt)
+        _avaliar(ex, score=0.8)
+
+        cell = _cell(ComparativeMatrixService().build_matrix(benchmark), model, perfil)
+
+        assert cell["quality_score_mean"] == 0.8
+        assert cell["quality_source"] == "juiz"

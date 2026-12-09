@@ -13,8 +13,27 @@ specs/020c-matriz-comparativa-pareto/.
 
 from typing import Any
 
+from benchmarks.classification.labels import LABELS, normalize_prediction
 from benchmarks.models import BenchmarkConfig, Execution, ExecutionStatus, ResponseEvaluation
 from benchmarks.services.analytics_service import AnalyticsService
+
+
+def classification_accuracy(executions: list[Execution]) -> float | None:
+    """Acurácia determinística quando o benchmark é de classificação, isto é,
+    quando todo gabarito é um rótulo de `LABELS`. Resposta que não vira
+    exatamente um rótulo conta como erro (mesma regra do relatório CSV).
+    Retorna None se não for classificação."""
+    if not executions:
+        return None
+    expected = [e.prompt.expected_response for e in executions]
+    if not all(label in LABELS for label in expected):
+        return None
+    correct = sum(
+        1
+        for e, label in zip(executions, expected)
+        if normalize_prediction(e.generated_response) == label
+    )
+    return round(correct / len(executions), 4)
 
 
 class ComparativeMatrixService:
@@ -35,7 +54,7 @@ class ComparativeMatrixService:
         # 011c (FR-006): só a rodada atual — nunca mistura com rodadas
         # anteriores de uma reexecução.
         executions = list(
-            benchmark.current_run_executions.select_related("model", "hardware_profile")
+            benchmark.current_run_executions.select_related("model", "hardware_profile", "prompt")
         )
         groups = AnalyticsService.group_executions_by_model_hardware(executions)
 
@@ -73,6 +92,7 @@ class ComparativeMatrixService:
                 "status": "sem_dados",
                 "latency_seconds_median": None,
                 "quality_score_mean": None,
+                "quality_source": None,
                 "resource_peak_ram_mb": None,
                 "pareto_optimal": None,
             }
@@ -88,11 +108,13 @@ class ComparativeMatrixService:
 
         execution_ids = [str(e.id) for e in completed]
         evaluations = ResponseEvaluation.objects.latest_per_execution(execution_ids)
-        quality = (
-            round(sum(e.score for e in evaluations.values()) / len(evaluations), 4)
-            if evaluations
-            else None
-        )
+        # Classificação com gabarito: a qualidade é a acurácia exata, não a
+        # nota do LLM juiz. Nos demais benchmarks, segue a nota média do juiz.
+        quality = classification_accuracy(completed)
+        quality_source = "acuracia" if quality is not None else None
+        if quality is None and evaluations:
+            quality = round(sum(e.score for e in evaluations.values()) / len(evaluations), 4)
+            quality_source = "juiz"
 
         resource = AnalyticsService.aggregate_resource_usage(execution_ids)
         peak_ram_mb = resource["peak_ram_mb"] if resource["available"] else None
@@ -102,6 +124,7 @@ class ComparativeMatrixService:
             "status": "dados_disponiveis",
             "latency_seconds_median": latency,
             "quality_score_mean": quality,
+            "quality_source": quality_source,
             "resource_peak_ram_mb": peak_ram_mb,
             "pareto_optimal": None,
         }
