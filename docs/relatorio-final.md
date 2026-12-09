@@ -27,6 +27,20 @@ não vão ganhar.
    escolhido** em relação ao teste exaustivo, com o custo dele contabilizado e
    comparado ao de regras simples.
 
+**Do projeto original à versão da disciplina.** O projeto começou como uma
+plataforma genérica de benchmark de SLMs, com prompts livres e nota dada
+pelo Gemini. As mudanças seguem o feedback da Sprint 0:
+
+| Pedido do professor | Antes | Depois |
+|---|---|---|
+| Uma tarefa com medida de qualidade | Prompts livres, nota do LLM juiz (subjetiva) | Sentimento com gabarito (B2W, 300 itens balanceados), acurácia e F1 exatos |
+| Executor, 3 modelos, 1 perfil, CSV | Muitos modelos e perfis, resultado só na tela | llama3.2, qwen2.5 e gemma2 em `2cpu-4gb`, com relatório CSV e manifesto |
+| Fixar versões, quantização, prompt, contexto e saída | Tags padrão do Ollama | Tudo fixo e gravado. As tags padrão misturavam Q8_0, Q4_K_M e Q4_0, então todos foram para Q4_K_M |
+| Separar warm e cold, registrar falhas | Misturados | Separados. OOM e timeouts registrados como erro |
+| Planejamento comparado ao script e a regras, com custo | Não existia | Exaustivo × halving × racing × agente Gemini, com custo do agente |
+| Não interferir nas medições | — | Agente na nuvem, avaliado por replay dos dados gravados |
+| Olhar o DeepEval | — | Dispensado: com gabarito a métrica é exata e não precisa de juiz |
+
 ## 2. Arquitetura da solução
 
 **Componentes:**
