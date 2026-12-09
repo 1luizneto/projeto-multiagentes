@@ -106,14 +106,22 @@ inválida e nenhum timeout (`reports/classif-final/run-1/`).
 | Exaustivo (script) | 100% | 0 | 900 | 0% | 8631 s |
 | Halving (regra) | 73% | 0,007 (máx. 0,027) | 140 | 84% | 1502 s (−83%) |
 | Racing (regra) | **100%** | 0 | 653 | 27% | 7313 s (−15%) |
-| Agente Gemini | *pendente* | | | | |
+| Agente Gemini (5 sementes) | **100%** | 0 | 632 | 30% | 7200 s (−17%) |
 
 - O **racing** descarta o llama3.2 cedo, mas não consegue separar gemma2 e
   qwen2.5 com confiança de 95%, então testa os dois até o fim.
 - O **halving** decide com poucos itens: nas 8 sementes em que errou,
   escolheu o qwen2.5, perdendo 2,9 pontos de acurácia.
-- O agente não foi executado nesta rodada porque a chave do Gemini não estava
-  configurada. O comando com `--agent` está pronto (seção de execução).
+- O **agente** (`gemini-3.6-flash`, temperatura 0) também descartou o
+  llama3.2 logo na primeira decisão e manteve os outros dois, justificando
+  que "os intervalos de confiança ainda se sobrepõem". Escolheu certo nas 5
+  sementes.
+- **Custo do agente** por execução: 6 chamadas, cerca de 8,5 mil tokens e
+  56 s de espera pelo Gemini. Das 30 chamadas, 4 caíram em fallback para o
+  racing por erro 503 do serviço, e os controles seguraram todas.
+- **Agente × racing nas mesmas 5 sementes:** 632 contra 660 testes e 7200 s
+  contra 7355 s de inferência. Descontados os 56 s do próprio agente, o
+  ganho líquido é de uns 100 s, cerca de 1% do tempo do exaustivo.
 
 ### 3.3 Esperado × observado
 
@@ -124,10 +132,16 @@ inválida e nenhum timeout (`reports/classif-final/run-1/`).
 | Quantizações padrão do Ollama são comparáveis | Falso: as tags padrão misturavam Q8_0, Q4_K_M e Q4_0; foi preciso fixar Q4_K_M (achado do teste rápido) |
 | Planejamento adaptativo economiza muito sem errar | Depende da distância entre os modelos: nos dados sintéticos o racing economizou 55%; nos reais, só 27%, porque os dois melhores estão próximos |
 | Halving é bom o bastante | Economiza muito, mas troca o vencedor em 27% das ordens |
+| O agente LLM supera as regras | Empata com o racing na qualidade da decisão e economiza um pouco mais, mas o ganho líquido é marginal |
 
-**Comparação decisiva:** o racing é a única estratégia que nunca trocou o
-modelo escolhido e ainda economizou 27% dos testes e 15% do tempo. O halving
-economiza 84%, mas erra em 1 de cada 4 ordens.
+**Comparação decisiva:** racing e agente nunca trocaram o modelo escolhido.
+O halving economiza 84%, mas erra em 1 de cada 4 ordens. O agente economizou
+um pouco mais que o racing (30% contra 27% dos testes), mas o ganho líquido,
+cerca de 1% do tempo, mal paga as chamadas ao Gemini e traz a dependência de
+um serviço externo, que falhou em 13% das chamadas. Neste cenário, com dois
+modelos quase empatados, **o racing, que é gratuito e determinístico, é a
+melhor escolha**. O agente só seria vantajoso se usasse informação que a
+regra não usa, como a latência e a RAM.
 
 ## 4. Limitações encontradas
 
@@ -149,8 +163,10 @@ economiza 84%, mas erra em 1 de cada 4 ordens.
   intervalo de confiança, o racing vira quase exaustivo.
 - **Halving com amostra pequena:** decide cedo demais e erra em 27% das
   ordens.
-- **Agente não avaliado com dados reais** por falta da chave do Gemini nesta
-  entrega.
+- **Agente com poucas sementes:** 5 execuções (30 chamadas), contra 30 das
+  regras, porque cada execução depende do serviço externo.
+- **Dependência do Gemini:** 13% das chamadas falharam (503) e caíram no
+  fallback. Sem o fallback, o agente teria travado o benchmark.
 
 ## 5. Propostas de evolução
 
@@ -161,8 +177,9 @@ economiza 84%, mas erra em 1 de cada 4 ordens.
    da diferença ficar dentro de uma margem (por exemplo, 3 pontos) e escolher
    o mais barato. Nos dados reais, isso cortaria a maior parte dos testes
    restantes.
-3. **Avaliar o agente Gemini** sobre a rodada real e medir o overhead dele ao
-   vivo, comparando com o racing.
+3. **Dar ao agente o que a regra não vê:** incluir no critério dele a
+   latência, a RAM e a proximidade do teto do perfil, e medir o overhead dele
+   numa execução ao vivo.
 4. **Mais perfis e repetições:** rodar `1cpu-2gb` e `4cpu-8gb` e repetir
    itens para medir a variância, num Linux com acesso à temperatura e ao
    clock.
