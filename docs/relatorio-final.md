@@ -1,8 +1,5 @@
 # Relatório final — Seleção de SLMs para dispositivos de borda com planejamento adaptativo
 
-> Rascunho. As seções 3, 4 e 5 recebem os números da rodada completa
-> (marcados com **[PREENCHER]**).
-
 ## 1. Problema
 
 Escolher um modelo de linguagem pequeno (SLM) para rodar num dispositivo de
@@ -80,17 +77,57 @@ só em CPU.
 
 ### 3.1 Qualidade e custo por modelo (rodada exaustiva)
 
-**[PREENCHER]** com os dados de `resumo.csv`: acurácia, F1 macro, taxa de
-respostas inválidas, falhas, latência warm mediana, cold, RAM.
+900 inferências em 144 min; 899 concluídas, 1 falha, nenhuma resposta
+inválida e nenhum timeout (`reports/classif-final/run-1/`).
+
+| Modelo (Q4_K_M) | Acurácia (IC 95%) | F1 macro | F1 neutro | Warm p50 | Cold | Pico RAM | Falhas |
+|---|---|---|---|---|---|---|---|
+| gemma2:2b | **0,679** (0,62–0,73) | **0,623** | 0,30 | 16,1 s | 28,5 s | 4096 MB (teto) | 1 OOM |
+| qwen2.5:1.5b | 0,650 (0,59–0,70) | 0,559 | 0,14 | 8,0 s | 22,5 s | 1767 MB | 0 |
+| llama3.2:1b | 0,370 (0,32–0,43) | 0,237 | 0,00 | **5,4 s** | 13,6 s | 1739 MB | 0 |
+
+- O **gemma2** tem a maior acurácia, mas encostou no limite de 4 GB do perfil
+  em 176 das 300 execuções e foi encerrado uma vez por OOM, o que forçou uma
+  segunda carga (cold) do modelo.
+- O **qwen2.5** fica 2,9 pontos atrás, com metade da latência e 43% da RAM.
+  Os intervalos de confiança dos dois se sobrepõem.
+- O **llama3.2** responde "negativo" para quase tudo: 285 das 300 respostas.
+- Os três erram principalmente na classe **neutra**: o neutro vira positivo
+  ou negativo.
 
 ### 3.2 Estratégias de planejamento (replay, 30 sementes; agente com 5)
 
-**[PREENCHER]** com os dados de `simulacao_resumo.csv`: escolha correta,
-perda de acurácia, testes e economia, custo do agente.
+"Escolha correta" significa escolher o mesmo modelo que o exaustivo
+(gemma2). "Tempo" é a soma das latências dos testes feitos
+(`reports/classif-final/planejamento/`).
+
+| Estratégia | Escolha correta | Perda média de acurácia | Testes | Economia de testes | Tempo de inferência |
+|---|---|---|---|---|---|
+| Exaustivo (script) | 100% | 0 | 900 | 0% | 8631 s |
+| Halving (regra) | 73% | 0,007 (máx. 0,027) | 140 | 84% | 1502 s (−83%) |
+| Racing (regra) | **100%** | 0 | 653 | 27% | 7313 s (−15%) |
+| Agente Gemini | *pendente* | | | | |
+
+- O **racing** descarta o llama3.2 cedo, mas não consegue separar gemma2 e
+  qwen2.5 com confiança de 95%, então testa os dois até o fim.
+- O **halving** decide com poucos itens: nas 8 sementes em que errou,
+  escolheu o qwen2.5, perdendo 2,9 pontos de acurácia.
+- O agente não foi executado nesta rodada porque a chave do Gemini não estava
+  configurada. O comando com `--agent` está pronto (seção de execução).
 
 ### 3.3 Esperado × observado
 
-**[PREENCHER]**
+| Esperado | Observado |
+|---|---|
+| Modelo maior, mais acurado | Confirmado: gemma2 > qwen2.5 > llama3.2, mas a distância entre os dois primeiros está dentro do ruído |
+| 4 GB sobram para modelos até 2B | Falso para o gemma2: ele vive no teto do perfil e sofreu OOM |
+| Quantizações padrão do Ollama são comparáveis | Falso: as tags padrão misturavam Q8_0, Q4_K_M e Q4_0; foi preciso fixar Q4_K_M (achado do teste rápido) |
+| Planejamento adaptativo economiza muito sem errar | Depende da distância entre os modelos: nos dados sintéticos o racing economizou 55%; nos reais, só 27%, porque os dois melhores estão próximos |
+| Halving é bom o bastante | Economiza muito, mas troca o vencedor em 27% das ordens |
+
+**Comparação decisiva:** o racing é a única estratégia que nunca trocou o
+modelo escolhido e ainda economizou 27% dos testes e 15% do tempo. O halving
+economiza 84%, mas erra em 1 de cada 4 ordens.
 
 ## 4. Limitações encontradas
 
@@ -105,11 +142,32 @@ perda de acurácia, testes e economia, custo do agente.
 - **Classe neutra:** a nota 3 mistura elogios e críticas.
 - **Agente avaliado só em replay:** o overhead de uma execução ao vivo não foi
   medido.
-- **[PREENCHER]** onde cada estratégia falhou nos resultados.
+- **Critério de escolha só por acurácia:** o vencedor (gemma2) é o modelo
+  que estourou a memória. Num dispositivo real, o qwen2.5 provavelmente seria
+  a melhor escolha.
+- **Racing com modelos próximos:** quando a diferença é menor que o
+  intervalo de confiança, o racing vira quase exaustivo.
+- **Halving com amostra pequena:** decide cedo demais e erra em 27% das
+  ordens.
+- **Agente não avaliado com dados reais** por falta da chave do Gemini nesta
+  entrega.
 
 ## 5. Propostas de evolução
 
-**[PREENCHER]** com base nos resultados.
+1. **Critério multiobjetivo:** escolher pelo melhor equilíbrio entre
+   acurácia, latência e RAM, ou descartar modelos que encostam no teto de
+   memória. Com isso, o qwen2.5 venceria.
+2. **Parar por equivalência prática:** encerrar o racing quando o intervalo
+   da diferença ficar dentro de uma margem (por exemplo, 3 pontos) e escolher
+   o mais barato. Nos dados reais, isso cortaria a maior parte dos testes
+   restantes.
+3. **Avaliar o agente Gemini** sobre a rodada real e medir o overhead dele ao
+   vivo, comparando com o racing.
+4. **Mais perfis e repetições:** rodar `1cpu-2gb` e `4cpu-8gb` e repetir
+   itens para medir a variância, num Linux com acesso à temperatura e ao
+   clock.
+5. **Prompt com exemplos (few-shot)** para melhorar a classe neutra, que é o
+   principal erro dos três modelos.
 
 ---
 
