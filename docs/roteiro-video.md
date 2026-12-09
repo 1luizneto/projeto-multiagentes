@@ -4,6 +4,28 @@ Gravação de tela com narração. Os tempos são um guia, somando cerca de 9 mi
 para deixar folga. Os números saem da rodada completa
 (`reports/classif-final/run-1/` e `reports/classif-final/planejamento/`).
 
+## Slides
+
+Base visual da gravação: [`docs/slides/slides.pdf`](slides/slides.pdf) (13
+slides; a fonte editável é `slides.html`).
+
+| Tempo | Slides | Parte |
+|---|---|---|
+| 0:00–1:00 | 1–2 | Contexto e problema |
+| 1:00–2:30 | 3–5 | O que mudou com o feedback da Sprint 0, arquitetura, achado da quantização |
+| 2:30–4:00 | 6 + frontend | Caso representativo (b2w-0011): em "Resultados" → "Ver respostas" |
+| 4:00–6:00 | 7–8 + frontend | Resultados e classe neutra; matriz comparativa no frontend |
+| 6:00–8:30 | 9–11 | Estratégias, comparação decisiva, uma decisão do agente |
+| 8:30–9:30 | 12–13 | Conclusão, limitação e evolução |
+
+**Fala do slide 3 (o que mudou):** o projeto começou como uma plataforma
+genérica de benchmark, com prompts livres e nota do Gemini. O professor pediu
+uma tarefa com medida de qualidade, três modelos num perfil, configuração
+fixa, warm e cold separados, falhas registradas e um planejador comparado ao
+script e a regras simples. Cada linha da tabela é um desses pedidos e o que
+foi feito. O achado mais importante veio de fixar a configuração: as tags
+padrão misturavam quantizações (slide 5).
+
 ## 0:00–1:30 — Contexto
 
 **Na tela:** o README ou o diagrama de arquitetura (`docs/arquitetura.md`).

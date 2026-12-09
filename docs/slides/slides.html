@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Seleção de SLMs para a borda com planejamento adaptativo</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --ink: #191919; --ink-2: #666666; --line: #e3e3e3; --plane: #f6f6f4;
+    --gemma: #257de0; --qwen: #f47230; --llama: #00b894;
+    --accent: #1b64be; --bad: #dc3c3d; --good: #008a17;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #888; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+  .slide {
+    width: 1280px; height: 720px; background: #fff; position: relative;
+    padding: 56px 72px 48px; overflow: hidden; page-break-after: always; break-after: page;
+    margin: 0 auto 24px;
+  }
+  @media print { html, body { background: #fff; } .slide { margin: 0; } }
+  .kicker { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 10px; }
+  h1 { font-size: 44px; line-height: 1.15; margin: 0 0 22px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 22px; margin: 0 0 10px; }
+  p, li { font-size: 23px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 26px; }
+  li { margin-bottom: 8px; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 16px; }
+  .footer { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 8px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; }
+  .card { background: var(--plane); border-radius: 10px; padding: 18px 22px; }
+  .card h2 { font-size: 19px; }
+  .card p, .card li { font-size: 19px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 18px; vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 700; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+  .tag.bad { background: #fde8e8; color: #a32020; }
+  .tag.good { background: #e3f4e5; color: #0b6b1a; }
+  .tag.info { background: #e3eefc; color: #1b4f96; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .big { font-size: 64px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .quote { font-size: 24px; line-height: 1.45; border-left: 5px solid var(--accent); padding: 6px 0 6px 22px; margin: 0; }
+
+  /* barras horizontais */
+  .chart h2 { font-size: 18px; margin-bottom: 4px; }
+  .chart .sub { font-size: 14px; color: var(--ink-2); margin-bottom: 16px; }
+  .bar-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .bar-row .lbl { font-size: 16px; text-align: right; }
+  .track { position: relative; height: 28px; border-left: 1px solid #bdbdbd; }
+  .bar { height: 28px; border-radius: 0 4px 4px 0; }
+  .val { position: absolute; top: 4px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .limit { position: absolute; top: -8px; bottom: -8px; border-left: 2px dashed var(--bad); }
+  .limit span { position: absolute; top: -20px; left: -40px; font-size: 13px; color: var(--bad); font-weight: 700; white-space: nowrap; }
+
+  /* diagrama */
+  .flow { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+  .box { border: 2px solid var(--ink); border-radius: 10px; padding: 14px 16px; background: #fff; flex: 1; }
+  .box h2 { font-size: 20px; margin-bottom: 6px; }
+  .box p { font-size: 17px; margin: 0; line-height: 1.35; }
+  .box.agent { border-color: var(--accent); background: #eef4fd; }
+  .arrow { font-size: 30px; color: var(--ink-2); flex: 0 0 auto; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide" style="display:flex;flex-direction:column;justify-content:center;">
+  <div class="kicker">Sistemas Multiagentes · Entrega final</div>
+  <h1 style="font-size:52px;max-width:1000px;">Qual modelo pequeno colocar na borda?<br>E quantos testes isso exige?</h1>
+  <p class="muted" style="font-size:24px;max-width:980px;">Benchmark de SLMs em hardware simulado, com um agente planejador que decide quais testes fazer</p>
+  <p class="muted small" style="margin-top:40px;">Luiz Neto · Docker + Ollama + Django + Next.js + Gemini</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">Contexto</div>
+  <h1>O problema</h1>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Um dispositivo de borda tem pouca CPU e pouca RAM.</li>
+        <li>Escolher um modelo pequeno (SLM) só pela velocidade ou pela memória não basta: é preciso medir a <b>qualidade</b> nas mesmas restrições de hardware.</li>
+        <li>Testar todos os modelos em todos os itens é <b>caro</b>: 900 inferências levaram 2 h 24 min.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>O que o sistema faz</h2>
+      <ul>
+        <li>Roda cada modelo num container Docker limitado ao perfil do dispositivo (2 vCPUs, 4 GB).</li>
+        <li>Mede qualidade, latência, RAM e falhas.</li>
+        <li>Um <b>agente planejador</b> acompanha os resultados parciais e descarta cedo quem não vai ganhar.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Contexto</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">O que mudou</div>
+  <h1 style="margin-bottom:14px;">Do projeto original à versão da disciplina</h1>
+  <table>
+    <tr><th style="width:30%">Pedido do professor (Sprint 0)</th><th style="width:30%">Antes</th><th>Depois</th></tr>
+    <tr><td>Uma tarefa com medida de qualidade</td><td class="muted">Prompts livres, nota dada pelo Gemini (subjetiva)</td><td>Sentimento com gabarito: 300 avaliações da B2W, acurácia e F1 exatos</td></tr>
+    <tr><td>Executor, 3 modelos, 1 perfil, CSV</td><td class="muted">Muitos modelos e perfis, resultado só na tela</td><td>llama3.2, qwen2.5 e gemma2 em <b>2cpu-4gb</b>, relatório CSV + manifesto</td></tr>
+    <tr><td>Fixar versões, quantização, prompt, contexto, saída</td><td class="muted">Tags padrão do Ollama</td><td>Tudo fixo e gravado, os três em <b>Q4_K_M</b></td></tr>
+    <tr><td>Separar warm e cold, registrar falhas</td><td class="muted">Misturados</td><td>Separados; OOM e timeouts contam como erro</td></tr>
+    <tr><td>Planejamento × script × regras, com custo</td><td class="muted">Não existia</td><td>Exaustivo × halving × racing × <b>agente Gemini</b>, custo contado</td></tr>
+    <tr><td>Não interferir nas medições</td><td class="muted">—</td><td>Agente na nuvem, avaliado por replay dos dados gravados</td></tr>
+    <tr><td>Olhar o DeepEval</td><td class="muted">—</td><td>Dispensado: com gabarito, a métrica é exata e não precisa de juiz</td></tr>
+  </table>
+  <div class="footer"><span>Feedback da Sprint 0</span><span>3</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Arquitetura</div>
+  <h1>Dois papéis de agente</h1>
+  <div class="flow">
+    <div class="box">
+      <h2>Amostra fixa</h2>
+      <p>300 avaliações B2W, 100 por classe, semente 42, SHA-256 gravado</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="box">
+      <h2>Agentes executores</h2>
+      <p>Cada SLM num container Ollama limitado a 2 vCPUs e 4 GB. Separa cold e warm, registra OOM e timeout.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="box">
+      <h2>Métricas sem juiz</h2>
+      <p>Resposta → rótulo por regra determinística. Acurácia, F1, latência, RAM.</p>
+    </div>
+  </div>
+  <div class="flow" style="margin-top:22px;">
+    <div class="box agent" style="flex:2;">
+      <h2>Agente planejador (Gemini)</h2>
+      <p>A cada rodada lê as estatísticas parciais e responde em JSON: quais modelos manter, tamanho do próximo lote, se para, e por quê. Controles: valida a resposta, nunca descarta todos, limita o lote e cai no racing se o Gemini falhar.</p>
+    </div>
+    <div class="arrow">⇄</div>
+    <div class="box" style="flex:1.3;">
+      <h2>Replay</h2>
+      <p>Responde aos pedidos de teste com os resultados já gravados. Todas as estratégias veem os mesmos dados, sem disputar CPU com os modelos.</p>
+    </div>
+  </div>
+  <p class="muted small" style="margin-top:22px;">Frontend (Next.js) mostra as execuções, as respostas e a matriz comparativa.</p>
+  <div class="footer"><span>Arquitetura</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Configuração fixa</div>
+  <h1>O teste rápido revelou uma comparação injusta</h1>
+  <div class="cols">
+    <div>
+      <p>Com as tags padrão do Ollama, cada modelo vinha numa quantização diferente:</p>
+      <table style="margin-top:8px;">
+        <tr><th>Modelo</th><th>Tag padrão</th><th>Fixado</th></tr>
+        <tr><td><span class="dot" style="background:var(--llama)"></span>llama3.2:1b</td><td><span class="tag bad">Q8_0</span></td><td><span class="tag good">Q4_K_M</span></td></tr>
+        <tr><td><span class="dot" style="background:var(--qwen)"></span>qwen2.5:1.5b</td><td><span class="tag info">Q4_K_M</span></td><td><span class="tag good">Q4_K_M</span></td></tr>
+        <tr><td><span class="dot" style="background:var(--gemma)"></span>gemma2:2b</td><td><span class="tag bad">Q4_0</span></td><td><span class="tag good">Q4_K_M</span></td></tr>
+      </table>
+      <p class="small muted" style="margin-top:14px;">Teste rápido: 30 itens × 3 modelos, 12 min, guardado como evidência.</p>
+    </div>
+    <div class="card">
+      <h2>Tudo fixo e gravado no manifesto</h2>
+      <ul>
+        <li>Prompt único, pedindo uma palavra</li>
+        <li><code>temperature=0</code>, <code>seed=42</code></li>
+        <li><code>num_ctx=2048</code>, <code>num_predict=10</code></li>
+        <li>Timeout de 120 s</li>
+        <li>Digest de cada modelo, versões do Docker e do Ollama</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Configuração</span><span>5</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Caso representativo · item b2w-0011</div>
+  <p class="quote" style="margin:6px 0 10px;">"o celular até o momento tem atendido as minhas necessidades."</p>
+  <p class="muted">Nota 3 do cliente → gabarito <b style="color:var(--ink)">neutro</b></p>
+  <table style="margin-top:18px;">
+    <tr><th>Modelo</th><th>Resposta</th><th></th><th class="num">Latência</th></tr>
+    <tr><td><span class="dot" style="background:var(--gemma)"></span>gemma2:2b</td><td>neutro</td><td><span class="tag good">acertou</span></td><td class="num">19,7 s</td></tr>
+    <tr><td><span class="dot" style="background:var(--qwen)"></span>qwen2.5:1.5b</td><td>positivo</td><td><span class="tag bad">errou</span></td><td class="num">9,7 s</td></tr>
+    <tr><td><span class="dot" style="background:var(--llama)"></span>llama3.2:1b</td><td>negativo</td><td><span class="tag bad">errou</span></td><td class="num">4,0 s</td></tr>
+  </table>
+  <p style="margin-top:22px;">Num item só aparecem os dois temas da avaliação: a <b>classe neutra é a difícil</b>, e quem acerta mais <b>demora mais</b>.</p>
+  <div class="footer"><span>Demonstração · frontend → Resultados → Ver respostas</span><span>6</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">Resultados · 300 itens × 3 modelos · perfil 2cpu-4gb</div>
+  <h1 style="margin-bottom:26px;">Mais acurado, mas no limite da memória</h1>
+  <div class="cols3">
+    <div class="chart">
+      <h2>Acurácia</h2>
+      <div class="sub">maior é melhor</div>
+      <div class="bar-row"><div class="lbl">gemma2</div><div class="track"><div class="bar" style="width:67.9%;background:var(--gemma)"></div><div class="val" style="left:calc(67.9% + 8px)">67,9%</div></div></div>
+      <div class="bar-row"><div class="lbl">qwen2.5</div><div class="track"><div class="bar" style="width:65.0%;background:var(--qwen)"></div><div class="val" style="left:calc(65% + 8px)">65,0%</div></div></div>
+      <div class="bar-row"><div class="lbl">llama3.2</div><div class="track"><div class="bar" style="width:37.0%;background:var(--llama)"></div><div class="val" style="left:calc(37% + 8px)">37,0%</div></div></div>
+    </div>
+    <div class="chart">
+      <h2>Latência por resposta (mediana, warm)</h2>
+      <div class="sub">menor é melhor · escala até 20 s</div>
+      <div class="bar-row"><div class="lbl">gemma2</div><div class="track"><div class="bar" style="width:80.4%;background:var(--gemma)"></div><div class="val" style="left:calc(80.4% + 8px)">16,1 s</div></div></div>
+      <div class="bar-row"><div class="lbl">qwen2.5</div><div class="track"><div class="bar" style="width:40.2%;background:var(--qwen)"></div><div class="val" style="left:calc(40.2% + 8px)">8,0 s</div></div></div>
+      <div class="bar-row"><div class="lbl">llama3.2</div><div class="track"><div class="bar" style="width:27.2%;background:var(--llama)"></div><div class="val" style="left:calc(27.2% + 8px)">5,4 s</div></div></div>
+    </div>
+    <div class="chart">
+      <h2>Pico de RAM</h2>
+      <div class="sub">limite do perfil: 4096 MB</div>
+      <div class="bar-row"><div class="lbl">gemma2</div><div class="track"><div class="bar" style="width:80%;background:var(--gemma)"></div><div class="limit" style="left:80%"><span>teto 4 GB</span></div><div class="val" style="left:calc(80% + 8px)">4096</div></div></div>
+      <div class="bar-row"><div class="lbl">qwen2.5</div><div class="track"><div class="bar" style="width:34.5%;background:var(--qwen)"></div><div class="limit" style="left:80%"></div><div class="val" style="left:calc(34.5% + 8px)">1767</div></div></div>
+      <div class="bar-row"><div class="lbl">llama3.2</div><div class="track"><div class="bar" style="width:34%;background:var(--llama)"></div><div class="limit" style="left:80%"></div><div class="val" style="left:calc(34% + 8px)">1739</div></div></div>
+    </div>
+  </div>
+  <ul style="margin-top:26px;">
+    <li>899 de 900 inferências concluídas, nenhuma resposta inválida, nenhum timeout.</li>
+    <li>O gemma2 bateu no teto de 4 GB em 176 itens e foi <b>encerrado 1 vez por falta de memória</b>.</li>
+    <li>gemma2 e qwen2.5 estão a 2,9 pontos: os intervalos de confiança (95%) se sobrepõem.</li>
+  </ul>
+  <div class="footer"><span>reports/classif-final/run-1</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Onde os modelos erram</div>
+  <h1>A classe neutra derruba todos</h1>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>Acertos por classe (de 100)</th><th class="num">positivo</th><th class="num">neutro</th><th class="num">negativo</th></tr>
+        <tr><td><span class="dot" style="background:var(--gemma)"></span>gemma2:2b</td><td class="num">93</td><td class="num"><b>19</b></td><td class="num">91</td></tr>
+        <tr><td><span class="dot" style="background:var(--qwen)"></span>qwen2.5:1.5b</td><td class="num">95</td><td class="num"><b>8</b></td><td class="num">92</td></tr>
+        <tr><td><span class="dot" style="background:var(--llama)"></span>llama3.2:1b</td><td class="num">11</td><td class="num"><b>0</b></td><td class="num">100</td></tr>
+      </table>
+    </div>
+    <div>
+      <ul>
+        <li>Em positivo e negativo, gemma2 e qwen2.5 passam de 90%.</li>
+        <li>Os neutros viram positivo ou negativo: a nota 3 mistura elogio e crítica.</li>
+        <li>O llama3.2 responde "negativo" em <b>285 de 300</b> itens: na prática, não classifica.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>reports/classif-final/run-1/confusao.csv</span><span>8</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">Planejamento adaptativo</div>
+  <h1>Quatro formas de decidir quais testes fazer</h1>
+  <div class="cols" style="grid-template-columns:1fr 1fr;gap:24px;">
+    <div class="card"><h2>Exaustivo · o script (baseline)</h2><p>Testa os 3 modelos nos 300 itens. Define o "vencedor certo".</p></div>
+    <div class="card"><h2>Halving · regra simples</h2><p>A cada rodada, descarta a pior metade e dobra o lote.</p></div>
+    <div class="card"><h2>Racing · regra estatística</h2><p>Descarta um modelo quando o intervalo de confiança (Wilson, 95%) dele fica todo abaixo do líder.</p></div>
+    <div class="card" style="background:#eef4fd;"><h2>Agente Gemini · LLM</h2><p>Lê as estatísticas parciais e decide em JSON quem manter, o lote e se para, com justificativa.</p></div>
+  </div>
+  <p style="margin-top:22px;">Mesmo critério final para todos: maior acurácia, desempate pela menor latência. Regras: 30 ordens de itens · agente: 5.</p>
+  <div class="footer"><span>docs/planejamento-adaptativo.md</span><span>9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Comparação decisiva</div>
+  <h1 style="margin-bottom:16px;">O agente empata com a regra e custa mais</h1>
+  <table>
+    <tr><th>Estratégia</th><th class="num">Escolheu o vencedor certo</th><th class="num">Testes</th><th class="num">Economia</th><th class="num">Tempo de inferência</th><th class="num">Custo do planejador</th></tr>
+    <tr><td>Exaustivo (script)</td><td class="num">100%</td><td class="num">900</td><td class="num">—</td><td class="num">8631 s</td><td class="num">0</td></tr>
+    <tr><td>Halving (regra)</td><td class="num"><span class="tag bad">73%</span></td><td class="num">140</td><td class="num">84%</td><td class="num">1502 s</td><td class="num">0</td></tr>
+    <tr><td>Racing (regra)</td><td class="num"><span class="tag good">100%</span></td><td class="num">653</td><td class="num">27%</td><td class="num">7313 s</td><td class="num">0</td></tr>
+    <tr style="background:#eef4fd;"><td><b>Agente Gemini</b></td><td class="num"><span class="tag good">100%</span></td><td class="num">632</td><td class="num">30%</td><td class="num">7200 s</td><td class="num">8,5 mil tokens · 56 s</td></tr>
+  </table>
+  <div class="cols" style="margin-top:24px;">
+    <ul>
+      <li>Halving economiza muito, mas troca o vencedor em <b>1 de cada 4</b> ordens.</li>
+      <li>Racing e agente nunca erraram.</li>
+    </ul>
+    <ul>
+      <li>Nas mesmas 5 ordens, o agente poupou ~155 s de inferência e gastou 56 s pensando: <b>ganho líquido de ~1%</b>.</li>
+      <li>4 de 30 chamadas ao Gemini falharam (503) e caíram no racing.</li>
+    </ul>
+  </div>
+  <div class="footer"><span>reports/classif-final/planejamento</span><span>10</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Uma decisão do agente</div>
+  <h1>O agente raciocina como a regra estatística</h1>
+  <div class="cols" style="grid-template-columns:1.4fr 1fr;">
+    <div>
+      <p class="muted small" style="margin-bottom:6px;">Rodada 1 · após 20 itens</p>
+      <p class="quote">"Descartamos o llama3.2 por apresentar acurácia significativamente menor (30%), mantendo gemma2 e qwen2.5 em um novo lote de 30 itens…"</p>
+      <p class="muted small" style="margin:22px 0 6px;">Rodadas seguintes</p>
+      <p class="quote">"Os intervalos de confiança ainda se sobrepõem bastante com uma diferença de apenas 2 acertos, tornando prematuro descartar o gemma2…"</p>
+    </div>
+    <div class="card">
+      <h2>Por que não ganhou do racing</h2>
+      <ul>
+        <li>Usou a mesma informação que a regra: acertos e intervalos.</li>
+        <li>Com dois modelos quase empatados, ninguém pode parar cedo sem arriscar.</li>
+        <li>Chegou à mesma conclusão, pagando tokens, tempo e dependência de um serviço externo.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>agente_log.jsonl · gemini-3.6-flash, temperatura 0</span><span>11</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="kicker">Conclusão</div>
+  <h1>O que os testes revelaram</h1>
+  <div class="cols">
+    <div class="card">
+      <h2>Modelo para o dispositivo</h2>
+      <p><span class="dot" style="background:var(--qwen)"></span><b>qwen2.5:1.5b</b>: 2,9 pontos abaixo do gemma2, com metade da latência, 43% da RAM e nenhuma falha.</p>
+      <p class="small muted">O gemma2 vence só pela acurácia e vive no limite de memória do perfil.</p>
+    </div>
+    <div class="card">
+      <h2>Planejador</h2>
+      <p><b>Racing</b>: nunca troca o vencedor, economiza 27% e é gratuito e determinístico.</p>
+      <p class="small muted">O agente LLM só compensaria se usasse o que a regra não vê: latência, RAM, teto do perfil.</p>
+    </div>
+  </div>
+  <p style="margin-top:28px;"><b>Comparação decisiva:</b> agente e racing escolhem igual; o halving erra em 27%. Neste cenário, <b>a regra simples basta</b>.</p>
+  <div class="footer"><span>Conclusão</span><span>12</span></div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <div class="kicker">Limitações e evolução</div>
+  <h1>O que pesa e o que vem depois</h1>
+  <div class="cols">
+    <div>
+      <h2>Limitações</h2>
+      <ul>
+        <li><b>Hardware simulado num Mac</b>: só CPU, dentro da VM do Docker, sem temperatura nem clock.</li>
+        <li>Um perfil, uma tarefa, uma repetição por item.</li>
+        <li>Critério só por acurácia: elegeu o modelo que estourou a memória.</li>
+        <li>Agente com 5 ordens e dependente do Gemini.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Propostas</h2>
+      <ul>
+        <li>Critério multiobjetivo: acurácia, latência e RAM.</li>
+        <li>Racing com parada por equivalência prática (diferença menor que 3 pontos → o mais barato).</li>
+        <li>Dar ao agente latência e RAM, e medi-lo ao vivo.</li>
+        <li>Mais perfis, repetições e prompt com exemplos para o neutro.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Relatório final, seções 4 e 5</span><span>13</span></div>
+</section>
+
+</body>
+</html>
