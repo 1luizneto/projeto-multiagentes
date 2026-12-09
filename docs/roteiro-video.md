@@ -74,9 +74,12 @@ prompt e a justificativa de uma decisão.
     ordens;
   - racing: 653 testes (−27%, −15% de tempo) e **sempre** escolhe o mesmo
     modelo do exaustivo;
-  - agente: se a rodada com `--agent` tiver sido feita, mostrar os números e
-    uma decisão do `agente_log.jsonl` com a justificativa. Se não, explicar a
-    interface e os controles e mostrar os testes com LLM falso.
+  - agente (`gemini-3.6-flash`, 5 sementes): 632 testes (−30%) e sempre
+    escolhe certo. Custo: 6 chamadas, ~8,5 mil tokens e ~56 s por execução, e
+    4 das 30 chamadas caíram no fallback por erro 503;
+  - mostrar uma decisão do `agente_log.jsonl`. A primeira descarta o llama3.2
+    e mantém gemma2 e qwen2.5, porque "os intervalos de confiança ainda se
+    sobrepõem".
 - Por que o racing economizou pouco: os dois melhores modelos estão
   próximos demais para separar com 95% de confiança.
 
@@ -85,8 +88,10 @@ prompt e a justificativa de uma decisão.
 - O que os testes revelaram: pela acurácia vence o gemma2, mas ele estoura
   a memória do perfil. Para o dispositivo, o qwen2.5 é a escolha prática
   (−2,9 pontos, 2× mais rápido e sem OOM). Entre os planejadores, o racing é
-  o único que economiza sem trocar o vencedor. O agente só compensa se
-  economizar mais que o racing sem errar, pagando o custo das chamadas.
+  quem economiza sem trocar o vencedor, junto com o agente. O agente economiza
+  um pouco mais, mas, descontado o tempo das chamadas, ganha só ~1% e depende
+  de um serviço que falhou em 13% das vezes. Neste cenário, a regra simples
+  basta.
 - Uma limitação relevante: hardware simulado num Mac, só em CPU e sem
   temperatura, ou o agente avaliado só em replay. Escolher a que mais pesou
   nos resultados.

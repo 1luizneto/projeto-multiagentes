@@ -140,12 +140,19 @@ dados em `reports/classif-final/planejamento/`. A acurácia observada foi
 | exaustivo | 100% | 0 | 900 | 0% | 8631 s |
 | halving | 73% | 0,007 | 140 | 84% | 1502 s |
 | racing | 100% | 0 | 653 | 27% | 7313 s |
-| agente | pendente (falta a `GEMINI_API_KEY`) | | | | |
+| agente (5 sementes) | 100% | 0 | 632 | 30% | 7200 s |
 
 Com dados reais, a economia do racing caiu de 55% para 27%. O llama3.2 é
 descartado cedo, mas gemma2 e qwen2.5 ficam a 2,9 pontos de distância, dentro
 do intervalo de confiança, e o racing testa os dois até o fim. O halving
 corta 84% dos testes, mas escolhe o qwen2.5 em 8 de 30 ordens.
+
+O agente (`gemini-3.6-flash`) fez 6 chamadas por execução, com cerca de 8,5 mil
+tokens e 56 s de espera. Das 30 chamadas, 4 caíram no fallback para o racing
+por erro 503. Nas mesmas 5 sementes, o racing fez 660 testes (7355 s) e o
+agente fez 632 (7200 s). Descontado o tempo do agente, o ganho líquido é de
+uns 100 s, marginal. Com modelos quase empatados, o racing gratuito é
+suficiente.
 
 ## Código
 
@@ -160,7 +167,6 @@ corta 84% dos testes, mas escolhe o qwen2.5 em 8 de 30 ordens.
 
 ## Próximos passos
 
-1. Aplicar `simulate_planning --agent` sobre a rodada real (`reports/classif-final/run-1/execucoes.csv`).
-2. Comparar as quatro estratégias: escolha correta, economia de testes e custo do agente. A pergunta é se o agente vale o custo em relação ao racing, que é gratuito.
-3. Regra de parada por equivalência prática (diferença menor que uma margem → escolher o mais barato) e critério que penalize modelos no teto de RAM.
-4. Uma execução ao vivo com o agente decidindo durante o benchmark, para medir o overhead real.
+1. Dar ao agente informação que a regra não usa (latência, RAM, teto do perfil) e ver se aí ele supera o racing.
+2. Regra de parada por equivalência prática (diferença menor que uma margem → escolher o mais barato) e critério que penalize modelos no teto de RAM.
+3. Uma execução ao vivo com o agente decidindo durante o benchmark, para medir o overhead real.
