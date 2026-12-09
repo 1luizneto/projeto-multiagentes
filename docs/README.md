@@ -29,6 +29,8 @@ de borda.
 | [backend.md](./backend.md) | Estrutura do backend Django: apps, modelos, serviços, endpoints da API |
 | [frontend.md](./frontend.md) | Estrutura do frontend Next.js: telas, componentes, camada de conexão |
 | [setup.md](./setup.md) | Como rodar localmente e via Docker, variáveis de ambiente, como as partes se conectam |
+| [sprint-03.md](./sprint-03.md) | **Sprint 03 (Multiagentes):** classificação de sentimento com B2W, métricas objetivas e relatório CSV |
+| [planejamento-adaptativo.md](./planejamento-adaptativo.md) | Estratégias de planejamento adaptativo (exaustivo, halving, racing) comparadas por replay de uma rodada gravada |
 
 ## Comandos (Makefile)
 

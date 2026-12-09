@@ -20,6 +20,9 @@ services:
       # modelos e serem alcançados por nome.
       - BENCH_NETWORK=${BENCH_NETWORK:-edge-net}
       - OLLAMA_MODELS_VOLUME=${OLLAMA_MODELS_VOLUME:-ollama_models}
+      # Sprint 03: relatórios CSV do benchmark de classificação, gravados
+      # em ./reports do repositório (bind mount abaixo).
+      - CLASSIFICATION_REPORTS_DIR=/reports
     # Recursos: reserva perto do idle (~200 MB) e limite com folga para os
     # picos de execução (imagens base64 de prompts multimodais, sampling via
     # psutil, judge). NÃO deixar o limite perto do idle — causaria OOM durante
@@ -34,6 +37,7 @@ services:
       - edge-net
     volumes:
       - backend_data:/data
+      - ./reports:/reports
       # Docker-outside-of-Docker: o backend cria os containers Ollama de
       # benchmark (irmãos) e o ollama-images-manager sob demanda via socket
       # do Docker do host.
