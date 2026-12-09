@@ -204,8 +204,7 @@ regra não usa, como a latência e a RAM.
 
 ---
 
-**Código:** https://github.com/1luizneto/projeto-multiagentes (branch
-`sprint-03-classificacao`)
+**Código:** https://github.com/1luizneto/projeto-multiagentes
 
 **Execução** (precisa do Docker; os comandos rodam dentro do container do
 backend):
