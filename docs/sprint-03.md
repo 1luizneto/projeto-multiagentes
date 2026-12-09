@@ -116,10 +116,23 @@ Para regerar os CSVs sem rodar de novo: `export_classification_report --name <no
 
 ## Evidências
 
-- Testes: `pytest tests/benchmarks/test_classification.py` (48 testes, sem
-  precisar de Docker).
-- Resultado da rodada: `reports/classif-sprint03/run-1/` (a preencher com a
-  rodada real).
+- **Testes:** `pytest tests/benchmarks/test_classification.py
+  test_planning.py test_planning_agent.py` (88 testes, sem precisar de
+  Docker).
+- **Teste rápido:** `reports/classif-smoke/run-1/` (30 itens, tags padrão).
+  Revelou que as tags padrão misturavam quantizações (Q8_0, Q4_K_M, Q4_0),
+  o que levou a fixar Q4_K_M nos três modelos.
+- **Rodada completa:** `reports/classif-final/run-1/` (300 itens × 3 modelos,
+  144 min, 899/900 concluídas, 1 OOM do gemma2):
+
+  | Modelo | Acurácia | F1 macro | Warm p50 | Pico RAM |
+  |---|---|---|---|---|
+  | gemma2:2b | 0,679 | 0,623 | 16,1 s | 4096 MB (teto) |
+  | qwen2.5:1.5b | 0,650 | 0,559 | 8,0 s | 1767 MB |
+  | llama3.2:1b | 0,370 | 0,237 | 5,4 s | 1739 MB |
+
+- **Planejamento:** `reports/classif-final/planejamento/` (ver
+  `planejamento-adaptativo.md`).
 
 ## Limitações e próximos passos
 

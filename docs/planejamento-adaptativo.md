@@ -127,7 +127,25 @@ São 3 modelos com acurácia de 85%, 70% e 50%, 200 itens e 200 sementes:
 O halving economiza mais, mas às vezes descarta o melhor modelo por ruído de
 amostra pequena. O racing é mais conservador. Quando os modelos estão
 empatados, o racing não consegue separá-los e acaba testando tudo, o que é o
-comportamento correto. Os números reais virão da rodada do B2W.
+comportamento correto.
+
+## Resultado com a rodada real do B2W
+
+São 3 modelos Q4_K_M, 300 itens, perfil `2cpu-4gb` e 30 sementes, com os
+dados em `reports/classif-final/planejamento/`. A acurácia observada foi
+0,679 (gemma2), 0,650 (qwen2.5) e 0,370 (llama3.2).
+
+| Estratégia | Escolha correta | Perda média | Testes | Economia de testes | Tempo de inferência |
+|---|---|---|---|---|---|
+| exaustivo | 100% | 0 | 900 | 0% | 8631 s |
+| halving | 73% | 0,007 | 140 | 84% | 1502 s |
+| racing | 100% | 0 | 653 | 27% | 7313 s |
+| agente | pendente (falta a `GEMINI_API_KEY`) | | | | |
+
+Com dados reais, a economia do racing caiu de 55% para 27%. O llama3.2 é
+descartado cedo, mas gemma2 e qwen2.5 ficam a 2,9 pontos de distância, dentro
+do intervalo de confiança, e o racing testa os dois até o fim. O halving
+corta 84% dos testes, mas escolhe o qwen2.5 em 8 de 30 ordens.
 
 ## Código
 
@@ -142,6 +160,7 @@ comportamento correto. Os números reais virão da rodada do B2W.
 
 ## Próximos passos
 
-1. Rodar o B2W exaustivo (300 itens × 3 modelos) e aplicar `simulate_planning --agent` sobre ele.
+1. Aplicar `simulate_planning --agent` sobre a rodada real (`reports/classif-final/run-1/execucoes.csv`).
 2. Comparar as quatro estratégias: escolha correta, economia de testes e custo do agente. A pergunta é se o agente vale o custo em relação ao racing, que é gratuito.
-3. Uma execução ao vivo com o agente decidindo durante o benchmark, para medir o overhead real.
+3. Regra de parada por equivalência prática (diferença menor que uma margem → escolher o mais barato) e critério que penalize modelos no teto de RAM.
+4. Uma execução ao vivo com o agente decidindo durante o benchmark, para medir o overhead real.
