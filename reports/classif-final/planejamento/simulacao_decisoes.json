@@ -6978,5 +6978,443 @@
         "motivo": "nenhum modelo separado ainda"
       }
     ]
+  },
+  {
+    "estrategia": "agente",
+    "semente": 0,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens (sem LLM)"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 30,
+        "parar": false,
+        "motivo": "agente: Descartamos o llama3.2 por apresentar acurácia significativamente menor (30%), mantendo gemma2 e qwen2.5 em um novo lote de 30 itens para diferenciar seus desempenhos com maior rigor estatístico."
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança ainda se sobrepõem bastante com uma diferença de apenas 2 acertos, tornando prematuro descartar o gemma2 sem risco de eliminar o melhor modelo."
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança possuem forte sobreposição e a diferença de acurácia é de apenas 2%, exigindo mais 50 testes para determinar se Gemma supera Qwen ou se a menor latência de Qwen decidirá o desempate."
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Como os intervalos de confiança ainda se sobrepõem bastante e a diferença de acertos é de apenas 2 itens, testamos mais 50 itens para tentar desempatar a acurácia sem arriscar o descarte precoce."
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança se sobrepõem fortemente e o Qwen possui metade da latência do Gemma, exigindo mais dados para definir se há empate ou virada de acurácia."
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: A diferença é de apenas 5 acertos entre os modelos e os intervalos se sobrepõem; rodar os últimos 50 itens é essencial para definir se o Qwen2.5 empata ou supera o Gemma2, considerando sua vantagem de latência."
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "nada mais a decidir (sem LLM)"
+      }
+    ]
+  },
+  {
+    "estrategia": "agente",
+    "semente": 1,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens (sem LLM)"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "fallback racing (HTTPStatusError: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=<CHAVE-REMOVIDA>'\nFor more information check: https://developer.mozilla.org/en-US/docs/W"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Descartamos o modelo llama3.2 por apresentar acurácia estatisticamente inferior aos demais, mantendo gemma2 e qwen2.5 em um novo lote de 40 itens para desatar o empate de confiança."
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Com acurácias idênticas e intervalos de confiança ainda amplos em 80 itens, mantemos ambos por mais 40 testes para checar se há divergência na acurácia antes de recorrer ao desempate por latência."
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Como a acurácia dos modelos está virtualmente empatada em 120 itens, executaremos mais 40 testes para confirmar se há divergência significativa antes de aplicar o critério de desempate por latência."
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Como os dois modelos continuam empatados em acurácia (0,688), é necessário um novo lote de 40 itens para verificar se ocorre divergência no desempenho antes de decidir por desempate via latência."
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 100,
+        "parar": false,
+        "motivo": "agente: A diferença entre os modelos é de apenas dois acertos com intervalos de confiança altamente sobrepostos, exigindo testar os 100 itens restantes para desempate."
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "nada mais a decidir (sem LLM)"
+      }
+    ]
+  },
+  {
+    "estrategia": "agente",
+    "semente": 2,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens (sem LLM)"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "fallback racing (HTTPStatusError: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=<CHAVE-REMOVIDA>'\nFor more information check: https://developer.mozilla.org/en-US/docs/W"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Descartamos o llama3.2:1b pois seu limite superior do IC (0.505) é inferior ao limite inferior do gemma2:2b (0.546), mantendo gemma2:2b e qwen2.5:1.5b para maior precisão."
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: A diferença entre os modelos é de apenas um acerto com ampla sobreposição nos intervalos de confiança, exigindo mais 40 testes para verificar se o gemma2 realmente sustenta acurácia superior que justifique sua latência muito mais alta."
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Como a diferença de acurácia entre os dois modelos é mínima e os intervalos de confiança se sobrepõem amplamente, é necessário um novo lote para tentar desfazer o empate de forma segura."
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: A diferença de apenas 2 acertos entre os modelos e a grande sobreposição dos intervalos de confiança exigem mais 40 testes para tentar desemparelhar a acurácia ou definir o melhor custo-benefício."
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança de 95% continuam sobrepostos e a diferença de acurácia é de apenas 5 acertos, exigindo mais 50 itens para tentar desempatar ou confirmar a liderança."
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Com uma diferença de apenas 4 acertos e forte sobreposição nos intervalos de confiança, testar os 50 itens finais é crucial para verificar se o Qwen2.5 consegue alcançar o Gemma2 e se beneficiar de sua latência bem menor."
+      },
+      {
+        "rodada": 8,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "nada mais a decidir (sem LLM)"
+      }
+    ]
+  },
+  {
+    "estrategia": "agente",
+    "semente": 3,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens (sem LLM)"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "fallback racing (HTTPStatusError: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=<CHAVE-REMOVIDA>'\nFor more information check: https://developer.mozilla.org/en-US/docs/W"
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Descartou-se llama3.2 por apresentar desempenho próximo ao aleatório (35%), mantendo gemma2 e qwen2.5 para definir a liderança em mais 40 testes."
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 40,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança da acurácia têm forte sobreposição e a diferença é de apenas 2 acertos, necessitando de mais um lote para determinar com segurança se o modelo mais rápido empata ou perde em acurácia."
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 50,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança de acurácia apresentam forte sobreposição e o Qwen possui metade da latência do Gemma, exigindo mais dados para definir o vencedor com segurança."
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 30,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança de acurácia ainda se sobrepõem bastante e o qwen2.5 possui metade da latência do gemma2, exigindo mais testes para confirmar se a liderança do gemma2 é estatisticamente consistente."
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 100,
+        "parar": false,
+        "motivo": "agente: A diferença é de apenas 7 acertos com forte sobreposição de intervalos de confiança e Qwen tem metade da latência, justificando usar os 100 itens finais para tentar desempate."
+      },
+      {
+        "rodada": 7,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "nada mais a decidir (sem LLM)"
+      }
+    ]
+  },
+  {
+    "estrategia": "agente",
+    "semente": 4,
+    "decisoes": [
+      {
+        "rodada": 0,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "llama3.2:1b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "rodada inicial com 20 itens (sem LLM)"
+      },
+      {
+        "rodada": 1,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 30,
+        "parar": false,
+        "motivo": "agente: Descartamos o llama3.2 devido ao desempenho próximo ao aleatório (40%), mantendo gemma2 e qwen2.5 por mais 30 itens para estreitar os intervalos de confiança."
+      },
+      {
+        "rodada": 2,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 20,
+        "parar": false,
+        "motivo": "fallback racing (HTTPStatusError: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=<CHAVE-REMOVIDA>'\nFor more information check: https://developer.mozilla.org/en-US/docs/W"
+      },
+      {
+        "rodada": 3,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 30,
+        "parar": false,
+        "motivo": "agente: Os modelos possuem acurácias praticamente idênticas com forte sobreposição nos intervalos de confiança, sendo necessário testar mais itens para confirmar se o gemma2 supera o qwen2.5 ou se a latência menor do qwen2.5 deve desempatar."
+      },
+      {
+        "rodada": 4,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 100,
+        "parar": false,
+        "motivo": "agente: A diferença de acurácia (0,68 vs 0,66) é pequena e com forte sobreposição dos intervalos de confiança de Wilson, necessitando de mais testes para separar estatisticamente o desempenho antes da decisão final."
+      },
+      {
+        "rodada": 5,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 100,
+        "parar": false,
+        "motivo": "agente: Os intervalos de confiança continuam fortemente sobrepostos e a vantagem do Qwen em latência exige testar os 100 itens restantes para confirmar o vencedor com segurança."
+      },
+      {
+        "rodada": 6,
+        "ativos": [
+          "gemma2:2b-instruct-q4_K_M",
+          "qwen2.5:1.5b-instruct-q4_K_M"
+        ],
+        "lote": 0,
+        "parar": true,
+        "motivo": "nada mais a decidir (sem LLM)"
+      }
+    ]
   }
 ]

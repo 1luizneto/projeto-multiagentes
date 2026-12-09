@@ -2,3 +2,4 @@ estrategia,execucoes,taxa_escolha_correta,perda_acuracia_media,perda_acuracia_ma
 exaustivo,30,1.0,0.0,0.0,900,0.0,8630.7,0,0.0,0,0
 halving,30,0.733,0.0071,0.0267,140,84.4,1502.4,0,0.0,0,0
 racing,30,1.0,0.0,0.0,653.3,27.4,7313.1,0,0.0,0,0
+agente,5,1.0,0.0,0.0,632,29.8,7200.2,8484.2,55.68,30,4
